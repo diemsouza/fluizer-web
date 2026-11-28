@@ -14,6 +14,7 @@ type ComposerActionButtonProps = {
   role: ComposerActionRole;
   disabled: boolean;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onMouseDown: (event: MouseEvent<HTMLButtonElement>) => void;
   onPointerDown: PointerHandler;
   onPointerUp: PointerHandler;
   onPointerCancel: PointerHandler;

@@ -197,9 +197,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
         ? !text.trim() || !!disabled || !!isWaitingForResponse
         : actionRole === "mic" && (!!disabled || !!isWaitingForResponse);
 
-    // No toque em enviar o campo nao pode perder o foco no pointerdown: o
-    // teclado fecharia antes do click, o composer desceria e o click cairia
-    // fora do botao. O handleSend tira o foco depois de enviar.
+    // No toque em enviar o campo nao pode perder o foco antes do click: o
+    // teclado fecharia, o composer desceria e o click cairia fora do botao.
+    // O iOS move o foco no mousedown sintetizado, que o preventDefault no
+    // pointerdown nao cancela. O handleSend tira o foco depois de enviar.
     function handleActionPointerDown(
       event: ReactPointerEvent<HTMLButtonElement>,
     ) {
@@ -213,6 +214,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
         return;
       }
       hold.handlers.onPointerDown(event);
+    }
+
+    function handleActionMouseDown(event: ReactMouseEvent<HTMLButtonElement>) {
+      if (actionRole === "send") event.preventDefault();
     }
 
     // Pelo ponteiro o mic ja comecou no pointerdown; o click sem ponteiro
@@ -437,6 +442,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
                   role={actionRole}
                   disabled={isActionDisabled}
                   onClick={handleActionClick}
+                  onMouseDown={handleActionMouseDown}
                   onPointerDown={handleActionPointerDown}
                   onPointerUp={hold.handlers.onPointerUp}
                   onPointerCancel={hold.handlers.onPointerCancel}
