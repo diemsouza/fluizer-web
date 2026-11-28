@@ -11,7 +11,7 @@ import { cn } from "@/src/lib/utils";
 // mobile). AlertDialog e Drawer usam as mesmas classes; o raio dos Button
 // de dentro vem do proprio Button (rounded-control).
 export const MODAL_CONTENT_CLASS =
-  "fixed left-[50%] top-[var(--modal-center-y)] z-50 grid max-h-[var(--modal-max-h)] w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-modal border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]";
+  "fixed left-[50%] top-[var(--modal-center-y)] z-50 grid max-h-[var(--modal-max-h)] w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-modal border bg-background p-6 shadow-lg duration-200 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]";
 
 // Abaixo de sm a modal vira tela cheia: sem borda, raio nem margem lateral,
 // respeitando a area segura do topo. Para modais com lista longa.
@@ -30,6 +30,15 @@ export const MODAL_TITLE_CLASS =
 export const MODAL_DESCRIPTION_CLASS = "text-base text-muted-foreground";
 
 export const MODAL_HEADER_CLASS = "flex flex-col space-y-1 pr-8 text-left";
+
+// onOpenAutoFocus de modal que nao foca nenhum campo. No celular o foco vai
+// para a propria modal, senao fica no campo de tras e o teclado segue aberto.
+// No desktop fica onde esta: sem DialogTrigger o Radix nao o devolve ao fechar.
+export function skipModalAutoFocus(event: Event, isMobile: boolean): void {
+  event.preventDefault();
+  if (!isMobile || !(event.currentTarget instanceof HTMLElement)) return;
+  event.currentTarget.focus({ preventScroll: true });
+}
 
 const Dialog = DialogPrimitive.Root;
 

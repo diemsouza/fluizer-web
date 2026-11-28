@@ -176,13 +176,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    async function handleSend() {
-      const trimmed = syncTextFromField().trim();
-      if (!trimmed || disabled || isWaitingForResponse) return;
+    // Todo envio fecha o teclado do celular: a resposta pode abrir uma modal.
+    // No desktop, quem envia devolve o foco ao campo.
+    async function submitText(value: string) {
       // Blur antes de limpar: o sync do onBlur nao pode devolver o texto enviado.
       textareaRef.current?.blur();
       setText("");
-      await onSend(trimmed);
+      await onSend(value);
+    }
+
+    async function handleSend() {
+      const trimmed = syncTextFromField().trim();
+      if (!trimmed || disabled || isWaitingForResponse) return;
+      await submitText(trimmed);
     }
 
     const actionRole: ComposerActionRole = hold.isHolding
@@ -233,11 +239,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
     }
 
     function selectCommand(command: Command) {
-      setText("");
       setMenuDismissed(true);
       setActiveIndex(0);
-      textareaRef.current?.focus();
-      void onSend(`/${command.display.toLocaleLowerCase()}`);
+      void submitText(`/${command.display.toLocaleLowerCase()}`);
     }
 
     function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {

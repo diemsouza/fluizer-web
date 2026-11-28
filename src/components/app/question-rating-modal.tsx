@@ -8,7 +8,9 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  skipModalAutoFocus,
 } from "@/src/components/ui/dialog";
+import { useIsMobile } from "@/src/hooks/use-is-mobile";
 import {
   Select,
   SelectContent,
@@ -60,6 +62,7 @@ export function QuestionRatingModal({
   const [isSending, setIsSending] = useState(false);
   const [hasError, setHasError] = useState(false);
   const isLike = rating === true;
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (rating === null) return;
@@ -97,7 +100,9 @@ export function QuestionRatingModal({
         if (!open) onClose();
       }}
     >
-      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+      <DialogContent
+        onOpenAutoFocus={(e) => skipModalAutoFocus(e, isMobile)}
+      >
         <DialogHeader>
           <DialogTitle>{t(isLike ? "like_title" : "dislike_title")}</DialogTitle>
         </DialogHeader>

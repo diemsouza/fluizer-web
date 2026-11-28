@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import type { Level } from "@/src/lib/prisma";
 import type { DomainId } from "@/src/lib/constants";
-import { Dialog, DialogContent } from "@/src/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  skipModalAutoFocus,
+} from "@/src/components/ui/dialog";
+import { useIsMobile } from "@/src/hooks/use-is-mobile";
 import { NewActivityMainStep } from "./new-activity-main-step";
 import { NewActivityMaterialStep } from "./new-activity-material-step";
 
@@ -30,6 +35,7 @@ export function NewActivityModal({
 }) {
   const [step, setStep] = useState<NewActivityStep>(initialStep);
   const [level, setLevel] = useState<Level>(initialLevel);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!open) return;
@@ -40,7 +46,7 @@ export function NewActivityModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={(e) => skipModalAutoFocus(e, isMobile)}
         isFullScreenOnMobile
         className="flex h-[min(820px,var(--modal-max-h))] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
       >
