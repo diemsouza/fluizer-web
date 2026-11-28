@@ -22,6 +22,7 @@ import type { PracticeActions } from "@/src/core/practice-pill";
 import { cn, delay, isAppUrl } from "@/src/lib/utils";
 import { loadImageSize } from "@/src/lib/image-size";
 import { buildVoiceNoteFile } from "@/src/lib/voice-recording";
+import { useToast } from "@/src/hooks/use-toast";
 import { usePracticePill } from "./practice-pill-provider";
 import { useReminderFlow } from "./reminder-flow-provider";
 import { useNewActivity } from "./new-activity-provider";
@@ -202,6 +203,8 @@ export function LiveThreadClient({
 }) {
   const t = useTranslations("app.onboarding");
   const tChat = useTranslations("app.chat");
+  const tErrors = useTranslations("app.errors");
+  const { toast } = useToast();
   const router = useRouter();
   const {
     registerSender,
@@ -643,28 +646,35 @@ export function LiveThreadClient({
 
   async function uploadVoiceNote(
     externalId: string,
-    recording: File,
+    file: File,
   ): Promise<boolean> {
+    const { ok } = await postForm(
+      "/api/app/messages/upload",
+      buildUploadForm("audio", externalId, file),
+    );
+    return ok;
+  }
+
+  // Gravacao que nao vira arquivo de audio nao entra no chat: nao ha o que
+  // reenviar.
+  async function prepareVoiceNote(recording: Blob): Promise<File | null> {
     try {
-      const file = await buildVoiceNoteFile(recording);
-      const { ok } = await postForm(
-        "/api/app/messages/upload",
-        buildUploadForm("audio", externalId, file),
-      );
-      return ok;
+      return await buildVoiceNoteFile(recording);
     } catch (err) {
-      console.error("[uploadVoiceNote] prepare failed:", err);
-      return false;
+      console.error("[prepareVoiceNote] failed:", err);
+      toast({ description: tErrors("recording_failed") });
+      return null;
     }
   }
 
   async function handleSendAudio(recording: Blob) {
+    const file = await prepareVoiceNote(recording);
+    if (!file) return;
     beginTurn();
     const externalId = ulid();
     markSentInSession(externalId);
     const audioUrl = URL.createObjectURL(recording);
     blobUrlsRef.current.push(audioUrl);
-    const file = new File([recording], "voice", { type: recording.type });
     pendingFilesRef.current.set(externalId, file);
     setMessages((prev) => [
       ...prev,
@@ -692,10 +702,8 @@ export function LiveThreadClient({
     await delay(2);
 
     if (target.type === "audio") {
-      const recording = pendingFilesRef.current.get(externalId);
-      const ok = recording
-        ? await uploadVoiceNote(externalId, recording)
-        : false;
+      const file = pendingFilesRef.current.get(externalId);
+      const ok = file ? await uploadVoiceNote(externalId, file) : false;
       setMessageStatus(externalId, ok ? "sent" : "failed");
       return;
     }

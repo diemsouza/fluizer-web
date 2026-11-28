@@ -39,6 +39,7 @@ const COMPOSER_MAX_ROWS = 4;
 const CAPTURE_ERROR_KEYS: Record<VoiceCaptureError, string> = {
   not_found: "mic_not_found",
   in_use: "mic_in_use",
+  empty: "recording_failed",
   generic: "mic_generic",
 };
 

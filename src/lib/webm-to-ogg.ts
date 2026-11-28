@@ -28,6 +28,7 @@ export async function remuxWebmToOgg(blob: Blob): Promise<Blob> {
   await output.start();
   const sink = new EncodedPacketSink(track);
   let packet = await sink.getFirstPacket();
+  if (!packet) throw new Error("remux: no audio packets");
   let isFirst = true;
   while (packet) {
     await source.add(packet, isFirst ? { decoderConfig } : undefined);

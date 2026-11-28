@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { setRecordingAudioSession } from "@/src/lib/audio-unlock";
 import {
   canResumeAudioContext,
+  closeSharedAudioContext,
   unlockSharedAudioContext,
 } from "@/src/lib/shared-audio-context";
 import {
@@ -23,7 +24,7 @@ import {
 
 export type VoiceRecorderStatus =
   "idle" | "requesting" | "recording" | "denied";
-export type VoiceCaptureError = "not_found" | "in_use" | "generic";
+export type VoiceCaptureError = "not_found" | "in_use" | "empty" | "generic";
 
 type CaptureGraph = {
   analyser: AnalyserNode;
@@ -61,6 +62,7 @@ const LEVEL_MAX_DB = -8;
 // Espera pelo resume() do AudioContext antes de desistir do ganho: gravar por
 // um contexto parado geraria um audio mudo.
 const CONTEXT_RESUME_TIMEOUT_MS = 300;
+const CONTEXT_CLOCK_POLL_MS = 20;
 // Rede de seguranca: se o MediaRecorder nunca disparar "stop", a UI nao pode
 // ficar presa no estado gravando.
 const STOP_FALLBACK_MS = 1500;
@@ -94,6 +96,30 @@ async function waitForRunningContext(ctx: AudioContext): Promise<boolean> {
     }
   }
   return ctx.state === "running";
+}
+
+// O iOS as vezes deixa o contexto "running" com o relogio parado: nenhuma
+// amostra passa pelo grafo.
+async function isContextClockAdvancing(ctx: AudioContext): Promise<boolean> {
+  const startTime = ctx.currentTime;
+  const deadline = performance.now() + CONTEXT_RESUME_TIMEOUT_MS;
+  while (performance.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, CONTEXT_CLOCK_POLL_MS));
+    if (ctx.currentTime > startTime) return true;
+  }
+  return false;
+}
+
+// Contexto parado e descartado (o proximo toque cria outro dentro do gesto) e
+// esta gravacao usa o microfone direto.
+async function prepareGainContext(
+  ctx: AudioContext,
+): Promise<{ ctx: AudioContext | null; withGain: boolean }> {
+  if (!(await waitForRunningContext(ctx))) return { ctx, withGain: false };
+  if (await isContextClockAdvancing(ctx)) return { ctx, withGain: true };
+  console.error("[useVoiceRecorder] stalled audio context");
+  closeSharedAudioContext();
+  return { ctx: null, withGain: false };
 }
 
 function createBoost(
@@ -218,7 +244,10 @@ export function useVoiceRecorder({
     chunksRef.current = [];
     updateStatus("idle");
     if (!shouldSendRef.current || durationMs < VOICE_MIN_MS) return;
-    if (blob.size === 0) return;
+    if (blob.size === 0) {
+      callbacksRef.current.onCaptureError("empty");
+      return;
+    }
     callbacksRef.current.onRecorded(blob);
   }, [releaseCapture, updateStatus]);
 
@@ -341,14 +370,16 @@ export function useVoiceRecorder({
     navigator.mediaDevices
       .getUserMedia({ audio: VOICE_AUDIO_CONSTRAINTS })
       .then(async (stream) => {
-        const withGain =
-          ctx !== null && needsMicGain() && (await waitForRunningContext(ctx));
+        const capture =
+          ctx !== null && needsMicGain()
+            ? await prepareGainContext(ctx)
+            : { ctx, withGain: false };
         if (!isMountedRef.current || statusRef.current !== "requesting") {
           stream.getTracks().forEach((track) => track.stop());
           setRecordingAudioSession(false);
           return;
         }
-        beginRecording(stream, ctx, mimeType, withGain);
+        beginRecording(stream, capture.ctx, mimeType, capture.withGain);
       })
       .catch(handleCaptureFailure);
   }, [beginRecording, handleCaptureFailure, updateStatus]);

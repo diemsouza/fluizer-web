@@ -273,7 +273,8 @@
       "voice_retry": "Tentar de novo",
       "mic_not_found": "Nenhum microfone encontrado. Você pode responder digitando.",
       "mic_in_use": "O microfone está em uso por outro app. Feche o outro app e tente de novo.",
-      "mic_generic": "Não foi possível usar o microfone. Tente de novo ou responda digitando."
+      "mic_generic": "Não foi possível usar o microfone. Tente de novo ou responda digitando.",
+      "recording_failed": "Não foi possível gravar o áudio. Tente de novo."
     },
     "summary": {
       "archived_message": "Esta atividade foi arquivada em {date}.",
