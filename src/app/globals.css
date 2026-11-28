@@ -13,6 +13,10 @@
 [data-rmiz-modal-overlay="visible"] {
   background-color: rgba(0, 0, 0, 0.95);
 }
+/* No app instalado a pagina comeca atras da barra de status. */
+[data-rmiz-btn-unzoom] {
+  top: calc(20px + env(safe-area-inset-top));
+}
 
 /* Fica em components (abaixo de utilities) para que absolute/fixed do
    proprio elemento venca o position: relative. */
