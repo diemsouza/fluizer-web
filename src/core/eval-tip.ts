@@ -2,7 +2,7 @@ import { QuestionFormat } from "../lib/prisma";
 import { EVAL_TIP_CLASSES_BY_FORMAT } from "../lib/constants";
 import { normalizeForMatch } from "./format-loader";
 
-function toComparable(text: string): string {
+export function toComparable(text: string): string {
   return normalizeForMatch(text)
     .replace(/[^a-z0-9]+/g, " ")
     .trim();

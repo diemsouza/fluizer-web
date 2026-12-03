@@ -32,11 +32,12 @@ import {
   MAX_ACTIVITIES_PER_DAY,
   DEFAULT_MESSAGE_INTERVAL_SEC,
 } from "../lib/constants";
-import { sanitizeText } from "../lib/utils";
 import { startOfUserDay } from "../lib/datetime-utils";
 import { sendAndSaveMessage, waitBeforeSend } from "./message-sender-service";
 import { sendFirstQuestionNow } from "./activity-cron.service";
 import { calculatePoolSize } from "../core/pool-size";
+import { buildContentData } from "../core/content-data";
+import { ulid } from "ulid";
 import { DocType } from "../lib/prisma";
 
 export async function mergeDoc(
@@ -142,7 +143,8 @@ export async function mergeDoc(
       return;
     }
 
-    if (docSectionResult.content.trim().length === 0) {
+    const contentData = buildContentData(docSectionResult.items, ulid);
+    if (contentData.length === 0) {
       await updateDoc(docId, userId, {
         status: "failed",
         error: "Nenhuma seção gerada.",
@@ -158,13 +160,11 @@ export async function mergeDoc(
       return;
     }
 
-    const combinedContent = docSectionResult.content;
-
     // /cancelar durante a extracao ja respondeu e marcou o doc: nada a criar.
     const isActivated = await activatePendingDoc(docId, userId, {
       title: docSectionResult.title,
       rawContent: consolidatedRaw,
-      content: combinedContent,
+      contentData,
       level: docSectionResult.level,
       docType,
     });
@@ -182,7 +182,7 @@ export async function mergeDoc(
     );
     const date = startOfUserDay(now, user.timezone);
 
-    const questionLimit = calculatePoolSize(sanitizeText(combinedContent));
+    const questionLimit = calculatePoolSize(contentData.length);
 
     const activity = await createActivity({
       userId,

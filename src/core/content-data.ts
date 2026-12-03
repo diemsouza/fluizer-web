@@ -1,0 +1,109 @@
+import { z } from "zod";
+import type { QuestionFormat } from "../lib/prisma";
+import { ANSWER_SIDE_BY_FORMAT } from "../lib/constants";
+import type {
+  ContentItem,
+  GeneratedContentItem,
+} from "../types/content-item";
+import { toComparable } from "./eval-tip";
+
+const contentItemSchema = z.object({
+  id: z.string().min(1),
+  order: z.number().int(),
+  term: z.string(),
+  meaning: z.string(),
+  termVariants: z.array(z.string()),
+  meaningVariants: z.array(z.string()),
+  hint: z.string().nullable(),
+  raw: z.string().nullable(),
+});
+
+const contentDataSchema = z.array(contentItemSchema);
+
+// null quando o JSON nao bate com o formato: quem chama decide como logar.
+export function parseContentData(value: unknown): ContentItem[] | null {
+  const parsed = contentDataSchema.safeParse(value);
+  if (!parsed.success) return null;
+  return [...parsed.data].sort((a, b) => a.order - b.order);
+}
+
+function cleanList(values: string[]): string[] {
+  return values.map((v) => v.trim()).filter((v) => v.length > 0);
+}
+
+function cleanOptional(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function buildContentData(
+  items: GeneratedContentItem[],
+  createId: () => string,
+): ContentItem[] {
+  return items
+    .map((item) => ({
+      term: item.term.trim(),
+      meaning: item.meaning.trim(),
+      termVariants: cleanList(item.termVariants),
+      meaningVariants: cleanList(item.meaningVariants),
+      hint: cleanOptional(item.hint),
+      raw: cleanOptional(item.raw),
+    }))
+    .filter((item) => item.term.length > 0 && item.meaning.length > 0)
+    .map((item, order) => ({
+      id: createId(),
+      order,
+      ...item,
+    }));
+}
+
+export function findNextUnusedContentItem(
+  items: ContentItem[],
+  usedIds: string[],
+): ContentItem | null {
+  const used = new Set(usedIds);
+  return items.find((item) => !used.has(item.id)) ?? null;
+}
+
+export function findContentItem(
+  items: ContentItem[],
+  id: string,
+): ContentItem | null {
+  return items.find((item) => item.id === id) ?? null;
+}
+
+export function formatContentItemForPrompt(item: ContentItem): string {
+  const lines = [
+    `Termo (inglês): ${item.term}`,
+    `Significado (português): ${item.meaning}`,
+  ];
+  if (item.hint) lines.push(`Distinção: ${item.hint}`);
+  if (item.termVariants.length > 0) {
+    lines.push(`Outras formas aceitas do termo: ${item.termVariants.join("; ")}`);
+  }
+  if (item.meaningVariants.length > 0) {
+    lines.push(`Outras traduções aceitas: ${item.meaningVariants.join("; ")}`);
+  }
+  return lines.join("\n");
+}
+
+// As variantes vem do conteudo, geradas uma vez: o mesmo item aceita o mesmo
+// conjunto de respostas em toda rodada.
+export function mergeContentVariants(
+  answerKeys: string[],
+  item: ContentItem,
+  format: QuestionFormat,
+): string[] {
+  const side = ANSWER_SIDE_BY_FORMAT[format];
+  if (!side) return answerKeys;
+  const variants = side === "term" ? item.termVariants : item.meaningVariants;
+  const seen = new Set(answerKeys.map(toComparable));
+  const merged = [...answerKeys];
+  for (const variant of variants) {
+    const key = toComparable(variant);
+    if (key === "" || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(variant);
+  }
+  return merged;
+}

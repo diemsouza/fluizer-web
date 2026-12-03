@@ -15,6 +15,7 @@ function buildQuestion(
     termHint: null,
     meaning: "eu estou esperando uma resposta",
     sourceContent: null,
+    contentItemId: null,
     warning: null,
     imageable: null,
     imageableReason: null,

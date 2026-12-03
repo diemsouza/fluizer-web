@@ -132,8 +132,8 @@ Vercel Cron bate em `/api/cron/activity` a cada intervalo; `activity-cron.servic
 | -------------- | --------------------------------------------------------------------------------------|
 | `User`         | Conta e identidade; `phone` (unico, formato `normalizePhoneToWaId`), `email` (unico, minusculas), pelo menos um dos dois (CHECK no banco), `planCode`, `planStatus`, `planExpiresAt` |
 | `Subscription` | Pagamento (1:N com User, mais recente = atual); nunca lido para liberar acesso, que fica no `User` |
-| `Doc`          | Material enviado; `rawContent`, `content`, `docType`, `level`, `status`               |
-| `Question`     | Pergunta gerada, so o estado atual; `questionFormat`, `answerKeys`, `questionOptions`, `status`, `revisionCount`, `answeredAt`, `ratedAt`, `rating` (true like, false dislike, null sem avaliacao), `ratingKind`, `ratingNote`, `regenerate` |
+| `Doc`          | Material enviado; `rawContent`, `contentData` (lista de `ContentItem`, `src/core/content-data.ts`; `content` e texto legado sem leitura, sai no proximo deploy), `docType`, `level`, `status` |
+| `Question`     | Pergunta gerada, so o estado atual; `contentItemId` (item de `Doc.contentData`, sem FK), `questionFormat`, `answerKeys`, `questionOptions`, `status`, `revisionCount`, `answeredAt`, `ratedAt`, `rating` (true like, false dislike, null sem avaliacao), `ratingKind`, `ratingNote`, `regenerate` |
 | `QuestionSnapshot` | Tentativa encerrada de uma `Question`, gravada por `reopenQuestion` no reenvio; `questionId`, `userId`, `activityId`, `answeredAt`, `questionFormat`, `status`, `rating`, `snapshotData` (linha inteira da epoca, com `ratedAt`, `ratingKind` e `ratingNote`) |
 | `Activity`     | Sessao de pratica por `[userId, docId, date]`; `nextMessageAt`, cadencia              |
 | `WeeklyReport` | Relatorio semanal enviado aos domingos                                                |
@@ -215,10 +215,10 @@ Textos dos prompts: `prompts/*.md`, exemplos de formato em `prompts/examples/*.m
 Cada prompt vive em `prompts/<etapa>.md`. Formato e convencoes em `prompts/standard.md`.
 
 Arquivos de prompt ativos:
-- `doc-extraction.md` -- extrai vocabulario do material (lista unica, sem seçoes tipadas, ver Product-Rules.md Secao 3)
+- `doc-extraction.md` -- extrai vocabulario do material (lista unica, sem seçoes tipadas, ver Product-Rules.md Secao 3); variantes so de grafia, flexao, artigo e contracao, e `raw` com o trecho de origem
 - `activity-request.md` -- modera o pedido da modal de nova atividade, checa se ha informacao suficiente e extrai objetivo, assunto, nivel e focos
 - `topic-validation.md` -- revalida o assunto e gera os 5 subtopicos
-- `gen-content.md` -- gera o conteudo da atividade a partir das chaves de foco ja resolvidas (ate 3)
+- `gen-content.md` -- gera o conteudo da atividade a partir das chaves de foco ja resolvidas (ate 3); `term` e item lexical ou recorte de estrutura, nunca frase, e `raw` fica null
 - `gen-vocabulary.md` -- gera perguntas de vocabulario (unico prompt de geracao de pergunta em uso hoje)
 - `answer-evaluation.md` -- avalia resposta do usuario e gera feedback
 - `answer-evaluation-image.md` -- avaliacao do `image_transcription`, com a imagem

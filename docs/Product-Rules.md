@@ -113,6 +113,8 @@ O sistema prioriza nessa ordem:
 3. Perguntas erradas ou parciais
 4. Qualquer pergunta por ordem de atualização
 
+Pergunta nova sai sempre do próximo item da lista (Seção 3) que ainda não virou pergunta na atividade, na ordem da lista, um item por pergunta. A atividade tem no máximo uma pergunta por item, até 25: com menos de 25 itens, a rodada tem menos perguntas, e nenhum item se repete dentro dela.
+
 Quando todas as perguntas forem respondidas ao menos uma vez, o sistema avisa e passa para revisão contínua.
 
 ### Ordem de envio, revisão contínua
@@ -185,6 +187,22 @@ Na web, o usuário pode responder por áudio gravado no próprio composer. Com o
 O material enviado, qualquer que seja o formato de entrada — texto corrido, lista de palavras, lista PT/EN, lista de-para, frase solta, lista de exercícios — é normalizado numa lista única de vocabulário antes de gerar as perguntas, até um teto de aproximadamente 25 termos.
 
 Não existe mais classificação do material em tipos de seção com regras próprias para cada um. Essa era uma fonte real de complexidade: cada tipo tinha sua própria segmentação, mínimo de itens e cálculo de tamanho de pool. Hoje há um único formato de conteúdo canônico, e o restante do pipeline (formatos de pergunta, geração, avaliação) opera sobre ele sem ramificação por tipo.
+
+**Formato canônico: lista estruturada de itens lexicais** (`Doc.contentData`), nunca texto por linha. O item é palavra, expressão, phrasal verb, colocação ou recorte de estrutura, nunca frase de exemplo nem oração com complemento estendido (no máximo cerca de 5 palavras). A frase de uso é montada por cada formato de pergunta, na hora, com a restrição dele. Com foco gramatical:
+- foco estrutural (comparativo, superlativo, artigo, possessivo, quantificador, preposição): o item é o recorte da estrutura, sem sujeito ("harder than", "the fastest"), não a frase que a ilustra ("This boss is harder than the others");
+- foco verbal (tempo, negação, modal): sujeito e verbo com no máximo um complemento curto ("I am tired", "you should try it");
+- nos dois, nunca o marcador isolado ("am", "should", "a").
+
+Cada item tem:
+- `id` estável (a pergunta guarda esse id em `Question.contentItemId`) e `order`;
+- `term`: sempre o inglês, mesmo quando o material veio em português ou como lista invertida;
+- `meaning`: sempre o português;
+- `termVariants`: outras formas em inglês que valem como a mesma resposta em qualquer frase. No conteúdo gerado: hífen ou separado, contração, artigo opcional, grafia americana e britânica e sinônimo natural. No material enviado: só grafia, flexão, artigo e contração do próprio termo, sem sinônimo (Seção 6). Nunca outro sentido e nunca o "to" do infinitivo;
+- `meaningVariants`: outras traduções em português do **mesmo sentido** do item, correntes naquele contexto, nunca o verbete inteiro (get ready: se preparar, se arrumar). No material enviado, só as traduções que o material sustenta e as variações de flexão, artigo e contração delas. Outros sentidos do termo não entram, porque o item ensina um sentido só e a distinção existe justamente para separar os outros;
+- `hint`: em item lexical, a distinção de sentido, só quando o item é ambíguo sozinho (change, troco: "dinheiro que sobrou de um pagamento"); em item de foco gramatical, a função (harder than: "comparativo de superioridade, compara dois elementos"). Vazio quando não há o que distinguir nem explicar;
+- `raw`: o trecho de origem real, para auditoria. Existe só no material enviado (o trecho do material de onde o item saiu; item inferido fica sem) e nos itens convertidos do formato antigo. Conteúdo gerado não tem `raw`, porque não existe original.
+
+As variantes são geradas uma vez, junto com o conteúdo, e não mudam entre rodadas (ver Seção 6).
 
 Conteúdo gerado pelo fluxo de nova atividade (Seção 15) segue o mesmo formato de lista de vocabulário.
 
@@ -288,7 +306,9 @@ Se nenhum nível for identificado (nem do usuário, nem do material), assume bá
 
 ## 6. Feedback
 
-Avaliado contra as respostas esperadas geradas na criação da atividade. Tom direto, sem rodeios.
+Avaliado contra as respostas esperadas da pergunta. Tom direto, sem rodeios.
+
+**De onde vêm as respostas esperadas.** A resposta principal é a que a pergunta pede (o termo, ou o significado no recall invertido). As variações aceitas vêm do item do conteúdo (Seção 3), não da geração da pergunta: nos formatos em que a resposta é o termo (recall, gap fill, cenário, múltipla escolha) entram as `termVariants`; no recall invertido, as `meaningVariants`. Assim o mesmo item aceita o mesmo conjunto de respostas em toda rodada. Nos formatos de imagem e de escuta a resposta é o núcleo visual ou a frase do áudio, não o item, e as variantes do conteúdo não entram. No recall, verbo com ou sem o "to" do infinitivo é a mesma resposta.
 
 **Aceitação por origem do conteúdo** (formatos de resposta livre):
 - Atividade gerada pelo sistema a partir de um tema (Seção 15): as respostas esperadas são a preferida, não a única. Vale como certo qualquer termo que um falante nativo usaria naturalmente na frase, com o mesmo sentido pedido (ex: "get results" quando o esperado era "achieve results"). O termo precisa carregar a ideia pedida, não basta caber na frase sem erro. Motivo: o conteúdo foi escrito pela IA, o usuário não tem como saber qual dos sinônimos naturais ela escolheu, e marcar erro numa resposta correta em inglês ensina errado.
@@ -336,7 +356,7 @@ O feedback pode ser acompanhado de uma dica curta, enviada como mensagem separad
 
 - o formato é de resposta digitada (recall, recall invertido, gap fill e cenário), nunca em múltipla escolha ou reconhecimento por imagem, que já têm opções fechadas, nem nos formatos de escuta (transcrição e tradução de áudio) ou na transcrição de imagem;
 - a alternativa vem das respostas esperadas da própria pergunta, citada literalmente, nunca inventada na avaliação;
-- a alternativa é um termo realmente diferente do que o usuário escreveu, não só variação de flexão, artigo ou contração.
+- a alternativa é um termo realmente diferente do que o usuário escreveu, não só variação de flexão, artigo, contração ou grafia (color e colour). Como as variantes de forma do conteúdo também estão nas respostas esperadas (Seção 6), sem essa regra todo acerto viraria dica trivial.
 
 Sem alternativa assim, o acerto segue sem dica.
 

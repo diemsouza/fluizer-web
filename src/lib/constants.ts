@@ -55,6 +55,28 @@ export const EVAL_TIP_CLASSES_BY_FORMAT: Record<
   ],
 };
 
+// Lado do item que e a resposta, para somar as variantes do conteudo em
+// answerKeys. Imagem e audio ficam de fora: a resposta e o nucleo visual ou a
+// frase, nao o item.
+export const ANSWER_SIDE_BY_FORMAT: Record<
+  QuestionFormat,
+  "term" | "meaning" | null
+> = {
+  gap_fill: "term",
+  recall: "term",
+  scenario: "term",
+  choice: "term",
+  recall_inverted: "meaning",
+  image_recognition: null,
+  image_transcription: null,
+  audio_transcription: null,
+  audio_translation: null,
+  open_text: null,
+  open_question: null,
+};
+
+export const MAX_ACTIVITY_QUESTIONS = 25;
+
 // Idioma esperado da resposta. choice e image_recognition sao opcoes (botao,
 // numero ou texto da opcao) e ficam fora da validacao de idioma.
 export const ANSWER_LANGUAGE_BY_FORMAT: Record<

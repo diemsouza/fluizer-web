@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { QuestionFormat } from "../lib/prisma";
+import type { ContentItem } from "../types/content-item";
+import {
+  buildContentData,
+  findNextUnusedContentItem,
+  mergeContentVariants,
+  parseContentData,
+} from "./content-data";
+
+function buildItem(overrides: Partial<ContentItem>): ContentItem {
+  return {
+    id: "item-1",
+    order: 0,
+    term: "take off",
+    meaning: "decolar",
+    termVariants: [],
+    meaningVariants: [],
+    hint: null,
+    raw: "take off - decolar",
+    ...overrides,
+  };
+}
+
+function sequentialIds(): () => string {
+  let next = 0;
+  return () => `id-${next++}`;
+}
+
+describe("buildContentData", () => {
+  it("atribui id e ordem, guarda raw so quando veio e descarta item sem termo ou significado", () => {
+    const items = buildContentData(
+      [
+        { term: " change ", meaning: "troco", termVariants: [], meaningVariants: [], hint: "dinheiro que sobrou", raw: " change - troco " },
+        { term: "", meaning: "vazio", termVariants: [], meaningVariants: [], hint: null },
+        { term: "get ready", meaning: "se preparar", termVariants: [" "], meaningVariants: ["se arrumar"], hint: " " },
+      ],
+      sequentialIds(),
+    );
+    expect(items).toEqual([
+      {
+        id: "id-0",
+        order: 0,
+        term: "change",
+        meaning: "troco",
+        termVariants: [],
+        meaningVariants: [],
+        hint: "dinheiro que sobrou",
+        raw: "change - troco",
+      },
+      {
+        id: "id-1",
+        order: 1,
+        term: "get ready",
+        meaning: "se preparar",
+        termVariants: [],
+        meaningVariants: ["se arrumar"],
+        hint: null,
+        raw: null,
+      },
+    ]);
+  });
+});
+
+describe("parseContentData", () => {
+  it("devolve null para formato invalido", () => {
+    expect(parseContentData(null)).toBeNull();
+    expect(parseContentData("texto")).toBeNull();
+    expect(parseContentData([{ term: "x" }])).toBeNull();
+  });
+
+  it("ordena por order", () => {
+    const items = parseContentData([
+      buildItem({ id: "b", order: 1 }),
+      buildItem({ id: "a", order: 0 }),
+    ]);
+    expect(items?.map((i) => i.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("findNextUnusedContentItem", () => {
+  it("pega o primeiro item nao usado, sem dar a volta", () => {
+    const items = [buildItem({ id: "a" }), buildItem({ id: "b", order: 1 })];
+    expect(findNextUnusedContentItem(items, ["a"])?.id).toBe("b");
+    expect(findNextUnusedContentItem(items, ["a", "b"])).toBeNull();
+  });
+});
+
+describe("mergeContentVariants", () => {
+  const item = buildItem({
+    termVariants: ["takeoff", "Take Off"],
+    meaningVariants: ["levantar voo"],
+  });
+
+  it("soma termVariants quando a resposta e o termo", () => {
+    expect(mergeContentVariants(["take off"], item, QuestionFormat.recall)).toEqual([
+      "take off",
+      "takeoff",
+    ]);
+  });
+
+  it("soma meaningVariants no recall_inverted", () => {
+    expect(
+      mergeContentVariants(["decolar"], item, QuestionFormat.recall_inverted),
+    ).toEqual(["decolar", "levantar voo"]);
+  });
+
+  it("nao mexe em formatos de imagem e audio", () => {
+    expect(
+      mergeContentVariants(["frase"], item, QuestionFormat.audio_transcription),
+    ).toEqual(["frase"]);
+    expect(
+      mergeContentVariants(["plane"], item, QuestionFormat.image_recognition),
+    ).toEqual(["plane"]);
+  });
+});

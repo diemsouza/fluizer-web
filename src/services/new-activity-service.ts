@@ -11,6 +11,9 @@ import { canStartActivity } from "../core/limits";
 import { findFocusLabel } from "../core/focus";
 import { pickSubtopic } from "../core/subtopic-picker";
 import { calculatePoolSize } from "../core/pool-size";
+import { buildContentData, parseContentData } from "../core/content-data";
+import type { ContentItem } from "../types/content-item";
+import { ulid } from "ulid";
 import { validateContent } from "../core/validate-content";
 import {
   formatActivityCreationFailed,
@@ -25,7 +28,6 @@ import {
   NEXT_MESSAGE_INTERVAL_MIN,
   getDomainLabel,
 } from "../lib/constants";
-import { sanitizeText } from "../lib/utils";
 import { FocusContentResult } from "../lib/llm-schemas";
 import {
   generateActivityRequest,
@@ -227,9 +229,17 @@ async function generateAndCreateActivity(
   });
   if (generated.status === "error") return false;
   const data = generated.data;
-  if (data.content.trim().length === 0) return false;
+  const contentData = buildContentData(data.items, ulid);
+  if (contentData.length === 0) return false;
 
-  const doc = await createGeneratedDoc({ userId, request, subtopics, subtopic, data });
+  const doc = await createGeneratedDoc({
+    userId,
+    request,
+    subtopics,
+    subtopic,
+    data,
+    contentData,
+  });
   await startActivityForDoc(userId, doc, level, data, channel, today);
   return true;
 }
@@ -246,7 +256,7 @@ async function startActivityForDoc(
   await archiveOpenActivities(userId);
   const activity = await createActivityForDoc(
     userId,
-    doc.id,
+    doc,
     level,
     data,
     today,
@@ -297,8 +307,9 @@ async function createGeneratedDoc(params: {
   subtopics: string[];
   subtopic: string;
   data: FocusContentResult;
+  contentData: ContentItem[];
 }): Promise<Doc> {
-  const { userId, request, subtopics, subtopic, data } = params;
+  const { userId, request, subtopics, subtopic, data, contentData } = params;
   const metadata: GeneratedDocMetadata = {
     domainKey: request.domainKey,
     domain: getDomainLabel(request.domainKey),
@@ -312,7 +323,7 @@ async function createGeneratedDoc(params: {
     userId,
     docType: "text",
     title: data.title,
-    content: data.content,
+    contentData,
     level: data.level,
     status: "active",
     source: "generated",
@@ -322,7 +333,7 @@ async function createGeneratedDoc(params: {
 
 async function createActivityForDoc(
   userId: string,
-  docId: string,
+  doc: Doc,
   level: Level,
   data: FocusContentResult,
   date: Date,
@@ -332,11 +343,13 @@ async function createActivityForDoc(
     now.getTime() + FIRST_MESSAGE_INTERVAL_MIN * 60 * 1000,
   );
 
-  const questionLimit = calculatePoolSize(sanitizeText(data.content));
+  const questionLimit = calculatePoolSize(
+    parseContentData(doc.contentData)?.length ?? 0,
+  );
 
   return createActivity({
     userId,
-    docId,
+    docId: doc.id,
     date,
     nextMessageAt,
     intervalMinutes: NEXT_MESSAGE_INTERVAL_MIN,

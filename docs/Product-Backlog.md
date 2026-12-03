@@ -50,6 +50,8 @@ Risco e observações importantes que podem inviabilizar ou causar dano colatera
 **Contexto**
  
 Durante debug do pipeline de classificação de seção (doc-extraction), ao analisar material de Instagram com padrão repetido tipo "I'm ___" (10 frases: I'm happy, I'm tired, I'm late, I'm hungry), identificamos que o sistema só reconhece 3 tipos de conteúdo hoje: vocabulary, text, exercise. Nenhum cobre estrutura gramatical com slot variável.
+
+Ajuste paliativo de 03/dez/2026: com foco gramatical, o conteúdo gerado gerava frase inteira no `term` ("This boss is harder than the others"). O `gen-content` passou a pedir o recorte da estrutura ("harder than", "the fastest") e o `hint` passou a trazer a função gramatical. Isso só evita a frase como item, não ensina o padrão nem testa aplicação a contexto novo. Este item continua sendo a solução de longo prazo para conteúdo gramatical.
  
 **Problema**
  
@@ -65,7 +67,7 @@ Novo sectionType `structure`, que reconhece padrão fixo com slot variável e ge
 Critério de classificação no doc-extraction: 2+ itens compartilham trecho fixo idêntico, e esse trecho isolado não se sustenta como frase completa (teste: remover o slot quebra a frase ou não).
 *Exemplo:* "I'm ___" quebra sem o slot, então é structure. "happy" sozinho não quebra, então é vocabulary, mesmo estando ao lado de tired, late, hungry numa lista temática.
  
-Schema: a definir. A tabela Section foi removida; o molde (`fixedPattern`, ex: "I'm ___") e a classe gramatical do slot (`slotHint`, ex: "adjetivo de sentimento ou estado") provavelmente vivem em `DocItem`. `answerKey` da Question muda de string fixa para regra (padrão + restrição do slot + contexto da pergunta).
+Schema: a definir. A tabela Section foi removida; o molde (`fixedPattern`, ex: "I'm ___") e a classe gramatical do slot (`slotHint`, ex: "adjetivo de sentimento ou estado") cabem como chaves novas no item de `Doc.contentData` (JSON, sem migração), ao lado de `term`, `termVariants` e `meaningVariants`. Não confundir com `DocItem`, que é o pedaço cru de cada arquivo enviado. `answerKey` da Question muda de string fixa para regra (padrão + restrição do slot + contexto da pergunta).
  
 Formato de pergunta: um só, nome `structure` (sem necessidade de nome separado do sectionType, mesma lógica de text e exercise que têm formato único). Dá situação nova em PT, pede a frase em EN aplicando o padrão.
 *Exemplo:* fixedPattern "I'm ___", slotHint "adjetivo de estado". Pergunta gerada: "Você está com muito sono agora, como diz isso em inglês?". Resposta esperada: qualquer frase que respeite "I'm" + adjetivo de estado compatível com a situação, ex: "I'm sleepy" ou "I'm tired".
@@ -144,7 +146,7 @@ Nos testes de `image_recognition` com rollout em 100%, várias rodadas passaram 
  
 O item da pergunta é fixo pela posição no material e só o LLM de geração diz se ele é ilustrável. Em material com muita expressão ou phrasal verb, cada tentativa de imagem que cai para outro formato ainda gasta uma geração extra.
 *Exemplo:* lista com "break the ice", "look forward to", "suitcase": a imagem pode cair na vez dos dois primeiros, falhar, e só sair numa rodada seguinte.
-*Dado de teste:* "happy" caiu em tradução de áudio enquanto "quiet morning" caiu em transcrição de imagem. Item e formato são escolhidos sem se conhecerem, então item ilustrável e formato de imagem raramente coincidem. O critério de imagem já foi afrouxado (núcleo visual, pergunta guia, equivalentes); falta a seleção do item, que hoje é por índice no texto do conteúdo.
+*Dado de teste:* "happy" caiu em tradução de áudio enquanto "quiet morning" caiu em transcrição de imagem. Item e formato são escolhidos sem se conhecerem, então item ilustrável e formato de imagem raramente coincidem. O critério de imagem já foi afrouxado (núcleo visual, pergunta guia, equivalentes); falta a seleção do item, que hoje é o próximo item ainda não usado da lista `Doc.contentData`, sem olhar o formato.
  
 **Solução**
  
@@ -160,7 +162,7 @@ O sorteio de formato só oferece imagem quando o item da vez é ilustrável.
  
 **Objeção**
  
-Falta decidir onde guardar a marca por item, já que o conteúdo é texto corrido com um item por bloco. Material já processado não tem a marca (sem backfill, vale só para material novo ou reprocessado). O critério passa a viver em dois prompts (extração e exemplo de formato) e pode divergir.
+A marca mora no item de `Doc.contentData`, como chave nova do JSON, sem migração. Material já processado não tem a marca (sem backfill, vale só para material novo ou reprocessado). O critério passa a viver em dois prompts (extração e exemplo de formato) e pode divergir.
  
 ---
  
@@ -273,6 +275,8 @@ Refatoração sem ganho visível para o usuário, com o desenvolvimento pausado 
 ---
  
 ## 9) Conteúdo da atividade como lista estruturada em vez de texto por linha
+
+> **Implementado em 03/12/2026 (`Doc.contentData`, `Question.contentItemId`), aguardando produção.** Regra em Product-Rules Seções 2, 3, 6 e 6.2; decisão em Technical-Decisions. O item sai daqui quando estiver em produção. O texto abaixo é o desenho original: o leitor com fallback, `contentItems`, `aliases` e `tags[]` foram substituídos por backfill completo, `contentData`, `termVariants`/`meaningVariants` e nenhum campo de tags.
  
 **Contexto**
  

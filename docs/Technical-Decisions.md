@@ -6,6 +6,43 @@ topo.
 
 ---
 
+## Item lexical no `term`, `raw` só de origem externa, variantes por origem
+
+Data: 2026-12-03
+
+Contexto: uma atividade gerada sobre jogos com foco em comparativos e superlativos veio com 17 de 25 itens com frase inteira no `term` ("This boss is harder than the others"). O modelo seguia o `gen-content.md`, que pedia "termo, expressão ou frase curta" e, em foco verbal ou estrutural, "sujeito e verbo", sem teto de tamanho. O problema já existia no texto corrido e ficou visível com os campos separados: `termVariants`, `meaningVariants` e `hint` vazios, recall virando tradução de frase, gap fill sem sentido e a avaliação de material enviado comparando frase contra uma string só.
+
+Decisões:
+
+- **`term` é sempre item lexical.** Palavra, expressão, phrasal verb, colocação ou recorte de estrutura, com no máximo cerca de 5 palavras, nunca frase de exemplo nem oração com complemento estendido. Foco estrutural vira recorte sem sujeito ("harder than", "the fastest"). Foco verbal mantém sujeito e verbo ("I am tired"): o defeito era o tamanho, não o sujeito, e "I am tired" é chunk curto com variação real ("I'm tired"). A proibição de marcador isolado ("am", "should") continua. Em item de foco gramatical, o `hint` traz a função ("comparativo de superioridade, compara dois elementos"); em item lexical, continua sendo a distinção. Ajuste só de prompt, paliativo até o `structure` (Backlog item 1).
+- **Sem campo de frase de exemplo.** Cada formato precisa de frase com restrição própria: gap fill com lacuna possível no termo, áudio no básico com 5 a 8 palavras em presente simples, transcrição de imagem descrevendo a cena, feedback com a própria frase de demonstração. Uma frase única guardada não atenderia nenhum deles, e seria escrita uma vez só, enquanto o nível é escolhido por atividade. A frase continua sendo montada por quem gera a pergunta.
+- **`raw` só de origem externa e backfill.** `raw` existe para guardar um original que não é nosso e que o parser pode ter lido errado. A linha remontada a partir dos campos (`renderContentItemRaw`, removida) era uma cópia pior do que já está ao lado, e nada a lia. Agora: conteúdo gerado grava `raw` null; no material enviado, o `doc-extraction` devolve o trecho de origem de cada item (null no item inferido para completar 25); o backfill segue com o bloco antigo. `ContentItem.raw` passou a `string | null` (tipo e Zod), e os docs já gravados continuam parseando. `Question.sourceContent` (`= raw`) já era nullable.
+- **Regra de aceitação por origem no prompt de cada origem.** Com as variantes migrando para o conteúdo, `mergeContentVariants` soma `termVariants` (gap_fill, recall, scenario, choice) ou `meaningVariants` (recall_inverted) nas `answerKeys` sem olhar a origem, e o avaliador aceita as `answerKeys` também no upload. O `doc-extraction` pedia "sinônimo intercambiável" em `termVariants`, então o material enviado já aceitava sinônimo, contra a Seção 6. A regra passou a ser responsabilidade do prompt que gera o conteúdo de cada origem, não da avaliação: `doc-extraction` só gera grafia, flexão, artigo e contração do próprio termo e só as traduções que o material sustenta; `gen-content` continua com sinônimo natural e traduções correntes no contexto, nunca o verbete inteiro. O código de avaliação não mudou.
+
+---
+
+## Conteúdo da atividade em `Doc.contentData` (lista estruturada)
+
+Data: 2026-12-03
+
+Contexto: `Doc.content` era texto corrido, `term - meaning (hint)` por bloco, lido por `splitContentIntoBlocks` e escolhido por `blocks[questionCount % blocks.length]`. O item não tinha identidade (a regeneração remontava a linha a partir da `Question` e perdia o resto do bloco), as variações aceitas eram inventadas pelo `gen-vocabulary` a cada pergunta (o mesmo item aceitava respostas diferentes em rodadas diferentes, causa provável de avaliação inconsistente como "to take off" contra "take off"), e `questionLimit = max(n, 10)` com o módulo repetia item quando a lista era curta. O `mergeDoc` não entra nisso: cada material vira Doc e Activity novos, o conteúdo é escrito uma vez, na ativação.
+
+Decisões:
+
+- **Coluna `contentData Json?` no `Doc`**, array de `ContentItem` (`src/types/content-item.ts`): `id` (ulid), `order`, `term`, `meaning`, `termVariants[]`, `meaningVariants[]`, `hint`, `raw`. Parse com Zod em `parseContentData` (`src/core/content-data.ts`); JSON inválido vira lista vazia com log, e a atividade fica esgotada. Tabela não: são até 25 itens por doc, sempre lidos juntos. O tipo se chama `ContentItem` porque `DocItem` já existe e é o pedaço cru de cada arquivo enviado.
+- **`Question.contentItemId`**, string sem FK. A regeneração (`buildRegeneratedContent`) lê o item original por esse id; pergunta sem id ou com item sumido não regenera, que é o caminho de falha que já existia (segue com outra elegível).
+- **`term` sempre inglês, `meaning` sempre português.** Quem garante é o prompt de criação (`gen-content.md`, `doc-extraction.md`, inclusive lista invertida). O `gen-vocabulary` recebe o item com campos rotulados e não identifica mais o lado pelo idioma; `term`, `meaning`, `termHint` e `sourceContent` (`= raw`) da `Question` saem do item, não do LLM.
+- **`termVariants` e `meaningVariants` separados.** São eixos diferentes: forma do termo (contração, artigo, grafia US/UK, sinônimo intercambiável) e outras traduções do mesmo sentido. Outro sentido do termo não entra em `meaningVariants`, senão o recall invertido aceitaria justamente o sentido que o `hint` existe para excluir (change, troco: "mudança" não vale). Qual lista soma nas `answerKeys` sai do formato, por `ANSWER_SIDE_BY_FORMAT` (`constants.ts`), não de `ANSWER_LANGUAGE_BY_FORMAT`: transcrição de áudio responde em inglês mas a resposta é a frase, e nos formatos de imagem `answerKeys[0]` é o núcleo visual. Term: gap_fill, recall, scenario, choice. Meaning: recall_inverted. Imagem e áudio: nenhuma. A soma (`mergeContentVariants`) acontece depois da validação da pergunta, para variante não disparar o descarte por resposta no enunciado.
+- **"to" do infinitivo fora de `termVariants`.** "to take off" é forma solta válida, mas errada numa lacuna ("The plane will ______"). Fica como regra de avaliação só no bloco do `recall`.
+- **Dica `alternative` não dispara por grafia.** Com as variantes de forma nas `answerKeys`, a regra antiga ("não só flexão, artigo ou contração") faria todo acerto ganhar "Você também poderia usar *colour*". Grafia entrou na exclusão em `answer-evaluation-tip.md`.
+- **Seletor por item não usado.** `findNextUnusedContentItem` pega o primeiro item, por `order`, cujo id não está nas perguntas da atividade (`findUsedContentItemIds`); sem item, esgotado. `questionLimit = min(n, MAX_ACTIVITY_QUESTIONS)` (25). Lista com menos de 10 itens agora gera menos de 10 perguntas, e o resumo e o gráfico usam esse número.
+- **Backfill completo em vez de leitor com fallback.** Dois caminhos de leitura manteriam o parser frágil vivo por tempo indeterminado e duplicariam seletor e regeneração. `scripts/backfill-doc-content-data.ts` converte todos os docs (dry-run por padrão, `--confirm` grava, idempotente por `contentData` null): lado inglês decidido por heurística (acentos, palavras funcionais, terminações), invertendo só com evidência forte; sem decisão, grava como veio e loga. Vírgula no significado vira `meaning` + `meaningVariants` (está escrito no conteúdo, não é invenção); `termVariants` vazio, sem LLM. Liga `Question.contentItemId` por igualdade entre `sanitizeText(bloco)` e `sourceContent`, que o vendor sempre gravou com o bloco exato. Nas atividades ativas sem rodada concluída, ajusta `questionLimit` (`min(n,25)`, ou `questionCount` se a atividade já deu a volta) e confere que o próximo item do seletor novo é o `blocks[questionCount]` do antigo.
+- **`raw` no backfill.** É o bloco original inteiro, para consertar à mão o que a heurística errar sem perder nada. Em doc novo, ver a entrada "Item lexical no `term`" acima.
+- **`content` fica na tabela por um deploy.** Nada lê mais dele, mas é a rede de rollback dos docs antigos. Doc novo grava só `contentData` (decisão do dev): um rollback do código quebra as atividades criadas depois do deploy, que ficam com `content` null e aparecem como esgotadas. A coluna sai no deploy seguinte.
+- **Ordem de deploy.** A migração é aplicada à mão: `migrate deploy`, backfill com `--confirm`, deploy do código, backfill com `--confirm` de novo para pegar o que o código antigo criou na janela.
+
+---
+
 ## Áudio TTS em AAC/MP4 (fim do Ogg/Opus)
 
 Data: 2026-12-03 (substitui a decisão de Ogg/Opus de 2026-10-09)

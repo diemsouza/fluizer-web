@@ -27,6 +27,8 @@ import {
   ActivityRequestResult,
 } from "../lib/llm-schemas";
 import { parseJsonWithFallback } from "../lib/json-utils";
+import { formatContentItemForPrompt } from "../core/content-data";
+import type { ContentItem } from "../types/content-item";
 import { llmUsageService } from "../services/llm-usage-service";
 import { llmLogService } from "../services/llm-log-service";
 import {
@@ -469,7 +471,7 @@ export async function generateActivityRequest(params: {
 
 export async function generateNextQuestion(params: {
   sectionTitle: string;
-  sectionContent: string;
+  item: ContentItem;
   level: Level;
   format: QuestionFormat;
   questionExamples: string;
@@ -480,7 +482,7 @@ export async function generateNextQuestion(params: {
 }): Promise<SectionQuestionResult | null> {
   const {
     sectionTitle,
-    sectionContent,
+    item,
     level,
     format,
     questionExamples,
@@ -505,11 +507,12 @@ export async function generateNextQuestion(params: {
     .replace("{level}", level);
 
   let userPrompt = `Seção: {section_title}
-Conteúdo: {section_content}
+Item do conteúdo:
+{section_content}
 Nível do inglês: {level}
 Variação: {variation_seed}`
     .replace("{section_title}", sectionTitle)
-    .replace("{section_content}", sectionContent)
+    .replace("{section_content}", formatContentItemForPrompt(item))
     .replace("{level}", level)
     .replace("{variation_seed}", String(Math.floor(Math.random() * 1000)));
 
@@ -541,7 +544,11 @@ Variação: {variation_seed}`
     result = {
       ...parsed,
       questionFormat: format,
-      sourceContent: sectionContent,
+      term: item.term,
+      meaning: item.meaning,
+      termHint: item.hint,
+      sourceContent: item.raw,
+      contentItemId: item.id,
     };
   } catch (err) {
     if (err instanceof Error) logError = err.message;

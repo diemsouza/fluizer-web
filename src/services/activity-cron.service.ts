@@ -20,6 +20,7 @@ import {
   countQuestionFormatsByActivity,
   findLatestUnansweredQuestion,
   findNextGeneralQuestion,
+  findUsedContentItemIds,
   CreateQuestionData,
   RegeneratedQuestionContent,
 } from "../repo/questions.repo";
@@ -44,8 +45,14 @@ import {
   AUDIO_QUESTION_FORMATS,
   IMAGE_QUESTION_FORMATS,
 } from "../lib/constants";
-import { Activity, Question, QuestionFormat } from "../lib/prisma";
-import { splitContentIntoBlocks } from "../core/pool-size";
+import { Activity, Doc, Question, QuestionFormat } from "../lib/prisma";
+import {
+  findContentItem,
+  findNextUnusedContentItem,
+  mergeContentVariants,
+  parseContentData,
+} from "../core/content-data";
+import type { ContentItem } from "../types/content-item";
 import {
   FormatCounts,
   mergeFormatCounts,
@@ -536,7 +543,21 @@ async function buildQuestionData(
   }
 
   const validated = await generateValidatedQuestion(format, baseParams);
-  return validated ? sanitizeQuestionData(validated) : null;
+  if (!validated) return null;
+  const data = sanitizeQuestionData(validated);
+  return {
+    ...data,
+    answerKeys: mergeContentVariants(data.answerKeys, baseParams.item, format),
+  };
+}
+
+function loadContentItems(doc: Pick<Doc, "id" | "contentData">): ContentItem[] {
+  const items = parseContentData(doc.contentData);
+  if (!items) {
+    console.error(`[loadContentItems] doc ${doc.id} contentData invalido`);
+    return [];
+  }
+  return items;
 }
 
 async function loadFormatCounts(activity: Activity): Promise<FormatCounts> {
@@ -553,20 +574,23 @@ async function buildRegeneratedContent(
   activity: Activity,
   typing: TypingTarget,
 ): Promise<RegeneratedQuestionContent | null> {
-  if (!question.term) return null;
+  if (!question.contentItemId) return null;
   try {
     await typing.channel.notifyTyping(activity.userId, {
       replyToMessageId: typing.replyToMessageId,
     });
     const doc = await findDocById(activity.docId, activity.userId);
-    const hint = question.termHint ? ` (${question.termHint})` : "";
+    const item = doc
+      ? findContentItem(loadContentItems(doc), question.contentItemId)
+      : null;
+    if (!doc || !item) return null;
     const data = await buildQuestionData(
       activity,
       question.questionFormat,
       await loadFormatCounts(activity),
       {
-        sectionTitle: doc?.title ?? "",
-        sectionContent: `${question.term} - ${question.meaning ?? ""}${hint}`,
+        sectionTitle: doc.title ?? "",
+        item,
         level: activity.userLevel,
         userId: activity.userId,
         docId: activity.docId,
@@ -632,7 +656,12 @@ export async function generateQuestionIfPoolNotFull(
   }
 
   const doc = await findDocById(activity.docId, activity.userId);
-  if (!doc?.content) return { poolExhausted: true };
+  if (!doc) return { poolExhausted: true };
+  const item = findNextUnusedContentItem(
+    loadContentItems(doc),
+    await findUsedContentItemIds(activity.id, activity.userId),
+  );
+  if (!item) return { poolExhausted: true };
 
   let lastFormat: QuestionFormat | null = null;
   if (activity.lastQuestionId) {
@@ -641,14 +670,13 @@ export async function generateQuestionIfPoolNotFull(
   }
 
   const formatCounts = await loadFormatCounts(activity);
-  const blocks = splitContentIntoBlocks(doc.content);
   const questionData = await buildQuestionData(
     activity,
     lastFormat,
     formatCounts,
     {
       sectionTitle: doc.title ?? "",
-      sectionContent: blocks[activity.questionCount % blocks.length],
+      item,
       level: activity.userLevel,
       userId: activity.userId,
       docId: activity.docId,
@@ -691,7 +719,9 @@ export async function isRoundPoolExhausted(
   }
 
   const doc = await findDocById(activity.docId, activity.userId);
-  return !doc?.content;
+  if (!doc) return true;
+  const usedIds = await findUsedContentItemIds(activity.id, activity.userId);
+  return !findNextUnusedContentItem(loadContentItems(doc), usedIds);
 }
 
 export async function completeRoundZero(

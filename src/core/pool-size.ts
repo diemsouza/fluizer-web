@@ -1,8 +1,6 @@
-export function splitContentIntoBlocks(content: string): string[] {
-  return content.split(/\n\s*\n/).filter((b) => b.trim().length > 0);
-}
+import { MAX_ACTIVITY_QUESTIONS } from "../lib/constants";
 
-export function calculatePoolSize(content: string): number {
-  const blocks = splitContentIntoBlocks(content);
-  return Math.max(blocks.length, 10);
+// Uma pergunta por item, sem dar a volta na lista.
+export function calculatePoolSize(itemCount: number): number {
+  return Math.min(itemCount, MAX_ACTIVITY_QUESTIONS);
 }

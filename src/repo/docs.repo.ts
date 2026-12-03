@@ -6,7 +6,7 @@ type CreateDocData = {
   title?: string;
   docType: DocType;
   rawContent?: string;
-  content?: string;
+  contentData?: Prisma.InputJsonValue;
   status?: DocStatus;
   level?: Level;
   source?: DocSource;
@@ -15,7 +15,7 @@ type CreateDocData = {
 
 type UpdateDocData = {
   title?: string;
-  content?: string;
+  contentData?: Prisma.InputJsonValue;
   rawContent?: string;
   level?: Level;
   status?: DocStatus;

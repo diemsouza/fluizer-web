@@ -173,6 +173,7 @@ model Doc {
     level      Level     @default(basic) @map("level")
     rawContent String?   @map("raw_content") @db.Text
     content    String?   @map("content") @db.Text
+    contentData Json?    @map("content_data")
     status     DocStatus @default(processing) @map("status")
     error      String?   @map("error")
     source     DocSource @default(upload) @map("source")
@@ -260,6 +261,7 @@ model Question {
     meaning         String?         @map("meaning") @db.Text
     termHint        String?         @map("term_hint") @db.Text
     sourceContent   String?         @map("source_content") @db.Text
+    contentItemId   String?         @map("content_item_id")
     provider        AiProvider?     @map("provider")
     model           String?         @map("model")
     evalTip         String?         @map("eval_tip") @db.Text

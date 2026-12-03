@@ -47,12 +47,25 @@ export const visionSchema = z.object({
 
 export type VisionResult = z.infer<typeof visionSchema>;
 
+export const contentItemOutputSchema = z.object({
+  term: z.string(),
+  meaning: z.string(),
+  termVariants: z.array(z.string()),
+  meaningVariants: z.array(z.string()),
+  hint: z.string().nullable(),
+});
+
+// So o material enviado tem trecho de origem; no conteudo gerado a IA e a fonte.
+const extractedContentItemOutputSchema = contentItemOutputSchema.extend({
+  raw: z.string().nullable(),
+});
+
 export const docProcessingSchema = z.object({
   title: z.string(),
   level: z.enum(["basic", "intermediate", "advanced"]),
   isValid: z.boolean(),
   invalidReason: z.string().nullable(),
-  content: z.string(),
+  items: z.array(extractedContentItemOutputSchema),
 });
 
 export type DocProcessingResult = z.infer<typeof docProcessingSchema>;
@@ -70,7 +83,7 @@ export const focusContentSchema = z.object({
   invalidReason: z.string().nullable(),
   title: z.string(),
   level: z.enum(["basic", "intermediate", "advanced"]),
-  content: z.string(),
+  items: z.array(contentItemOutputSchema),
 });
 
 export type FocusContentResult = z.infer<typeof focusContentSchema>;
@@ -93,10 +106,6 @@ export const sectionQuestionSchema = z.object({
   answerKeys: z.array(z.string()),
   questionFormat: z.string().nullable(),
   questionOptions: z.array(z.string()),
-  term: z.string().nullable(),
-  termHint: z.string().nullable(),
-  meaning: z.string().nullable(),
-  sourceContent: z.string().nullable(),
   warning: z.string().nullable(),
   imageable: z.boolean().nullable(),
   imageableReason: z.string().nullable(),
@@ -104,7 +113,14 @@ export const sectionQuestionSchema = z.object({
   questionAudioText: z.string().nullable(),
 });
 
-export type SectionQuestionResult = z.infer<typeof sectionQuestionSchema>;
+// term, meaning, termHint e sourceContent vem do item do conteudo, nunca do LLM.
+export type SectionQuestionResult = z.infer<typeof sectionQuestionSchema> & {
+  term: string | null;
+  termHint: string | null;
+  meaning: string | null;
+  sourceContent: string | null;
+  contentItemId: string | null;
+};
 
 export const sectionQuestionsSchema = z.object({
   questions: z.array(sectionQuestionSchema),

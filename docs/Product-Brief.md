@@ -76,7 +76,7 @@ O nível fica no perfil do usuário, escolhido na própria modal de nova ativida
 
 ### Formatos de pergunta
 
-Todo material vira uma lista de vocabulário, com variação automática entre 8 formatos: gap fill, recall, recall invertido, múltipla escolha, reconhecimento por imagem, transcrição de imagem, transcrição de áudio e tradução de áudio (escuta ativa). O formato cenário está desativado no sorteio desde 03/12/2026, remoção definitiva no item 11 do Product-Backlog.md.
+Todo material vira uma lista de vocabulário estruturada: cada item tem o termo em inglês, o significado em português, as outras formas e traduções que valem como a mesma resposta e, quando o termo é ambíguo, uma pista de sentido. As respostas aceitas são definidas uma vez, no conteúdo, para o mesmo item não ser avaliado de jeitos diferentes em rodadas diferentes; cada item vira no máximo uma pergunta na rodada, sem repetição. A prática varia automaticamente entre 8 formatos: gap fill, recall, recall invertido, múltipla escolha, reconhecimento por imagem, transcrição de imagem, transcrição de áudio e tradução de áudio (escuta ativa). O formato cenário está desativado no sorteio desde 03/12/2026, remoção definitiva no item 11 do Product-Backlog.md.
 
 ### Repetição espaçada
 
@@ -374,6 +374,7 @@ Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, n�
 - Cobrança de acesso Pro por assinatura recorrente no cartão (Stripe), planos Mensal R$29,90 e Anual R$262,80, renovação automática, liberação do plano a cada cobrança confirmada, confirmação pelo chat só na primeira cobrança, página de planos por situação (item "Assinatura" no menu) com acesso ao portal da Stripe (cancelar, trocar cartão, mudar de plano), trava contra assinatura duplicada e recálculo do acesso no cancelamento imediato
 - Taxas reais da Stripe medidas em produção e registradas na Seção 10
 - Extração de material simplificada para lista única de vocabulário, sem seções tipadas, reduzindo a complexidade do pipeline de geração e de formatos de pergunta
+- Conteúdo da atividade como lista estruturada de itens (termo, significado, variantes aceitas e distinção), no lugar de texto por linha: respostas aceitas estáveis entre rodadas, um item por pergunta sem repetir na rodada, e a pergunta gerada de novo após avaliação parte do item original
 - OCR de imagem gera conteúdo de prática a partir de descrição da cena quando não há texto legível (antes era descartada), com tratamento dedicado para conteúdo impróprio (bloqueado) e imagem ilegível
 - Formatação de gap fill e cenário aplicada em código, independente do modelo reproduzir a formatação certa; cenário com variação de fechamento
 - Classificação de dica de erro ou complemento de acerto (evalTip) expandida para 8 ou mais categorias, com contrato de formatação de texto; em acerto, dica de alternativa válida (outra resposta esperada com uso em inglês) nos formatos de resposta digitada, filtrada em código

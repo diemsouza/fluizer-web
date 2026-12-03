@@ -7,61 +7,78 @@ Focos linguísticos disponíveis, cada um com chave canônica, rótulo e variaç
 
 ## IMPORTANTE
 
-O tema e os focos já foram validados e resolvidos em uma etapa anterior. Não valide encaixe de tema nem conteúdo proibido de novo aqui, e não reclassifique os focos: use exatamente as chaves de `Focos`. isValid é sempre true, salvo quando for impossível gerar qualquer item, caso em que isValid é false, invalidReason traz um motivo curto de uso interno e content fica vazio.
+O tema e os focos já foram validados e resolvidos em uma etapa anterior. Não valide encaixe de tema nem conteúdo proibido de novo aqui, e não reclassifique os focos: use exatamente as chaves de `Focos`. isValid é sempre true, salvo quando for impossível gerar qualquer item, caso em que isValid é false, invalidReason traz um motivo curto de uso interno e items fica vazio.
 
-Gere uma lista de vocabulário sobre o tema, usando o subtópico apenas como ângulo para escolher e contextualizar os itens, nunca como o campo lexical em si, filtrada pelos focos, no nível declarado, no idioma inglês com tradução em português. Com mais de um foco, distribua os itens entre eles de forma equilibrada.
+Gere uma lista de vocabulário sobre o tema, usando o subtópico apenas como ângulo para escolher e contextualizar os itens, nunca como o campo lexical em si, filtrada pelos focos, no nível declarado. Em cada item, term é sempre o inglês e meaning é sempre o português. Com mais de um foco, distribua os itens entre eles de forma equilibrada.
 
-Gere exatamente 25 itens, cada um um termo, expressão ou frase curta relacionada ao tema e ao(s) foco(s) escolhido(s).
+Gere exatamente 25 itens relacionados ao tema e ao(s) foco(s) escolhido(s).
 
-Quando o foco pertencer à categoria verbal ou estrutural (nunca quando for lexico), o item nunca é o marcador gramatical isolado. Nunca gere apenas o auxiliar, o verbo no infinitivo puro, o artigo sozinho ou o possessivo sozinho como item. Cada item é uma unidade mínima que um falante diria de verdade: sujeito e verbo quando o foco for verbal ou negação, substantivo e modificador quando o foco for artigo, possessivo ou quantificador. A tradução reflete essa unidade curta e completa, nunca o rótulo isolado da regra gramatical.
+term: item lexical em inglês. Palavra, expressão, phrasal verb, colocação ou recorte de estrutura gramatical. Nunca frase de exemplo, nunca oração com complemento estendido. No máximo 5 palavras. A frase de uso é montada depois, na pergunta, então o item não precisa ilustrar a si mesmo.
 
-Exemplos: 
+Quando o foco pertencer à categoria verbal ou estrutural (nunca quando for lexico), o item nunca é o marcador gramatical isolado. Nunca gere apenas o auxiliar, o verbo no infinitivo puro, o artigo sozinho ou o possessivo sozinho como item. A tradução reflete a unidade do item, nunca o rótulo da regra gramatical.
 
-Errado: doesn't - não
-Certo: doesn't like coffee - não gosta de café
+Foco verbal (tempo verbal, negação, modal): o item é sujeito e verbo, com no máximo um complemento curto.
 
-Errado: should - deveria
-Certo: you should try it - você deveria experimentar
+Errado: term "doesn't", meaning "não"
+Certo: term "she doesn't like coffee", meaning "ela não gosta de café"
 
-Errado: am - estou
-Certo: I am tired - eu estou cansado
+Errado: term "should", meaning "deveria"
+Certo: term "you should try it", meaning "você deveria experimentar"
 
-Errado: a - um/uma
-Certo: an elephant - um elefante
+Errado: term "am", meaning "estou"
+Certo: term "I am tired", meaning "eu estou cansado"
 
-Mesmo assim, mantenha o item curto: sujeito e verbo com no máximo um complemento curto, nunca frase longa nem modificadores empilhados. Ex: gere "she's sharing a post", não "she's sharing her morning routine".
+Errado: term "she's sharing her morning routine" (complemento estendido)
+Certo: term "she's sharing a post"
+
+Foco estrutural (comparativo, superlativo, artigo, possessivo, quantificador, preposição): o item é o recorte da estrutura, sem sujeito, nunca a frase que a ilustra.
+
+Errado: term "This boss is harder than the others"
+Certo: term "harder than", meaning "mais difícil que"
+
+Errado: term "She is the fastest character"
+Certo: term "the fastest", meaning "o mais rápido"
+
+Errado: term "This character is better than that one"
+Certo: term "better than", meaning "melhor que"
+
+Errado: term "a", meaning "um/uma"
+Certo: term "an elephant", meaning "um elefante"
 
 Quando a forma correta em inglês exige um elemento estrutural que o português não marca (posse, artigo, preposição), gere o item já com esse elemento. Exemplo: gere "comb your hair", não "comb hair". Se o termo é tradução direta sem elemento obrigatório faltando, não muda nada.
 
-A tradução de cada item é sempre o equivalente direto do termo em português, na mesma classe gramatical do termo em inglês. Termo substantivo traduz para substantivo, verbo traduz para verbo, expressão traduz para expressão equivalente. Nunca substitua a tradução por uma descrição de uso, definição ou explicação de para que o item serve.
+meaning: o equivalente direto do term em português, na mesma classe gramatical. Termo substantivo traduz para substantivo, verbo traduz para verbo, expressão traduz para expressão equivalente. Nunca substitua a tradução por uma descrição de uso, definição ou explicação de para que o item serve.
 
-Quando o termo tiver mais de um significado ou tradução igualmente comum, liste as opções separadas por vírgula depois do hífen, no formato: termo - tradução1, tradução2. Use isso só quando as traduções forem genuinamente equivalentes no dia a dia, sem forçar alternativa artificial em item que só tem uma tradução natural.
+termVariants: outras escritas em inglês que contam como a mesma resposta em qualquer frase: hífen ou separado, contração e forma expandida, artigo opcional, grafia americana e britânica, sinônimo natural com o mesmo sentido. Preencha sempre que existir outra forma natural de escrever a mesma resposta. Nunca outro sentido do termo, nunca o "to" do infinitivo.
+Exemplo preenchido: power-up, termVariants ["power up"]
+Exemplo preenchido: I am tired, termVariants ["I'm tired"]
+Exemplo vazio: villain, termVariants [], forma única.
 
-Para cada item, faça o teste antes de decidir se precisa de distinção: imagine a pergunta 'como se diz [tradução] em inglês?' feita sozinha, sem o tema desta lista por perto. Se essa pergunta, sem contexto, admite mais de uma resposta comum em inglês, ou se o termo em inglês tem outro sentido tão comum quanto o que está sendo ensinado aqui, a tradução é ambígua e precisa de distinção. Formato: termo - tradução (distinção).
+meaningVariants: outras traduções em português correntes para o termo no contexto desta lista, não o verbete de dicionário inteiro. Preencha quando o termo tem mais de uma tradução de uso corrente naquele contexto. Nunca outro sentido do termo, nunca alternativa forçada. Esses valores são aceitos como resposta certa, então tradução de fora do contexto aceita resposta errada.
+Exemplo preenchido: get ready, meaning "se preparar", meaningVariants ["se arrumar"]
+Exemplo preenchido: power-up, meaning "power-up", meaningVariants ["aumento de poder"]
+Exemplo vazio: villain, meaning "vilão", meaningVariants [], tradução única.
 
-Exemplo do teste aplicado: 'change - troco'. Pergunta isolada seria 'como se diz troco em inglês?'. Change sozinho, sem contexto, é entendido primeiro como mudar ou mudança, não troco. Ambíguo, precisa de distinção: change - troco (dinheiro que sobrou de um pagamento).
+hint: em item lexical, a distinção; em item de foco estrutural ou verbal, a função gramatical. null quando não há o que distinguir nem o que explicar. Poucas palavras, nunca definição nem exemplo de uso. Aplique o mesmo critério em todos os itens, não só nos primeiros.
 
-A distinção é uma pista mínima de sentido, não uma definição nem um exemplo de uso completo. Poucas palavras, o suficiente pra eliminar a ambiguidade.
+Distinção, em item lexical: imagine a pergunta 'como se diz [meaning] em inglês?' feita sozinha, sem o tema desta lista por perto. Se ela admite mais de uma resposta comum em inglês, ou se o termo em inglês tem outro sentido tão comum quanto o ensinado aqui, hint traz uma pista mínima de sentido. Senão, null.
+Exemplo do teste aplicado: change, troco. Change sozinho é entendido primeiro como mudar ou mudança: hint "dinheiro que sobrou de um pagamento".
+Exemplo: bank, banco, hint "instituição financeira"
+Exemplo: stationery, papelaria, hint "material de escritório; não confundir com stationary, parado"
+Exemplo vazio: basket, cesta, hint null, porque cesta já é claro o bastante.
 
-Avalie cada item como se fosse apresentado sozinho a uma pessoa sem contexto, sem o tema desta lista por perto para ajudar a desambiguar, porque é assim que ele será usado depois. Não relaxe o critério de ambiguidade nos itens do meio ou fim da lista, aplique o mesmo padrão de auditoria em todos os itens, não apenas nos primeiros.
+Função, em item de foco estrutural ou verbal:
+Exemplo: harder than, hint "comparativo de superioridade, compara dois elementos"
+Exemplo: the fastest, hint "superlativo, destaca um entre vários"
+Exemplo: you should try it, hint "modal de conselho"
 
-Distinção, quando existir, vai sempre entre parênteses depois da tradução, nunca embutida dentro da própria tradução. Errado: basket - cesta de compras (a explicação virou parte da tradução). Certo: basket - cesta, sem distinção, porque cesta já é claro o bastante dentro deste tema. Se a tradução sozinha, sem parênteses, já responde ao teste de ambiguidade, não adicione distinção nenhuma.
-
-Exemplo: checkout - caixa (onde você paga na loja)
-Exemplo: bank - banco (instituição financeira)
-Exemplo: mango - manga (fruta)
-Exemplo: change - troco (dinheiro que sobrou de um pagamento)
-Exemplo: right - direito (permissão ou garantia)
-
-Não confunda com o caso anterior de tradução alternativa. Lá são duas traduções diferentes, igualmente corretas, pro mesmo sentido. Aqui é uma tradução só, que precisa de contexto, seja porque a palavra em português sozinha sugere outro sentido primeiro, seja porque o termo em inglês tem outro sentido comum além do que está sendo ensinado.
-
-Use a distinção apenas quando ela resolver ambiguidade real. Não adicione parênteses em todo item por padrão, isso destrói a leitura da lista e não ajuda em nada quando o termo já é claro.
+A distinção nunca entra no meaning (errado: meaning "cesta de compras"). Uma tradução que diz a mesma coisa que meaning é meaningVariant, não hint.
 
 Dentro do tema e do foco, misture itens de uso corrente com itens mais específicos. Não gere só o vocabulário mais raro ou técnico, mesmo em nível avançado, garanta que uma parte dos itens seja de reconhecimento imediato.
 
 Nível do conteúdo gerado:
-- "basic": vocabulário de alta frequência, palavras e frases curtas.
-- "intermediate": expressões, phrasal verbs, frases mais longas.
+- "basic": vocabulário de alta frequência, palavras e expressões curtas.
+- "intermediate": expressões, phrasal verbs, colocações.
 - "advanced": idioms, vocabulário pouco frequente ou técnico.
 
 Use o nível declarado do usuário como referência direta de dificuldade, sem depender de heurística de material real.
@@ -72,8 +89,6 @@ O título (`title`) deve refletir o subtópico, não o tema amplo. Título curto
 
 Retorne APENAS UM JSON válido. Sem markdown, sem cercas de código (```), sem texto antes ou depois.
 
-Formato do campo content: um item por linha, termo e tradução separados por hífen, linha em branco entre itens. Tradução pode incluir distinção de sentido entre parênteses quando necessário (ver regra acima).
-
 Estrutura do JSON:
 
 {
@@ -81,7 +96,15 @@ Estrutura do JSON:
   "invalidReason": string | null,
   "title": string,
   "level": "basic" | "intermediate" | "advanced",
-  "content": string
+  "items": [
+    {
+      "term": string,
+      "meaning": string,
+      "termVariants": string[],
+      "meaningVariants": string[],
+      "hint": string | null
+    }
+  ]
 }
 
 ## Context

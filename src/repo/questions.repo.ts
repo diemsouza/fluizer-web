@@ -26,6 +26,7 @@ export type CreateQuestionData = {
   meaning?: string;
   termHint?: string;
   sourceContent?: string;
+  contentItemId?: string;
   provider?: AiProvider;
   model?: string;
   questionImageMediaId?: string;
@@ -63,6 +64,7 @@ export async function createQuestions(
       model: q.model,
       termHint: q.termHint,
       sourceContent: q.sourceContent,
+      contentItemId: q.contentItemId,
       questionImageMediaId: q.questionImageMediaId,
       questionImageDescription: q.questionImageDescription,
       questionAudioMediaId: q.questionAudioMediaId,
@@ -199,6 +201,17 @@ export async function findLatestUnansweredQuestion(
     where: { activityId, status: null, deletedAt: null },
     orderBy: { createdAt: "desc" },
   });
+}
+
+export async function findUsedContentItemIds(
+  activityId: string,
+  userId: string,
+): Promise<string[]> {
+  const rows = await prisma.question.findMany({
+    where: { activityId, userId, contentItemId: { not: null } },
+    select: { contentItemId: true },
+  });
+  return rows.flatMap((row) => (row.contentItemId ? [row.contentItemId] : []));
 }
 
 export async function findUserQuestionById(

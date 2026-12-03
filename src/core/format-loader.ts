@@ -322,5 +322,6 @@ export function sanitizeQuestionData(
     sourceContent: data.sourceContent
       ? sanitizeText(data.sourceContent)
       : undefined,
+    contentItemId: data.contentItemId ?? undefined,
   };
 }

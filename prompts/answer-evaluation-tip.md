@@ -42,7 +42,7 @@ Em wrong ou partial, a causa do erro:
 
 Em right:
 
-- alternative: answerKeys contém um termo diferente do que o usuário escreveu, não só variação de flexão, artigo ou contração. Vale quando o usuário respondeu uma das answerKeys e existe outra, e também quando a resposta foi aceita por equivalência (incluindo pela regra de origem generated) e a answerKey esperada é outra forma. A alternativa é a primeira answerKey que atenda a isso.
+- alternative: answerKeys contém um termo diferente do que o usuário escreveu, não só variação de flexão, artigo, contração ou grafia (color e colour). Vale quando o usuário respondeu uma das answerKeys e existe outra, e também quando a resposta foi aceita por equivalência (incluindo pela regra de origem generated) e a answerKey esperada é outra forma. A alternativa é a primeira answerKey que atenda a isso.
 - none: sem alternativa assim. Obriga eval_tip vazia.
 
 eval_tip: dica curta em PT, escrita a partir da classe acima, em frase corrida.

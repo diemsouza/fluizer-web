@@ -14,7 +14,7 @@ O material pode chegar em formatos diferentes. Em todos, o resultado é uma list
 
 - **Lista de palavras em português:** use os termos como base e gere o equivalente em inglês.
 
-- **Lista de-para (inglês-português ou português-inglês):** normalize o formato e preserve os pares. Caso mais direto.
+- **Lista de-para (inglês-português ou português-inglês):** preserve os pares, com o lado em inglês sempre em term, mesmo quando a lista vier invertida. Caso mais direto.
 
 - **Uma frase ou trecho curto:** a frase é a âncora de tema e contexto. Extraia o vocabulário relevante e complete por inferência no mesmo contexto.
 
@@ -36,7 +36,7 @@ Ex: "1. I am ready (Estou pronto)" / "Work - trabalho" / "It's up to you / Você
 
 Pode vir sem tradução, só termos soltos em PT ou EN ("Garden / Mundo / Happy"). Nesse caso gere a tradução no idioma que faltar.
 
-Resolva a segmentação em duas etapas, nessa ordem. Primeiro, separe o conteúdo em uma linha por item, aplicando o padrão termo-tradução que se repete: cada ocorrência do padrão abre uma linha nova. Depois, revise o resultado linha a linha: qualquer linha que não bater no padrão termo-tradução (sem separador reconhecível, sem tradução própria, não formando um par completo sozinha) não é item novo, junte essa linha à linha imediatamente anterior, como conteúdo interno dela.
+Resolva a segmentação em duas etapas, nessa ordem. Primeiro, separe o conteúdo em um item por ocorrência do padrão termo-tradução que se repete. Depois, revise item a item: qualquer trecho que não bater no padrão (sem separador reconhecível, sem tradução própria, não formando um par completo sozinho) não é item novo, pertence ao item imediatamente anterior.
 
 ### Nível
 
@@ -57,23 +57,20 @@ isValid é false quando:
 
 invalidReason: breve explicação em português quando isValid é false, senão null. Para conteúdo proibido, mantenha a razão curta e genérica, sem detalhar o que foi identificado.
 
-### Formato da lista
+### Campos de cada item
 
-Formato do campo content: um item por linha, termo em inglês e tradução em português separados por hífen, linha em branco entre itens.
+- term: sempre o lado em inglês.
+- meaning: sempre o equivalente direto em português, na mesma classe gramatical do term. Nunca descrição de uso, definição ou explicação.
+- termVariants: só variações do próprio termo do material: grafia (americana e britânica, hífen ou separado), flexão, artigo opcional, contração e forma expandida. Nunca sinônimo, mesmo que seja intercambiável em inglês: o usuário está estudando o termo do material. Nunca o "to" do infinitivo. Vazio quando não houver.
+- meaningVariants: só variações da tradução do termo como ele aparece no material: as traduções que o material já trouxer separadas por vírgula ou barra e variações de flexão, artigo e contração delas. Nunca outros sentidos possíveis do termo nem traduções que o material não sustenta. Vazio quando não houver.
+- hint: teste de ambiguidade: imagine a pergunta 'como se diz [meaning] em inglês?' feita sozinha, sem o tema desta lista por perto. Se admite mais de uma resposta comum em inglês, ou se o termo em inglês tem outro sentido tão comum quanto o ensinado aqui, hint traz uma pista mínima de sentido, nunca definição. Senão, null. Complemento que o material trouxer (parênteses, colchetes, obs, dica) vira hint quando distingue sentido e meaningVariant quando for outra tradução.
 
-A tradução de cada item é sempre o equivalente direto do termo em português, na mesma classe gramatical do termo em inglês. Nunca substitua a tradução por descrição de uso, definição ou explicação.
+Exemplo: change, troco, hint "dinheiro que sobrou de um pagamento"
+Exemplo: bank, banco, hint "instituição financeira"
 
-Quando o termo tiver mais de um significado ou tradução igualmente comum, liste as opções separadas por vírgula depois do hífen: termo - tradução1, tradução2. Use só quando as traduções forem genuinamente equivalentes no dia a dia.
+- raw: o trecho do material de onde o item saiu, copiado como está, sem corrigir, traduzir nem reescrever (a linha da lista, ou a frase do texto onde o termo aparece). Quando o item vier de uma imagem, o trecho da transcrição. Item inferido, que não está no material, tem raw null.
 
-Para cada item, faça o teste de ambiguidade: imagine a pergunta 'como se diz [tradução] em inglês?' feita sozinha, sem o tema desta lista por perto. Se admite mais de uma resposta comum em inglês, ou se o termo em inglês tem outro sentido tão comum quanto o ensinado aqui, a tradução é ambígua e precisa de distinção entre parênteses depois da tradução.
-
-Exemplo: change - troco (dinheiro que sobrou de um pagamento)
-Exemplo: bank - banco (instituição financeira)
-Exemplo: right - direito (permissão ou garantia)
-
-A distinção é uma pista mínima de sentido, não uma definição. Só use quando resolver ambiguidade real. Se a tradução sozinha já responde ao teste, não adicione parênteses. Distinção vai sempre entre parênteses depois da tradução, nunca embutida dentro dela.
-
-O JSON de saída não usa travessão nem markdown. Isso vale para a estrutura da resposta, não para o content, que preserva a formatação da lista, com hífen entre termo e tradução, nunca travessão.
+O JSON de saída não usa travessão nem markdown, exceto em raw, que copia o material como está.
 
 ## Output
 Retorne APENAS UM JSON válido. Sem markdown, sem cercas de código (```), sem texto antes ou depois.
@@ -82,9 +79,11 @@ Retorne APENAS UM JSON válido. Sem markdown, sem cercas de código (```), sem t
   "level": "basic | intermediate | advanced",
   "isValid": true,
   "invalidReason": null,
-  "content": "lista de vocabulário limpa"
+  "items": [
+    { "term": "", "meaning": "", "termVariants": [], "meaningVariants": [], "hint": null, "raw": null }
+  ]
 }
 
 Regras do JSON:
 - title: título curto do material, extraído ou inferido do conteúdo, máx 8 palavras.
-- content: a lista de vocabulário no formato descrito acima. String vazia quando isValid é false.
+- items: a lista de vocabulário, com os campos descritos acima. Vazia quando isValid é false.
