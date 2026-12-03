@@ -6,6 +6,26 @@ topo.
 
 ---
 
+## Áudio TTS em AAC/MP4 (fim do Ogg/Opus)
+
+Data: 2026-12-03 (substitui a decisão de Ogg/Opus de 2026-10-09)
+
+Contexto: confirmado em produção, o Safari do iOS pula um trecho do Ogg/Opus perto do fim e depois volta a tocar certo; o mesmo arquivo toca perfeito no desktop. O Safari não lê a granule timeline do Ogg Opus: estima duração e relógio pelo tamanho do arquivo e pelo bitrate, e o erro cresce com a posição ([WebKit bug 293310](https://bugs.webkit.org/show_bug.cgi?id=293310)). Como o Opus é VBR, a estimativa desanda e o player se corrige de uma vez, comendo o trecho. Não tem conserto no arquivo nem no player. No `audio_transcription` isso é destrutivo: o usuário perde palavras e a regra estrita do formato avalia como erro.
+
+Decisões:
+
+- **OpenAI em AAC, remuxado para MP4.** `response_format: "aac"` volta como stream ADTS; `remuxAdtsToMp4` (`src/lib/adts-to-mp4.ts`) troca só a embalagem, sem reencode, e grava `audio/mp4` (`.m4a`). O MP4 sai com fast start em memória: `moov` antes do `mdat`, com a tabela de amostras e a duração exata, que é o que tira o Safari do chute. Conferido num arquivo gerado: caixas `ftyp`, `moov`, `mdat`; duração de 10,368 s lida do cabeçalho, igual a 243 quadros de 1024 amostras a 24 kHz.
+- **Parser ADTS manual, muxer da Mediabunny.** `parseAdtsFrames` lê o cabeçalho de 7 bytes (9 com CRC) de cada quadro, de onde saem profile, sample rate e canais; `buildAudioSpecificConfig` monta os 2 bytes do `AudioSpecificConfig` que vai no `decoderConfig` do primeiro pacote. O muxer é a Mediabunny (`Output` + `Mp4OutputFormat({ fastStart: "in-memory" })` + `BufferTarget` + `EncodedAudioPacketSource`), já usada no remux WebM->Ogg da gravação. Descartados: `mp4-muxer` (deprecada em favor da Mediabunny, mesmo autor), `jmuxer` (MP4 fragmentado para MSE, nem sempre com a duração total no cabeçalho, justamente o que estamos consertando), `ffmpeg`/`ffmpeg.wasm` (não precisamos reencodar e o binário pesa no bundle da Vercel).
+- **Google em MP3.** O Google não entrega AAC; `audioEncoding: "MP3"` no lugar de `"OGG_OPUS"`. O teste do `"M4A"` (no enum do cliente Go da v1, fora da doc REST) ficou pendente: a chave local devolveu 403 para o serviço. O MP3 no iOS tem a trava cosmética de ~460 ms no início (WebKit 181537, seção de 2026-10-09), mas não tem o pulo. **Pendente:** conferir com a chave de produção que o MP3 do Google vem CBR ou com header `Xing`/`Info`; sem isso a duração volta a ser estimada.
+- **Formato trafega com os bytes.** `generateSpeech` devolve `{ audio, mimeType }` com o mime real de cada vendor; `TTS_MIME_TYPE` e `TTS_AUDIO_EXTENSION` saíram. Quem grava (`storeQuestionAudio`, `resolveFeedbackAudioMediaId`) tira a extensão de `audioExtensionForMime` (`src/core/voice-note.ts`) e usa o mime no upload e na `Media`.
+- **Falha no remux.** Devolve erro `remux_error: ...` com log. `generateSpeech` já tenta o outro vendor; se o Google também falhar, a pergunta de escuta cai no fallback sem mídia que já existe. Nada aparece para o usuário.
+- **Player.** `custom-audio-player.tsx` só muda o caminho do Ogg: o `OggAudioPlayer` continua como fallback dos `.ogg` gravados (iOS < 18.4). AAC/MP4 e MP3 vão sempre no `<audio>` nativo; um teste de `canPlayType('audio/mp4; codecs="mp4a.40.2"')` não teria para onde desviar, então ficou de fora.
+- **WhatsApp perde a nota de voz.** A Meta só aceita `voice: true` com Ogg/Opus. `sendWhatsAppAudio` recebe `isVoice`, ligado só quando o `contentType` é `audio/ogg`; m4a e mp3 chegam como arquivo de áudio.
+- **Priming do AAC.** O encoder põe ~2112 amostras (~88 ms a 24 kHz) no começo; sem edit list no MP4 isso toca como silêncio. É inaudível, mas se a waveform parecer deslocada em relação ao som, a causa é essa.
+- **Sem migração.** `.ogg` e `.mp3` já gravados continuam tocando pelo caminho atual. Os `.ogg` estáticos da home e do blog ficam como estão; os scripts de geração agora gravam com a extensão real, então regenerar exige trocar `simulatorAudioUrl`/`blogPracticeAudioUrl`.
+
+---
+
 ## Classe de dica `word_form`
 
 Data: 2026-11-05
@@ -301,7 +321,7 @@ Decisões:
 - **Frase em `Question.question` e `Media.mediaTranscription`.** A geração devolve `question: ""` e `questionAudioText` (espelho de `questionImageDescription`), então as checagens de vazamento do `validateGeneratedQuestion` passam sem exceção. O código grava a frase em `question` (a avaliação recebe instrução + "Frase do áudio") e força `answerKeys = [frase]`. `formatQuestion` nunca usa `question` nos formatos de áudio: o `text` é só a instrução.
 - **Tradução avaliada pelo sentido, referência exata vinda do código.** O bloco `prompts/examples/audio_translation.md` define a avaliação semântica (qualquer PT com o mesmo sentido; partial quando perde parte relevante). A geração devolve de 1 a 3 referências em PT em `answerKeys` (não forçadas em código, ao contrário da transcrição). O `feedback_text` é a frase em EN e o `feedback_translation` é o primeiro item de `answerKeys`, idêntico (regra do bloco), mostrado como resposta correta no feedback.
 - **Coluna já existente.** `Question.questionAudioMediaId` (FK `Media`, `onDelete: SetNull`) existia desde a tabela `medias`, sem escrita. Foi reaproveitada; a migration só adiciona valores de enum (`QuestionFormat.audio_transcription`, `EvalTipClass.homophone`, `EvalTipClass.connected_speech`).
-- **Ogg/Opus, mesma extensão global.** `storeQuestionAudio` (`question-audio-service.ts`, clone de `storeQuestionImage`) usa `generateSpeech` e grava em `question-audio/<mediaId>.ogg`. A extensão vem de `TTS_AUDIO_EXTENSION` (`tts.vendor.ts`, ao lado de `TTS_MIME_TYPE`), a mesma do feedback; não existe extensão por tipo de áudio.
+- **Mesmo formato do feedback.** `storeQuestionAudio` (`question-audio-service.ts`, clone de `storeQuestionImage`) usa `generateSpeech` e grava em `question-audio/<mediaId>.<ext>`, com a extensão vinda do mime que o vendor devolve (ver "Áudio TTS em AAC/MP4"); não existe formato por tipo de áudio.
 - **Áudio da pergunta fora do score e do eixo Escuta.** O `playedAt` é gravado para todo áudio, mas `markMessageAsPlayed` só chama `recordFeedbackAudioPlayed` com `intent === "practice_feedback"`, e `countActivityAudios` filtra o mesmo intent. A separação usa o `Message.intent` que já existia (`practice_question` × `practice_feedback`), sem coluna nova; como o feedback era o único produtor de áudio, os números das atividades antigas não mudam.
 - **"Ver tradução" travado explicitamente.** Na web, `map-messages` reconhece áudio de bot com `intent === "practice_question"` como `audioKind: "question"` e não anexa tradução nem `textFallback`; o `MessageBubble` ainda passa `translation={undefined}` ao player. Sem a trava, a tradução da avaliação (`feedbackTranslations[questionId]`) apareceria no player da pergunta depois da resposta.
 - **Fallback desliga as duas famílias de mídia.** Se imagem ou áudio falham, `buildQuestionData` re-sorteia com `canUseImage: false` e `canUseAudio: false`: no máximo uma tentativa de mídia por pergunta.
@@ -328,7 +348,7 @@ Decisões:
 
 ## Áudio TTS em Ogg/Opus e player nativo
 
-Data: 2026-10-09 (substitui a decisão de MP3 de 2026-10-07)
+Data: 2026-10-09 (substitui a decisão de MP3 de 2026-10-07; substituída pela de AAC/MP4 de 2026-12-03)
 
 Contexto: o Ogg/Opus não era nativo no Safari até o iOS/macOS 18.4, o que forçou o `ogg-audio-player.tsx`, que decodifica via Web Audio. Web Audio no iOS respeita a chave de silencioso (daí o `navigator.audioSession.type = "playback"` em `src/lib/audio-unlock.ts`) e tem bug conhecido do WebKit em rota Bluetooth (stuttering no CarPlay). A troca para MP3 tirou o Web Audio, mas o MP3 no player de mídia do iOS trava no início: medido em gravação de tela, o `playing` chega ~460 ms antes do som sair, o `currentTime` extrapola nesse intervalo e depois fica parado até o áudio real alcançar. Acontece também com o MP3 aberto direto numa aba (player nativo do navegador), na home com arquivo estático e no chat, então não é código nosso; é o [WebKit bug 181537](https://bugs.webkit.org/show_bug.cgi?id=181537). O mesmo teste com Ogg/Opus numa aba nativa toca fluido, e o `<audio>` nativo toca com o iPhone no silencioso.
 

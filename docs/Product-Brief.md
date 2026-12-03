@@ -76,7 +76,7 @@ O nível fica no perfil do usuário, escolhido na própria modal de nova ativida
 
 ### Formatos de pergunta
 
-Todo material vira uma lista de vocabulário, com variação automática entre 9 formatos: gap fill, recall, recall invertido, cenário, múltipla escolha, reconhecimento por imagem, transcrição de imagem, transcrição de áudio e tradução de áudio (escuta ativa).
+Todo material vira uma lista de vocabulário, com variação automática entre 8 formatos: gap fill, recall, recall invertido, múltipla escolha, reconhecimento por imagem, transcrição de imagem, transcrição de áudio e tradução de áudio (escuta ativa). O formato cenário está desativado no sorteio desde 03/12/2026, remoção definitiva no item 11 do Product-Backlog.md.
 
 ### Repetição espaçada
 
@@ -359,7 +359,7 @@ Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, n�
 - Schema atualizado com Question, QuestionFormat, llm_logs
 - Motor de prática com loop acerto/erro
 - Sessão ativa (praticar). A cadência automática de perguntas existe, mas está pausada desde que a prática migrou para o app
-- Sistema de formatos granulares de vocabulário (gap_fill, recall, recall_inverted, scenario, choice, image_recognition, image_transcription, audio_transcription, audio_translation). open_text e open_question ficaram legados desde a simplificação de material (ver checklist abaixo)
+- Sistema de formatos granulares de vocabulário (gap_fill, recall, recall_inverted, scenario (desativado no sorteio desde 03/12/2026, remoção definitiva no item 11 do Product-Backlog.md), choice, image_recognition, image_transcription, audio_transcription, audio_translation). open_text e open_question ficaram legados desde a simplificação de material (ver checklist abaixo)
 - Detecção automática de nível do material no upload
 - Múltipla escolha (choice) com opções embaralhadas
 - Logs de LLM com DISABLE_LLM_LOGS

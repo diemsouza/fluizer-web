@@ -1,9 +1,5 @@
 import { ulid } from "ulid";
-import {
-  generateSpeech,
-  GenerateSpeechResult,
-  TTS_AUDIO_EXTENSION,
-} from "../vendors/tts.vendor";
+import { generateSpeech, GenerateSpeechResult } from "../vendors/tts.vendor";
 import { uploadFile } from "../vendors/storage.vendor";
 import { createMedia } from "../repo/media.repo";
 import {
@@ -15,6 +11,7 @@ import {
 import { buildMediaPath } from "../lib/utils";
 import { Level } from "../lib/prisma";
 import { getTtsPace, TtsPace } from "../core/tts-pace";
+import { audioExtensionForMime } from "../core/voice-note";
 import { readAudioDuration } from "./feedback-audio-service";
 
 export type StoreQuestionAudioResult =
@@ -52,7 +49,7 @@ export async function storeQuestionAudio(params: {
   const mediaPath = buildMediaPath(
     QUESTION_AUDIO_FOLDER,
     mediaId,
-    TTS_AUDIO_EXTENSION,
+    audioExtensionForMime(speech.mimeType),
   );
 
   try {

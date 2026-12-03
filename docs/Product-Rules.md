@@ -192,7 +192,9 @@ Conteúdo gerado pelo fluxo de nova atividade (Seção 15) segue o mesmo formato
 
 ## 4. Formatos de pergunta
 
-Nove formatos em uso ativo, todos de vocabulário: hoje todo material vira uma lista de vocabulário (Seção 3), então são os únicos que entram em jogo. O sorteio de formato acontece antes de gerar, o modelo executa, não decide. A única decisão que cabe ao modelo é se o item pode virar imagem nos dois formatos de imagem (ver abaixo); nos formatos de escuta, o modelo escreve a frase do áudio.
+Oito formatos em uso ativo, todos de vocabulário: hoje todo material vira uma lista de vocabulário (Seção 3), então são os únicos que entram em jogo. O sorteio de formato acontece antes de gerar, o modelo executa, não decide. A única decisão que cabe ao modelo é se o item pode virar imagem nos dois formatos de imagem (ver abaixo); nos formatos de escuta, o modelo escreve a frase do áudio.
+
+**Cenário desativado.** Desde 03/12/2026 o cenário está fora do sorteio e não saem perguntas novas nesse formato. As já geradas continuam funcionando em reexibição e revisão, com as regras desta seção; só a que for gerada de novo após avaliação do usuário volta em outro formato. A remoção definitiva está no item 11 do Product-Backlog.md.
 
 **Sorteio de formato.** Rotação balanceada: a cada pergunta, o formato sai só entre os permitidos que menos apareceram na atividade, todos com o mesmo peso. Uma tentativa de formato com mídia (imagem ou áudio) que não conseguiu gerar a pergunta conta como aparição, para o formato não ser tentado de novo logo em seguida só por estar atrasado. Nenhum formato sai duas vezes seguidas: a pergunta seguinte nunca tem o mesmo formato da anterior, inclusive quando a anterior foi uma revisão. Se nenhum outro formato for possível, repete o anterior em vez de travar ou pular a pergunta.
 
@@ -201,7 +203,7 @@ Nove formatos em uso ativo, todos de vocabulário: hoje todo material vira uma l
 | gap fill | Frase com lacuna cobrindo o termo. Sempre em inglês, significado em PT entre parênteses |
 | recall | Dado o significado, trazer o termo |
 | recall invertido | Dado o termo, trazer o significado ou uso |
-| cenário | Situação realista que leva ao uso do termo |
+| cenário (desativado no sorteio desde 03/12/2026) | Situação realista que leva ao uso do termo |
 | múltipla escolha | 2 a 5 opções, embaralhadas antes de salvar |
 | reconhecimento por imagem | Uma imagem ilustra o termo e o usuário escolhe, entre 4 opções embaralhadas antes de salvar, qual termo ela representa |
 | transcrição de áudio | O usuário ouve uma frase em inglês com o termo e escreve exatamente o que ouviu, em inglês |
@@ -312,7 +314,7 @@ Avaliado contra as respostas esperadas geradas na criação da atividade. Tom di
 
 ### 6.1 Áudio no feedback
 
-Feedback pode ser acompanhado de uma versão em áudio (Ogg/Opus, ver Seção 17), enviada como mensagem separada logo após o feedback em texto. Só o conteúdo de demonstração vai para o áudio, sem a abertura de resultado e sem emoji, informação redundante em áudio, já carregada pela entonação da fala.
+Feedback pode ser acompanhado de uma versão em áudio (AAC/MP4, ver Seção 17), enviada como mensagem separada logo após o feedback em texto. Só o conteúdo de demonstração vai para o áudio, sem a abertura de resultado e sem emoji, informação redundante em áudio, já carregada pela entonação da fala.
 
 No nível básico a voz fala mais devagar que a fala natural, como quem fala com iniciante, sem perder a pronúncia de nativo; intermediário e avançado ouvem em ritmo calmo e natural de nativo, um pouco abaixo da fala corrida, sem acelerar. Vale para toda voz gerada (áudio de feedback e áudio da pergunta de escuta).
 
@@ -945,12 +947,12 @@ Atividade criada pela modal segue as mesmas regras de transição e visibilidade
 
 Nem toda mídia é descartada após uso. PDF e texto em arquivo continuam sendo processados em memória e descartados após extração (Seção 14). As exceções armazenadas:
 
-- **Áudio de feedback**, gerado pelo sistema (Seção 6.1). Ogg/Opus é o formato de geração; o MP3 gravado entre 2026-10-07 e 2026-10-09 continua tocando, sem migração.
+- **Áudio de feedback**, gerado pelo sistema (Seção 6.1). AAC em MP4 (m4a) é o formato de geração, com a duração exata no cabeçalho: o Ogg/Opus pulava trecho perto do fim no Safari do iOS. Quando o provedor reserva gera, o áudio sai em MP3. Os Ogg/Opus e MP3 já gravados continuam tocando, sem migração. No WhatsApp o áudio chega como arquivo de áudio, não como nota de voz (que só aceita Ogg/Opus).
 - **Áudio de resposta**: o áudio gravado pelo usuário (Seção 2, Resposta por voz) é armazenado como mídia da própria mensagem, com a transcrição e a duração, e aparece na conversa no mesmo player dos demais áudios. Quando responde uma pergunta pendente, a pergunta referencia o mesmo registro e ele entra no cálculo da nota (Seção 6.3). Ogg/Opus é o formato preferido; o navegador que só grava AAC (Safari antes do 18.4) gera m4a, sem conversão.
 - **Imagem original de OCR**: a imagem enviada como material é armazenada junto com o texto (ou descrição) extraído dela (Seção 14.1), independente do desfecho ser texto, descrição, bloqueio ou imagem ilegível.
 - **Charts de resumo**: as imagens de pentágono (Seção 1) e gauge (Seção 2) geradas junto dos resumos. Cada atividade referencia os seus: um chart de conclusão (pentágono) e um de rodada (gauge).
 - **Imagem de pergunta**: a imagem gerada para o reconhecimento por imagem e para a transcrição de imagem (Seção 4), guardada com a descrição da cena que a originou.
-- **Áudio de pergunta**: o áudio da frase das perguntas de escuta (Seção 4), Ogg/Opus como o áudio de feedback, guardado com a frase que o originou. Gerado uma única vez por pergunta e reaproveitado sempre que ela volta.
+- **Áudio de pergunta**: o áudio da frase das perguntas de escuta (Seção 4), no mesmo formato do áudio de feedback, guardado com a frase que o originou. Gerado uma única vez por pergunta e reaproveitado sempre que ela volta.
 
 **Organização do armazenamento:** toda mídia nova é salva em `<pasta>/<id da mídia>`, com uma pasta por tipo e o nome do arquivo igual ao identificador do próprio registro de mídia: `feedback-audio` (áudio de feedback), `question-audio` (áudio de pergunta), `answer-audio` (áudio de resposta), `ocr-image` (imagem original de OCR), `question-image` (imagem de pergunta) e `chart` (pentágono e gauge). Mídia ligada a uma entidade (pergunta, atividade) é referenciada por ela diretamente, nunca localizada pelo caminho do arquivo. Mídias gravadas antes dessa convenção permanecem nas pastas antigas (`feedback/`, `answer/`, `ocr/`, `charts/...`), sem migração.
 
@@ -987,7 +989,7 @@ Toda mensagem enviada pelo sistema é representada por um `FormattedMessage`: um
 Cada canal decide sozinho, ao enviar, o que fazer com as camadas opcionais. Hoje:
 
 - **WhatsApp**: usa `imageMediaId` se presente (envia a imagem com o `text` como caption); senão `audioMediaId` se presente (envia o áudio); senão `templateName` se presente (envia via template aprovado da Meta, necessário fora da janela de 24h); senão `interactive` se presente (envia com botões); senão `text` puro.
-- **Superfície web** (`/app`): usa `imageMediaId` se presente, renderizando a imagem com o `text` como legenda e permitindo abrir a imagem em tela cheia com zoom ao clicar (pentágono e gauge, Seções 1 e 2); usa `audioMediaId` com `<audio>` nativo do navegador (Ogg/Opus, ver Seção 17), com decoder próprio no client só quando o navegador não reproduz Ogg nativamente. Sem geração de mídia duplicada por canal.
+- **Superfície web** (`/app`): usa `imageMediaId` se presente, renderizando a imagem com o `text` como legenda e permitindo abrir a imagem em tela cheia com zoom ao clicar (pentágono e gauge, Seções 1 e 2); usa `audioMediaId` com `<audio>` nativo do navegador (AAC/MP4, ver Seção 17), com decoder próprio no client só para os Ogg/Opus antigos quando o navegador não reproduz Ogg nativamente. Sem geração de mídia duplicada por canal.
 
 Na pergunta de escuta (Seção 4), o `text` é só a instrução e o `audioMediaId` é o áudio da pergunta. A web mostra os dois num card só, instrução em cima, um divisor (o mesmo do bloco "Ver tradução" do áudio de feedback) e o player embaixo, sem "Ver tradução" e sem texto abaixo do player. O WhatsApp envia só o áudio (o canal não entrega prática hoje).
 

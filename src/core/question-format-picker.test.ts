@@ -71,7 +71,7 @@ describe("pickNextFormat", () => {
       choice: 2,
     });
     expect(picked).toEqual(
-      new Set([QuestionFormat.image_recognition, QuestionFormat.scenario]),
+      new Set([QuestionFormat.image_recognition]),
     );
   });
 
@@ -134,13 +134,21 @@ describe("pickNextFormat", () => {
 
   it("sem rollout, ignora image_recognition mesmo com contagem zero", () => {
     const picked = pickMany(QuestionFormat.recall, false, {
-      gap_fill: 3,
+      gap_fill: 2,
       recall: 3,
       recall_inverted: 3,
-      scenario: 2,
       choice: 3,
     });
-    expect(picked).toEqual(new Set([QuestionFormat.scenario]));
+    expect(picked).toEqual(new Set([QuestionFormat.gap_fill]));
+  });
+
+  it("nunca sorteia scenario, desativado no sorteio", () => {
+    for (const last of Object.values(QuestionFormat)) {
+      for (const hasMedia of [true, false]) {
+        const picked = pickMany(last, hasMedia, {}, hasMedia);
+        expect(picked.has(QuestionFormat.scenario)).toBe(false);
+      }
+    }
   });
 
   it("nunca sorteia dois formatos de áudio em sequência", () => {

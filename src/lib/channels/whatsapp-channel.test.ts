@@ -4,7 +4,7 @@ vi.mock("../../vendors/whatsapp.vendor", () => ({
   sendWhatsAppMessage: vi.fn().mockResolvedValue("wamid_text"),
   sendWhatsAppTemplate: vi.fn().mockResolvedValue("wamid_template"),
   uploadWhatsAppMedia: vi.fn().mockResolvedValue("media_id"),
-  sendWhatsAppAudio: vi.fn(),
+  sendWhatsAppAudio: vi.fn().mockResolvedValue("wamid_audio"),
   sendWhatsAppImage: vi.fn().mockResolvedValue("wamid_image"),
   sendWhatsAppInteractiveButtons: vi.fn().mockResolvedValue("wamid_interactive"),
   sendWhatsAppTypingIndicator: vi.fn().mockResolvedValue(undefined),
@@ -21,7 +21,9 @@ vi.mock("../../repo/media.repo", () => ({
 }));
 
 import { downloadFile } from "../../vendors/storage.vendor";
+import { getMediaById } from "../../repo/media.repo";
 import {
+  sendWhatsAppAudio,
   sendWhatsAppImage,
   uploadWhatsAppMedia,
   sendWhatsAppInteractiveButtons,
@@ -125,6 +127,28 @@ describe("WhatsAppChannel.sendMessage", () => {
     expect(sendWhatsAppInteractiveButtons).not.toHaveBeenCalled();
     expect(sendWhatsAppMessage).not.toHaveBeenCalled();
     expect(result).toEqual({ externalId: "wamid_image" });
+  });
+
+  it.each([
+    ["audio/ogg", true],
+    ["audio/mp4", false],
+    ["audio/mpeg", false],
+  ])("audio %s envia voice=%s", async (contentType, isVoice) => {
+    vi.mocked(getMediaById).mockResolvedValueOnce({
+      id: "01JAUDIO",
+      mediaPath: "question-audio/01JAUDIO.m4a",
+      contentType,
+    } as Awaited<ReturnType<typeof getMediaById>>);
+    const result = await channel.sendMessage("5511999999999", {
+      text: "Ouça e escreva",
+      audioMediaId: "01JAUDIO",
+    });
+    expect(sendWhatsAppAudio).toHaveBeenCalledWith(
+      "5511999999999",
+      "media_id",
+      isVoice,
+    );
+    expect(result).toEqual({ externalId: "wamid_audio" });
   });
 });
 

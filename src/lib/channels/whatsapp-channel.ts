@@ -18,6 +18,7 @@ import {
 import { downloadFile } from "../../vendors/storage.vendor";
 import { getMediaById } from "../../repo/media.repo";
 import { formatNumberedOptions } from "../../core/formatters";
+import { baseMimeType } from "../../core/voice-note";
 
 async function downloadMedia(
   mediaId: string,
@@ -35,7 +36,9 @@ async function sendAudioPart(
   try {
     const { buffer, contentType } = await downloadMedia(audioMediaId);
     const mediaId = await uploadWhatsAppMedia(buffer, contentType);
-    return await sendWhatsAppAudio(to, mediaId);
+    // A Meta so aceita nota de voz em Ogg/Opus; m4a e mp3 vao como arquivo de audio.
+    const isVoice = baseMimeType(contentType) === "audio/ogg";
+    return await sendWhatsAppAudio(to, mediaId, isVoice);
   } catch (err) {
     console.error("[WhatsAppChannel] audio delivery failed:", err);
     return null;

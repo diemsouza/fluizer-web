@@ -12,7 +12,9 @@ const VOCABULARY_FORMATS: QuestionFormat[] = [
   QuestionFormat.recall,
   QuestionFormat.image_recognition,
   QuestionFormat.recall_inverted,
-  QuestionFormat.scenario,
+  // scenario desativado no sorteio desde 03/12/2026 e sera removido no futuro,
+  // ver item 11 do docs/Product-Backlog.md.
+  // QuestionFormat.scenario,
   QuestionFormat.image_transcription,
   QuestionFormat.choice,
   QuestionFormat.audio_transcription,

@@ -3,6 +3,7 @@ import { writeFile, mkdir, access } from "node:fs/promises";
 import path from "node:path";
 import { generateSpeech } from "@/src/vendors/tts.vendor";
 import { SIMULATOR_AUDIO_ITEMS } from "@/src/components/home/simulator/roteiro-data";
+import { audioExtensionForMime } from "@/src/core/voice-note";
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
@@ -35,8 +36,14 @@ async function main(): Promise<void> {
       continue;
     }
 
-    await writeFile(filePath, result.audio);
-    console.log(`[${label}] gerado em ${filePath}`);
+    // simulatorAudioUrl fixa .ogg; o TTS hoje devolve outro formato, entao o
+    // arquivo sai com a extensao real e a URL precisa ser trocada a mao.
+    const outPath = path.join(
+      outDir,
+      `${label}.${audioExtensionForMime(result.mimeType)}`,
+    );
+    await writeFile(outPath, result.audio);
+    console.log(`[${label}] gerado em ${outPath}`);
   }
 }
 

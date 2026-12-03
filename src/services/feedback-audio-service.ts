@@ -2,7 +2,7 @@ import { parseBuffer } from "music-metadata";
 import { ulid } from "ulid";
 import { Level, Question } from "../lib/prisma";
 import { AnswerEvaluationResult } from "../lib/llm-schemas";
-import { generateSpeech, TTS_AUDIO_EXTENSION } from "../vendors/tts.vendor";
+import { generateSpeech } from "../vendors/tts.vendor";
 import { uploadFile } from "../vendors/storage.vendor";
 import { updateQuestion } from "../repo/questions.repo";
 import { createMedia, getMediaById } from "../repo/media.repo";
@@ -14,6 +14,7 @@ import {
 import { buildMediaPath } from "../lib/utils";
 import { formatFeedbackToSpeech } from "../core/formatters";
 import { getTtsPace } from "../core/tts-pace";
+import { audioExtensionForMime } from "../core/voice-note";
 
 const AUDIO_ROLLOUT_FRACTION = parseFloat(
   process.env.AUDIO_ROLLOUT_FRACTION ?? "0",
@@ -72,7 +73,7 @@ export async function resolveFeedbackAudioMediaId(
     const filePath = buildMediaPath(
       FEEDBACK_AUDIO_FOLDER,
       mediaId,
-      TTS_AUDIO_EXTENSION,
+      audioExtensionForMime(speech.mimeType),
     );
     await uploadFile({
       filePath,

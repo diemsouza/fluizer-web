@@ -390,6 +390,7 @@ export async function uploadWhatsAppMedia(
 export async function sendWhatsAppAudio(
   to: string,
   mediaId: string,
+  isVoice: boolean,
 ): Promise<string | null> {
   if (process.env.NODE_ENV !== "production") {
     console.warn(
@@ -413,7 +414,7 @@ export async function sendWhatsAppAudio(
         messaging_product: "whatsapp",
         ...buildRecipientField(to),
         type: "audio",
-        audio: { id: mediaId, voice: true },
+        audio: { id: mediaId, voice: isVoice },
       }),
     },
   );

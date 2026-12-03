@@ -45,7 +45,8 @@ const OggAudioPlayer = dynamic(
 const OGG_OPUS_TYPE = 'audio/ogg; codecs="opus"';
 
 // O Safari so toca Ogg/Opus nativo a partir do iOS/macOS 18.4; antes disso
-// o decoder via Web Audio (OggAudioPlayer) e o fallback.
+// o decoder via Web Audio (OggAudioPlayer) e o fallback dos .ogg gravados.
+// AAC/MP4 e MP3 vao sempre no nativo.
 function canPlayOggNatively(): boolean {
   return document.createElement("audio").canPlayType(OGG_OPUS_TYPE) !== "";
 }

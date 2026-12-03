@@ -3,6 +3,7 @@ import { writeFile, mkdir, access } from "node:fs/promises";
 import path from "node:path";
 import { generateSpeech } from "@/src/vendors/tts.vendor";
 import { getTtsPace } from "@/src/core/tts-pace";
+import { audioExtensionForMime } from "@/src/core/voice-note";
 import {
   BLOG_AUDIO_FOLDER_URL,
   BLOG_PRACTICE_EXAMPLES,
@@ -40,8 +41,14 @@ async function main(): Promise<void> {
       continue;
     }
 
-    await writeFile(filePath, result.audio);
-    console.log(`[${slug}] gerado em ${filePath}`);
+    // A URL do exemplo fixa .ogg; o TTS hoje devolve outro formato, entao o
+    // arquivo sai com a extensao real e a URL precisa ser trocada a mao.
+    const outPath = filePath.replace(
+      /\.[^.]+$/,
+      `.${audioExtensionForMime(result.mimeType)}`,
+    );
+    await writeFile(outPath, result.audio);
+    console.log(`[${slug}] gerado em ${outPath}`);
   }
 }
 
