@@ -96,7 +96,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
           <SheetDescription className="sr-only">
             Atividades e conta
           </SheetDescription>
-          <div className="flex h-full flex-col">{children}</div>
+          <div className="flex h-full flex-col pt-[env(safe-area-inset-top)]">{children}</div>
         </SheetContent>
       </Sheet>
     </>
