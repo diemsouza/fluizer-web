@@ -82,15 +82,15 @@ function OptionList({
             disabled={isDisabled}
             onClick={() => onButtonClick?.(button)}
             className={cn(
-              "flex min-h-11 w-full items-center gap-2.5 rounded-lg border-[0.5px] bg-transparent px-3 py-2 text-left text-chat transition-colors",
+              "flex min-h-11 w-full items-center gap-2.5 rounded-lg border bg-transparent px-3 py-2 text-left text-chat transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               !isDisabled &&
-                "border-foreground/20 hover:border-primary dark:hover:border-primary",
+                "border-foreground/10 hover:border-primary dark:hover:border-primary",
               isDisabled &&
                 !isSelected &&
-                "cursor-default border-foreground/20 text-muted-foreground opacity-50",
+                "cursor-default border-foreground/10 text-muted-foreground opacity-50",
               isSelected &&
-                "cursor-default border-foreground/40 text-foreground",
+                "cursor-default border-foreground/25 text-foreground",
             )}
           >
             {/* Numero a partir de 1, a mesma ordem que o WhatsApp numera e que
@@ -98,10 +98,10 @@ function OptionList({
             <span
               aria-hidden
               className={cn(
-                "flex h-chat-option-number w-chat-option-number shrink-0 items-center justify-center rounded-full border-[0.5px] text-chat-hint tabular-nums",
+                "flex h-chat-option-number w-chat-option-number shrink-0 items-center justify-center rounded-full border text-chat-hint tabular-nums",
                 isSelected
                   ? "border-foreground bg-foreground font-semibold text-background"
-                  : "border-foreground/30 text-muted-foreground",
+                  : "border-foreground/15 text-muted-foreground",
               )}
             >
               {index + 1}
