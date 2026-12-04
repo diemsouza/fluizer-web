@@ -3,6 +3,7 @@ import type {
   FormattedMessageButton,
 } from "@/src/types/out-message";
 import type { ClientCommand } from "@/src/types/client-command";
+import type { QuestionFormat } from "@/src/lib/prisma";
 
 export type { FormattedMessageButton };
 
@@ -50,4 +51,10 @@ export interface Message {
   isStudy?: boolean;
   // Pergunta de estudo: sempre inicia um bloco no auto scroll.
   isQuestion?: boolean;
+  // Formato da pergunta (Message.metadata.questionFormat): cabecalho do card.
+  // Ausente em pergunta anterior a essa gravacao.
+  questionFormat?: QuestionFormat;
+  // Message.metadata.questionBody: pergunta sem o trecho que o cabecalho ja
+  // diz. Ausente, o card desenha o text completo.
+  questionBody?: string;
 }

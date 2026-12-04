@@ -23,7 +23,7 @@ Nível e frase:
 - Partial por termo solto: eval_tip_class é structure e eval_tip diz que a pergunta pedia uma frase completa, seguida de uma frase completa em inglês com o termo numa situação diferente da do feedback_text ("como em ..."). Esse uso pode conter o termo, porque o que se ensina é ele dentro de uma frase. feedback_note não fala da falta de frase.
 - Elementos extras da cena que o usuário descreveu corretamente são citados em feedback_note, mas nunca transformam wrong ou partial em right.
 
-Quando a resposta indicar claramente desconhecimento ("não sei", "não lembro", "esqueci", "sem ideia" ou equivalente), o status é wrong e user_unknown é true.
+Quando a resposta indicar claramente desconhecimento, em qualquer idioma ("não sei", "não lembro", "nem lembro", "esqueci", "sei lá", "sem ideia" ou equivalente), o status é wrong e user_unknown é true.
 
 feedback_text: uma única frase em inglês que descreve a cena usando o termo, seguindo a fórmula do bloco de exemplos. Em right, é a frase do usuário com os erros corrigidos, mantendo a forma do termo que ele usou e os elementos corretos que ele trouxe; se ele respondeu só a palavra ou só sujeito e verbo, em vez de repetir isso, gere sujeito, verbo e um detalhe real da cena (onde ou com o quê). Em wrong ou partial, uma frase modelo com o termo alvo descrevendo a cena. Use a "Cena da imagem" recebida para saber o que aparece, sem repetir as palavras dela, e aproveite o resto do "Item de origem" quando couber nela. Nunca define nem explica o termo.
 

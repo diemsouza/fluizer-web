@@ -4,6 +4,7 @@ import {
   buildPracticeTurnMessages,
 } from "@/src/components/chat/practice-turn";
 import { DOMAINS, type DomainId } from "@/src/lib/constants";
+import type { QuestionFormat } from "@/src/lib/prisma";
 import type { PentagonChartInput } from "@/src/core/pentagon-chart";
 
 export type SimulatorConfirmation = {
@@ -81,6 +82,7 @@ type TurnSpec = {
   domainId: DomainId;
   turn: number;
   baseTime: string;
+  format: QuestionFormat;
   question: string;
   options?: string[];
   imageDescription?: string;
@@ -101,6 +103,7 @@ function buildQuestionMessage(spec: TurnSpec): Message {
     id: `${spec.domainId}-q${spec.turn}`,
     time: spec.baseTime,
     text: spec.question,
+    format: spec.format,
     options: spec.options,
     selectedOption: spec.userAnswer,
     image: spec.imageDescription
@@ -179,7 +182,8 @@ const workResult = buildRoteiro(
       domainId: "work",
       turn: 1,
       baseTime: "08:05",
-      question: 'Complete: "Let\'s ______ the meeting to next week." (remarcar)',
+      format: "gap_fill",
+      question: '"Let\'s ______ the meeting to next week." (remarcar)',
       userAnswer: "reschedule",
       userTime: "08:07",
       status: "right",
@@ -192,6 +196,7 @@ const workResult = buildRoteiro(
       domainId: "work",
       turn: 2,
       baseTime: "09:10",
+      format: "image_recognition",
       question: IMAGE_QUESTION_PROMPT,
       options: ["paycheck", "stapler", "handshake", "elevator"],
       imageDescription:
@@ -210,6 +215,7 @@ const workResult = buildRoteiro(
       domainId: "work",
       turn: 3,
       baseTime: "10:30",
+      format: "scenario",
       question:
         "Você promete ao seu chefe que vai (dar retorno) sobre o cliente até amanhã. Como se diz isso em inglês?",
       userAnswer: "give feedback",
@@ -226,6 +232,7 @@ const workResult = buildRoteiro(
       domainId: "work",
       turn: 4,
       baseTime: "14:15",
+      format: "choice",
       question: 'Qual palavra significa "prazo final" em inglês?',
       options: ["delay", "duration", "deadline", "draft"],
       userAnswer: "duration",
@@ -242,6 +249,7 @@ const workResult = buildRoteiro(
       domainId: "work",
       turn: 5,
       baseTime: "17:00",
+      format: "recall",
       question: 'Como se diz "pauta da reunião" em inglês?',
       userAnswer: "agenda",
       userTime: "17:03",
@@ -264,7 +272,8 @@ const travelResult = buildRoteiro(
       domainId: "travel",
       turn: 1,
       baseTime: "09:05",
-      question: 'Complete: "I can\'t find my ______." (cartão de embarque)',
+      format: "gap_fill",
+      question: '"I can\'t find my ______." (cartão de embarque)',
       userAnswer: "boarding pass",
       userTime: "09:08",
       status: "right",
@@ -277,6 +286,7 @@ const travelResult = buildRoteiro(
       domainId: "travel",
       turn: 2,
       baseTime: "10:10",
+      format: "image_recognition",
       question: IMAGE_QUESTION_PROMPT,
       options: ["boarding gate", "customs desk", "baggage carousel", "taxi stand"],
       imageDescription:
@@ -295,6 +305,7 @@ const travelResult = buildRoteiro(
       domainId: "travel",
       turn: 3,
       baseTime: "11:20",
+      format: "scenario",
       question:
         "Seu (voo de conexão) está atrasado e você corre pra não perdê-lo. Como você diria essa parte em inglês?",
       userAnswer: "connection flight",
@@ -311,6 +322,7 @@ const travelResult = buildRoteiro(
       domainId: "travel",
       turn: 4,
       baseTime: "15:40",
+      format: "choice",
       question: 'Qual das opções significa "mala perdida" em inglês?',
       options: ["heavy luggage", "hand luggage", "lost luggage", "spare luggage"],
       userAnswer: "hand luggage",
@@ -327,6 +339,7 @@ const travelResult = buildRoteiro(
       domainId: "travel",
       turn: 5,
       baseTime: "17:50",
+      format: "recall",
       question: 'Como se diz "portão de embarque" em inglês?',
       userAnswer: "gate",
       userTime: "17:53",
@@ -349,7 +362,8 @@ const educationResult = buildRoteiro(
       domainId: "education",
       turn: 1,
       baseTime: "08:35",
-      question: 'Complete: "I need to submit my ______ by Monday." (trabalho acadêmico)',
+      format: "gap_fill",
+      question: '"I need to submit my ______ by Monday." (trabalho acadêmico)',
       userAnswer: "assignment",
       userTime: "08:38",
       status: "right",
@@ -362,6 +376,7 @@ const educationResult = buildRoteiro(
       domainId: "education",
       turn: 2,
       baseTime: "10:05",
+      format: "image_recognition",
       question: IMAGE_QUESTION_PROMPT,
       options: ["enrollment", "internship", "graduation", "tuition"],
       imageDescription:
@@ -380,6 +395,7 @@ const educationResult = buildRoteiro(
       domainId: "education",
       turn: 3,
       baseTime: "12:00",
+      format: "scenario",
       question:
         "Você recebe um aviso de que a (mensalidade) vence na próxima semana. Como se diz isso em inglês?",
       userAnswer: "monthly fee",
@@ -396,6 +412,7 @@ const educationResult = buildRoteiro(
       domainId: "education",
       turn: 4,
       baseTime: "16:10",
+      format: "choice",
       question: 'Qual palavra significa "bolsa de estudos" em inglês?',
       options: ["sponsorship", "fellowship", "scholarship", "internship"],
       userAnswer: "fellowship",
@@ -412,6 +429,7 @@ const educationResult = buildRoteiro(
       domainId: "education",
       turn: 5,
       baseTime: "18:00",
+      format: "recall",
       question: 'Como se diz "orientador" (de curso) em inglês?',
       userAnswer: "advisor",
       userTime: "18:03",
@@ -434,7 +452,8 @@ const dailyLifeResult = buildRoteiro(
       domainId: "daily_life",
       turn: 1,
       baseTime: "09:20",
-      question: 'Complete: "No ______! I haven\'t watched the last episode yet." (sem spoiler)',
+      format: "gap_fill",
+      question: '"No ______! I haven\'t watched the last episode yet." (sem spoiler)',
       userAnswer: "spoilers",
       userTime: "09:22",
       status: "right",
@@ -447,6 +466,7 @@ const dailyLifeResult = buildRoteiro(
       domainId: "daily_life",
       turn: 2,
       baseTime: "11:00",
+      format: "image_recognition",
       question: IMAGE_QUESTION_PROMPT,
       options: ["subtitles", "trailer", "credits", "episode"],
       imageDescription:
@@ -465,6 +485,7 @@ const dailyLifeResult = buildRoteiro(
       domainId: "daily_life",
       turn: 3,
       baseTime: "13:05",
+      format: "scenario",
       question:
         "Você passou o fim de semana inteiro (maratonando) a série nova. Como se diz isso em inglês?",
       userAnswer: "watching a lot",
@@ -481,6 +502,7 @@ const dailyLifeResult = buildRoteiro(
       domainId: "daily_life",
       turn: 4,
       baseTime: "16:45",
+      format: "choice",
       question:
         "Qual palavra descreve o episódio que termina no suspense e te deixa ansioso pelo próximo?",
       options: ["cliffhanger", "plot twist", "ending", "spoiler"],
@@ -498,6 +520,7 @@ const dailyLifeResult = buildRoteiro(
       domainId: "daily_life",
       turn: 5,
       baseTime: "20:00",
+      format: "recall",
       question: 'Como se diz "vale muito a pena assistir" em inglês?',
       userAnswer: "it's worth watching",
       userTime: "20:02",

@@ -187,6 +187,14 @@ describe("formatQuestion image_transcription", () => {
     expect(ptPrompts.map((p) => `${p}.`)).toContain(text);
   });
 
+  it("questionBody leva só a pergunta guia, sem a instrução, e o text segue completo", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.questionBody).toBe("O que essas pessoas estão assistindo?");
+    expect(ptTexts).toContain(message.text);
+    const empty = formatQuestion({ ...question, question: "" }, { level: Level.basic });
+    expect(empty.questionBody).toBe("");
+  });
+
   it("sem imagem, mantém o texto sem imageMediaId", () => {
     const message = formatQuestion(
       { ...question, questionImageMediaId: null },
@@ -225,6 +233,27 @@ describe("formatQuestion choice", () => {
     );
     expect(message.interactive).toBeUndefined();
   });
+
+  it("sem questionBody: o enunciado é a pergunta", () => {
+    const message = formatQuestion(question, { level: Level.intermediate });
+    expect(message.questionBody).toBeUndefined();
+  });
+});
+
+describe("formatQuestion gap_fill", () => {
+  it("text com o prefixo Complete: e questionBody sem ele", () => {
+    const message = formatQuestion(
+      {
+        question: '"Let\'s ______ the meeting." (remarcar)',
+        questionFormat: QuestionFormat.gap_fill,
+        questionOptions: [],
+      },
+      { level: Level.basic },
+    );
+    expect(message.text).toBe('Complete: "Let\'s ______ the meeting." (remarcar)');
+    expect(message.questionBody).toBe('"Let\'s ______ the meeting." (remarcar)');
+    expect(message.questionFormat).toBe(QuestionFormat.gap_fill);
+  });
 });
 
 describe("formatPracticeWaiting", () => {
@@ -259,6 +288,11 @@ describe("formatQuestion audio_transcription", () => {
     expect(message.text.length).toBeGreaterThan(0);
     expect(message.audioMediaId).toBe("media_1");
     expect(message.interactive).toBeUndefined();
+  });
+
+  it("questionBody vazio: na web a instrução fica no cabeçalho", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.questionBody).toBe("");
   });
 
   it("instrução em inglês fora do básico", () => {

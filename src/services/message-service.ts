@@ -108,7 +108,8 @@ import {
   clearLanguageBlockCount,
   getExpectedAnswerLanguage,
   incrementLanguageBlockCount,
-  isAnswerLanguageMismatch,
+  isUnknownAnswerText,
+  shouldBlockAnswerLanguage,
   type AnswerLanguage,
 } from "../core/answer-language";
 import { calcSm2 } from "../core/sm2";
@@ -876,18 +877,6 @@ export async function handleIncomingMessage(
                 input,
                 today,
               };
-              if (
-                expectedLanguage &&
-                canBlockLanguage &&
-                input.isVoiceLanguageMismatch
-              ) {
-                await blockAnswerLanguage({
-                  ...languageBlockParams,
-                  expected: expectedLanguage,
-                });
-                return;
-              }
-
               const questionFormats = [
                 pendingQuestion.questionFormat,
               ] as QuestionFormat[];
@@ -947,15 +936,21 @@ export async function handleIncomingMessage(
                     }
                   : undefined,
               });
+              // O LLM nem sempre marca user_unknown em "sei la" e variantes.
+              const isUserUnknown =
+                Boolean(evaluation?.user_unknown) || isUnknownAnswerText(text);
               // Idioma errado nao e erro de conteudo: descarta a avaliacao e
-              // a pergunta segue pendente, sem SM-2 nem contadores.
+              // a pergunta segue pendente, sem SM-2 nem contadores. A voz
+              // tambem e checada so aqui, para "nao sei" falado ser avaliado.
               if (
                 expectedLanguage &&
-                canBlockLanguage &&
-                isAnswerLanguageMismatch(
-                  evaluation?.answer_language,
-                  expectedLanguage,
-                )
+                shouldBlockAnswerLanguage({
+                  expected: expectedLanguage,
+                  canBlock: canBlockLanguage,
+                  isVoiceMismatch: Boolean(input.isVoiceLanguageMismatch),
+                  answerLanguage: evaluation?.answer_language,
+                  isUserUnknown,
+                })
               ) {
                 await blockAnswerLanguage({
                   ...languageBlockParams,
@@ -987,7 +982,7 @@ export async function handleIncomingMessage(
               }
               const evalStatus = evaluation.status;
               const feedback = formatFeedback(
-                evaluation,
+                { ...evaluation, user_unknown: isUserUnknown },
                 activeActivity.userLevel,
                 {
                   format: pendingQuestion.questionFormat,
@@ -1023,7 +1018,7 @@ export async function handleIncomingMessage(
                 ) ||
                 (evalStatus === "right" && !canTipOnRight);
               const evalTip =
-                !evaluation.user_unknown && !silent
+                !isUserUnknown && !silent
                   ? evaluation.eval_tip
                   : null;
               // silent já exclui "none" e "spelling"; cast seguro para o enum do banco

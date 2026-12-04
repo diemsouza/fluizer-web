@@ -37,6 +37,21 @@ function resolveMessageMedia(
   return {};
 }
 
+function buildMessageMetadata(
+  message: FormattedMessage,
+):
+  | { activityReadyDomain?: string; questionFormat?: string; questionBody?: string }
+  | undefined {
+  const { activityReadyDomain, questionFormat, questionBody } = message;
+  const hasQuestionBody = questionBody !== undefined;
+  if (!activityReadyDomain && !questionFormat && !hasQuestionBody) return undefined;
+  return {
+    ...(activityReadyDomain && { activityReadyDomain }),
+    ...(questionFormat && { questionFormat }),
+    ...(hasQuestionBody && { questionBody }),
+  };
+}
+
 export async function sendAndSaveMessage(
   params: SendAndSaveMessageParams,
 ): Promise<Message> {
@@ -49,9 +64,7 @@ export async function sendAndSaveMessage(
     ...resolveMessageMedia(message),
     role: "assistant",
     content: message.text,
-    metadata: message.activityReadyDomain
-      ? { activityReadyDomain: message.activityReadyDomain }
-      : undefined,
+    metadata: buildMessageMetadata(message),
     templateName: message.templateName,
     interactive: message.interactive,
     externalId: result.externalId ?? undefined,

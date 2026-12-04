@@ -128,6 +128,11 @@
 
     --chat-font-size: 16px;
     --chat-meta-size: 12px;
+    --chat-question-size: 18px;
+    --chat-label-size: 14px;
+    --chat-hint-size: 13px;
+    --chat-avatar: 32px;
+    --chat-option-number: 26px;
     --composer-control: 40px;
     --composer-field: 44px;
     --composer-field-padding: 12px;
@@ -139,6 +144,11 @@
   [data-chat-density="compact"] {
     --chat-font-size: 15px;
     --chat-meta-size: 10.5px;
+    --chat-question-size: 16px;
+    --chat-label-size: 13px;
+    --chat-hint-size: 12px;
+    --chat-avatar: 28px;
+    --chat-option-number: 22px;
     --composer-control: 36px;
     --composer-field: 36px;
     --composer-field-padding: 8px;
@@ -149,6 +159,7 @@
   @media (min-width: 768px) {
     [data-chat-density="compact"] {
       --chat-font-size: 14px;
+      --chat-question-size: 15px;
     }
   }
 

@@ -1053,14 +1053,17 @@ function pickAudioQuestionPrompt(format: QuestionFormat, level: Level): string {
 }
 
 // A frase do audio nunca entra no text: a mensagem leva so a instrucao.
+// A instrucao continua valendo para o text canonico, o historico e o WhatsApp;
+// so a web deixa de desenha-la (questionBody vazio), porque o cabecalho de
+// formato ja diz o que fazer.
 function formatAudioQuestion(
   format: QuestionFormat,
   audioMediaId: string | null | undefined,
   level: Level,
 ): FormattedMessage {
   const prompt = pickAudioQuestionPrompt(format, level);
-  if (!audioMediaId) return { text: prompt };
-  return { text: prompt, audioMediaId };
+  if (!audioMediaId) return { text: prompt, questionBody: "" };
+  return { text: prompt, questionBody: "", audioMediaId };
 }
 
 export function formatVoiceNoteInaudible(): FormattedMessage {
@@ -1132,24 +1135,38 @@ function formatImageTranscriptionQuestion(
   imageMediaId: string | null | undefined,
   level: Level,
 ): FormattedMessage {
+  // A instrucao sorteada continua valendo para o text canonico, o historico e
+  // o WhatsApp; so a web desenha questionBody (a guia), porque o cabecalho de
+  // formato ja carrega a instrucao.
   const prompt = pickImageTranscriptionPrompt(level);
   const trimmed = guide.trim();
   const text = trimmed
     ? `${prompt}: ${trimmed.charAt(0).toLowerCase()}${trimmed.slice(1)}`
     : `${prompt}.`;
-  if (!imageMediaId) return { text };
-  return { text, imageMediaId };
+  if (!imageMediaId) return { text, questionBody: trimmed };
+  return { text, questionBody: trimmed, imageMediaId };
 }
 
+type QuestionToFormat = {
+  question: string;
+  questionFormat: QuestionFormat | null;
+  questionOptions: string[];
+  termHint?: string | null;
+  questionImageMediaId?: string | null;
+  questionAudioMediaId?: string | null;
+};
+
 export function formatQuestion(
-  question: {
-    question: string;
-    questionFormat: QuestionFormat | null;
-    questionOptions: string[];
-    termHint?: string | null;
-    questionImageMediaId?: string | null;
-    questionAudioMediaId?: string | null;
-  },
+  question: QuestionToFormat,
+  options: { level: Level },
+): FormattedMessage {
+  const message = buildQuestionMessage(question, options);
+  if (!question.questionFormat) return message;
+  return { ...message, questionFormat: question.questionFormat };
+}
+
+function buildQuestionMessage(
+  question: QuestionToFormat,
   options: { level: Level },
 ): FormattedMessage {
   if (
@@ -1200,8 +1217,11 @@ export function formatQuestion(
     };
   }
 
+  // O prefixo continua valendo para o text canonico, o historico e o WhatsApp;
+  // so a web desenha questionBody, porque o cabecalho de formato ja diz
+  // "Complete a frase".
   if (question.questionFormat === QuestionFormat.gap_fill) {
-    return { text: `Complete: ${withHint}` };
+    return { text: `Complete: ${withHint}`, questionBody: withHint };
   }
 
   if (question.questionFormat === QuestionFormat.scenario) {

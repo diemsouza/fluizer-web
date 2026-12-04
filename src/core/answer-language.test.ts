@@ -5,8 +5,10 @@ import {
   getExpectedAnswerLanguage,
   incrementLanguageBlockCount,
   isAnswerLanguageMismatch,
+  isUnknownAnswerText,
   needsForcedVoicePass,
   resolveVoiceLanguage,
+  shouldBlockAnswerLanguage,
 } from "./answer-language";
 
 vi.mock("../lib/prisma", async () => import("../../prisma/generated/enums"));
@@ -101,5 +103,68 @@ describe("contador de bloqueios", () => {
     expect(clearLanguageBlockCount({ languageBlockCount: 2, rightCount: 1 })).toEqual({
       rightCount: 1,
     });
+  });
+});
+
+describe("isUnknownAnswerText", () => {
+  it("reconhece desconhecimento com ou sem acento, maiuscula e pontuacao", () => {
+    for (const text of [
+      "não sei",
+      "nao sei",
+      "Não sei.",
+      "sei lá",
+      "Sei la...",
+      "esqueci",
+      "não lembro",
+      "nem lembro",
+      "eu não sei essa",
+      "não faço ideia",
+      "sem ideia",
+      "I don't know",
+      "idk",
+      "i forgot",
+    ]) {
+      expect(isUnknownAnswerText(text), text).toBe(true);
+    }
+  });
+
+  it("nao casa resposta normal nem frase longa com nao sei no meio", () => {
+    expect(isUnknownAnswerText("a casa é azul")).toBe(false);
+    expect(isUnknownAnswerText("serious")).toBe(false);
+    expect(isUnknownAnswerText("")).toBe(false);
+    expect(
+      isUnknownAnswerText("eu não sei se ele vai chegar hoje de manhã"),
+    ).toBe(false);
+  });
+});
+
+describe("shouldBlockAnswerLanguage", () => {
+  const base = {
+    expected: "en" as const,
+    canBlock: true,
+    isVoiceMismatch: false,
+    answerLanguage: "pt",
+    isUserUnknown: false,
+  };
+
+  it("bloqueia resposta em portugues quando espera ingles", () => {
+    expect(shouldBlockAnswerLanguage(base)).toBe(true);
+  });
+
+  it("desconhecimento nunca bloqueia, no texto ou na voz", () => {
+    expect(shouldBlockAnswerLanguage({ ...base, isUserUnknown: true })).toBe(false);
+    expect(
+      shouldBlockAnswerLanguage({
+        ...base,
+        answerLanguage: "unclear",
+        isVoiceMismatch: true,
+        isUserUnknown: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("respeita o teto e a falta de idioma esperado", () => {
+    expect(shouldBlockAnswerLanguage({ ...base, canBlock: false })).toBe(false);
+    expect(shouldBlockAnswerLanguage({ ...base, expected: null })).toBe(false);
   });
 });

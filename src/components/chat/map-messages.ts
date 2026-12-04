@@ -12,6 +12,7 @@ import {
 import { CLIENT_COMMAND_INTENT } from "@/src/types/client-command";
 import type { MessageWithMedia } from "@/src/repo/messages.repo";
 import type { FormattedMessage } from "@/src/types/out-message";
+import { isQuestionFormat } from "./question-format-header";
 import type { Message } from "./types";
 
 type StoredInteractive = FormattedMessage["interactive"] | null;
@@ -104,7 +105,20 @@ function toMessage(
   });
   const questionRating = readQuestionRating(row.metadata)?.rating;
   const isQuestion = isStudy && row.intent === "practice_question";
-  return { ...message, isStudy, isQuestion, questionRating };
+  const questionPresentation = isQuestion ? readQuestionPresentation(row.metadata) : {};
+  return { ...message, isStudy, isQuestion, questionRating, ...questionPresentation };
+}
+
+function readQuestionPresentation(
+  metadata: unknown,
+): Pick<Message, "questionFormat" | "questionBody"> {
+  if (!metadata || typeof metadata !== "object") return {};
+  const { questionFormat, questionBody } = metadata as Record<string, unknown>;
+  if (!isQuestionFormat(questionFormat)) return {};
+  return {
+    questionFormat,
+    ...(typeof questionBody === "string" && { questionBody }),
+  };
 }
 
 // Card do antigo passo de captura (nivel no chat): o nivel agora e trocado na

@@ -1,3 +1,4 @@
+import type { QuestionFormat } from "@/src/lib/prisma";
 import type { Message } from "./types";
 
 export type PracticeTurnStatus = "right" | "partial" | "wrong";
@@ -30,6 +31,8 @@ export type PracticeQuestionSpec = {
   id: string;
   time: string;
   text: string;
+  // Ausente: nao e pergunta (ex: "Tudo pronto!" do simulador), sem cabecalho.
+  format?: QuestionFormat;
   options?: string[];
   selectedOption?: string;
   image?: PracticeQuestionImage;
@@ -66,7 +69,14 @@ function buildAnsweredOptions(
 // Pergunta no formato do chat: texto, opcoes respondidas e imagem opcionais.
 // Usado pelo simulador da home e pelos exemplos de pratica do blog.
 export function buildPracticeQuestionMessage(spec: PracticeQuestionSpec): Message {
-  const base: Message = { id: spec.id, from: "bot", time: spec.time, text: spec.text };
+  const base: Message = {
+    id: spec.id,
+    from: "bot",
+    time: spec.time,
+    text: spec.text,
+    isQuestion: Boolean(spec.format),
+    questionFormat: spec.format,
+  };
   const interactive = spec.options ? buildAnsweredOptions(spec, spec.options) : undefined;
   if (!spec.image) return interactive ? { ...base, interactive } : base;
 

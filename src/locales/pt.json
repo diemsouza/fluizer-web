@@ -141,6 +141,28 @@
       "save_error": "Não deu pra salvar o nível. Tente de novo."
     },
     "chat": {
+      "question_format": {
+        "choice": { "label": "Escolha uma opção" },
+        "gap_fill": { "label": "Complete a frase" },
+        "recall": { "label": "Escreva em inglês" },
+        "recall_inverted": { "label": "Escreva em português" },
+        "scenario": { "label": "Situação" },
+        "image_recognition": { "label": "Reconheça a imagem" },
+        "image_transcription": {
+          "label": "Observe a imagem",
+          "hint": "Responda em inglês"
+        },
+        "audio_transcription": {
+          "label": "Ouça e escreva",
+          "hint": "Exatamente o que ouvir, em inglês"
+        },
+        "audio_translation": {
+          "label": "Ouça e traduza",
+          "hint": "O sentido da frase, em português"
+        },
+        "open_text": { "label": "Escreva" },
+        "open_question": { "label": "Responda" }
+      },
       "commands_title": "Comandos",
       "attach_file_aria": "Anexar arquivo",
       "attach_file_title": "Enviar imagem, PDF ou texto",

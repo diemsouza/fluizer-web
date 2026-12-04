@@ -71,7 +71,7 @@ function OptionList({
       aria-disabled={isDisabled || undefined}
       className="-mx-3 mt-2 flex flex-col gap-1.5 px-[10px] pb-1"
     >
-      {interactive.buttons.map((button) => {
+      {interactive.buttons.map((button, index) => {
         const isSelected = button.id === interactive.selectedId;
         return (
           <button
@@ -82,29 +82,29 @@ function OptionList({
             disabled={isDisabled}
             onClick={() => onButtonClick?.(button)}
             className={cn(
-              "flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-chat transition-colors",
+              "flex min-h-11 w-full items-center gap-2.5 rounded-lg border-[0.5px] bg-transparent px-3 py-2 text-left text-chat transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               !isDisabled &&
-                "border-border hover:border-primary dark:border-white/[0.03] dark:bg-white/[0.03] dark:hover:border-primary",
+                "border-foreground/20 hover:border-primary dark:hover:border-primary",
               isDisabled &&
                 !isSelected &&
-                "cursor-default border-border/60 bg-transparent text-muted-foreground opacity-50 dark:border-white/10",
+                "cursor-default border-foreground/20 text-muted-foreground opacity-50",
               isSelected &&
-                "cursor-default border-foreground/20 bg-foreground/[0.04] text-foreground",
+                "cursor-default border-foreground/40 text-foreground",
             )}
           >
+            {/* Numero a partir de 1, a mesma ordem que o WhatsApp numera e que
+                a resposta digitada aceita. */}
             <span
               aria-hidden
               className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2",
+                "flex h-chat-option-number w-chat-option-number shrink-0 items-center justify-center rounded-full border-[0.5px] text-chat-hint tabular-nums",
                 isSelected
-                  ? "border-foreground/50"
-                  : "border-muted-foreground/50",
+                  ? "border-foreground bg-foreground font-semibold text-background"
+                  : "border-foreground/30 text-muted-foreground",
               )}
             >
-              {isSelected && (
-                <span className="h-2 w-2 rounded-full bg-foreground/60" />
-              )}
+              {index + 1}
             </span>
             <span className="min-w-0 break-words">{button.label}</span>
           </button>

@@ -1,4 +1,5 @@
 import type { DomainId } from "../lib/constants";
+import type { QuestionFormat } from "../lib/prisma";
 
 export type FormattedMessageButton = {
   id: string;
@@ -18,6 +19,11 @@ export type FormattedMessage = {
   imageMediaId?: string;
   // Imagem fixa do objetivo: asset estatico, sem Media. So a web mostra.
   activityReadyDomain?: DomainId;
+  // Formato da pergunta: so a web le, para o cabecalho do card.
+  questionFormat?: QuestionFormat;
+  // Pergunta sem o trecho deterministico que o cabecalho ja diz (enunciado
+  // sorteado, prefixo "Complete:"). So a web le; o text segue completo.
+  questionBody?: string;
   templateName?: string | null;
   templateBodyParams?: string[];
   templateButtonUrlParam?: string;

@@ -17,7 +17,7 @@ Regra de origem, válida para formatos de resposta livre (não se aplica a forma
 - Quando a origem for generated, as answerKeys são a resposta preferida, não a única. Aceite como right qualquer resposta que um falante nativo usaria naturalmente naquela frase, expressando o mesmo sentido da dica em português. O termo precisa carregar a ideia pedida, não basta ser genérico o suficiente para caber na frase sem erro.
 - Quando a origem for upload (conteúdo enviado pelo usuário), aceite apenas as answerKeys e suas variações de grafia, flexão, artigo e contração. Outro termo, mesmo correto em inglês, é wrong.
 
-Quando a resposta do usuário indicar claramente desconhecimento ("não sei", "não lembro", "esqueci", "sem ideia" ou equivalente), o status é wrong e user_unknown é true.
+Quando a resposta do usuário indicar claramente desconhecimento, em qualquer idioma ("não sei", "não lembro", "nem lembro", "esqueci", "sei lá", "sem ideia" ou equivalente), o status é wrong e user_unknown é true.
 
 Alguns formatos são binários e não usam partial. Quando o bloco de exemplos não traz partial, use apenas right ou wrong.
 

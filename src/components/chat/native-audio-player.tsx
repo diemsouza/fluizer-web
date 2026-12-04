@@ -460,7 +460,7 @@ export function NativeAudioPlayer({
           )}
         </div>
 
-        <AudioAvatar isUserBubble={isUserBubble} />
+        <AudioAvatar />
       </div>
 
       <div className="flex items-center gap-3">

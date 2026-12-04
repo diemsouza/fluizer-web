@@ -2,13 +2,14 @@ import type {
   PracticeQuestionImage,
   PracticeTurnSpec,
 } from "@/src/components/chat/practice-turn";
-import type { Level } from "@/src/lib/prisma";
+import type { Level, QuestionFormat } from "@/src/lib/prisma";
 
 // image: gerada por scripts/generate-blog-practice-images.ts a partir de
 // image.description, igual a pergunta de imagem do app. level: velocidade da voz
 // (getTtsPace) no audio de feedback.
 export type BlogPracticeExample = Omit<PracticeTurnSpec, "idPrefix"> & {
   question: string;
+  format: QuestionFormat;
   questionTime: string;
   level?: Level;
   options?: string[];
@@ -33,7 +34,8 @@ export function blogPracticeImageUrl(slug: string): string {
 // da home, que e o mesmo exemplo.
 export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
   "ingles-para-entrevista-de-emprego": {
-    question: 'Complete: "I have been working ______ marketing for three years." (em)',
+    format: "gap_fill",
+    question: '"I have been working ______ marketing for three years." (em)',
     questionTime: "08:40",
     userAnswer: "on",
     time: "08:43",
@@ -47,6 +49,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("ingles-para-entrevista-de-emprego"),
   },
   "ingles-para-viagem-frases-essenciais": {
+    format: "scenario",
     question: 'Responda em inglês: "What\'s the purpose of your visit?"',
     questionTime: "10:15",
     userAnswer: "I'm here for tourism",
@@ -60,6 +63,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("ingles-para-viagem-frases-essenciais"),
   },
   "ingles-para-intercambio-primeiro-mes": {
+    format: "scenario",
     question:
       "Escreva em inglês uma mensagem para seu colega de casa combinando dividir a conta de luz.",
     questionTime: "19:05",
@@ -74,7 +78,8 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("ingles-para-intercambio-primeiro-mes"),
   },
   "expressoes-em-ingles-de-series": {
-    question: 'Complete: "No ______! I haven\'t watched the last episode yet." (sem spoiler)',
+    format: "gap_fill",
+    question: '"No ______! I haven\'t watched the last episode yet." (sem spoiler)',
     questionTime: "09:20",
     userAnswer: "spoilers",
     time: "09:22",
@@ -86,8 +91,9 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("expressoes-em-ingles-de-series"),
   },
   "repeticao-espacada-ingles": {
+    format: "gap_fill",
     level: "basic",
-    question: 'Complete: "I keep ______ the new words I learn." (esquecendo)',
+    question: '"I keep ______ the new words I learn." (esquecendo)',
     questionTime: "07:50",
     userAnswer: "forget",
     time: "07:52",
@@ -101,6 +107,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("repeticao-espacada-ingles"),
   },
   "curso-de-ingles-e-pratica-diaria": {
+    format: "scenario",
     level: "intermediate",
     question:
       "Your manager can't make it today. You want to (remarcar) the meeting for Friday. How would you say this in English?",
@@ -117,6 +124,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("curso-de-ingles-e-pratica-diaria"),
   },
   "nivel-de-ingles-no-brasil": {
+    format: "image_recognition",
     level: "basic",
     question: "Selecione a opção em inglês que mais descreve a imagem.",
     questionTime: "07:15",
@@ -139,8 +147,9 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("nivel-de-ingles-no-brasil"),
   },
   "aprender-ingles-sem-intercambio": {
+    format: "image_transcription",
     level: "basic",
-    question: "Veja a imagem e responda em inglês: o que essa pessoa está fazendo?",
+    question: "O que essa pessoa está fazendo?",
     questionTime: "19:40",
     image: {
       url: blogPracticeImageUrl("aprender-ingles-sem-intercambio"),
@@ -161,6 +170,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("aprender-ingles-sem-intercambio"),
   },
   "perder-vergonha-de-falar-ingles": {
+    format: "recall",
     level: "basic",
     question: 'Como se diz "constrangido" em inglês?',
     questionTime: "21:05",
@@ -176,6 +186,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
     audioUrl: blogPracticeAudioUrl("perder-vergonha-de-falar-ingles"),
   },
   "entendo-ingles-mas-nao-consigo-falar": {
+    format: "recall_inverted",
     level: "intermediate",
     question: 'What does "I\'m on my way" mean in Portuguese?',
     questionTime: "18:10",

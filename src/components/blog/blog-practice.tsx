@@ -13,12 +13,13 @@ export function BlogPractice({ slug }: { slug: string }) {
   const example = BLOG_PRACTICE_EXAMPLES[slug];
   if (!example) return null;
 
-  const { question, questionTime, level: _level, options, image, ...turn } = example;
+  const { question, format, questionTime, level: _level, options, image, ...turn } = example;
   const messages: Message[] = [
     buildPracticeQuestionMessage({
       id: `${slug}-q`,
       time: questionTime,
       text: question,
+      format,
       options,
       selectedOption: turn.userAnswer,
       image,

@@ -83,6 +83,9 @@ export default {
         caption: ["12px", "16px"],
         chat: ["var(--chat-font-size)", "1.5"],
         "chat-meta": ["var(--chat-meta-size)", "1.35"],
+        "chat-question": ["var(--chat-question-size)", "1.5"],
+        "chat-label": ["var(--chat-label-size)", "1.35"],
+        "chat-hint": ["var(--chat-hint-size)", "1.35"],
       },
       height: {
         control: "48px",
@@ -91,11 +94,15 @@ export default {
         touch: "44px",
         composer: "var(--composer-control)",
         "composer-icon": "var(--composer-icon)",
+        "chat-avatar": "var(--chat-avatar)",
+        "chat-option-number": "var(--chat-option-number)",
       },
       width: {
         "control-mini": "32px",
         composer: "var(--composer-control)",
         "composer-icon": "var(--composer-icon)",
+        "chat-avatar": "var(--chat-avatar)",
+        "chat-option-number": "var(--chat-option-number)",
       },
       keyframes: {
         "accordion-down": {

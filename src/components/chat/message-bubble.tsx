@@ -12,6 +12,7 @@ import { CustomAudioPlayer } from "./custom-audio-player";
 import { FileCard } from "./file-card";
 import { ImageBubble } from "./image-bubble";
 import { InteractiveButtonList } from "./interactive-buttons";
+import { QuestionFormatHeader } from "./question-format-header";
 import { QuestionRatingBadge } from "./question-rating-badge";
 import { TextBubble } from "./text-bubble";
 import type { FormattedMessageButton, Message } from "./types";
@@ -52,12 +53,52 @@ export function MessageBubble({
   const isUserAudio = isUser && isAudio;
   const hasAudioWidth = !isUser && !isAudio && !wide;
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const formatHeader = message.questionFormat ? (
+    <QuestionFormatHeader format={message.questionFormat} />
+  ) : null;
+
+  const audioInstruction = message.questionBody ?? message.caption ?? "";
+  // A lista de opcoes encerra a mensagem: o horario vem depois da ultima.
+  const isTimeAfterOptions = Boolean(message.interactive?.isOptionList);
 
   async function exportBubble(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
     if (!bubbleRef.current) return;
     await exportBubbleAsPng(bubbleRef.current, message.id);
   }
+
+  const timeRow = (
+    <div
+      className={cn(
+        "flex items-center justify-end gap-1",
+        isTimeAfterOptions ? "mt-1" : "mt-0.5",
+      )}
+    >
+      <p
+        className={cn(
+          "select-none text-chat-meta text-right",
+          isUser ? "opacity-55" : "text-muted-foreground",
+        )}
+        onDoubleClick={exportBubble}
+        onContextMenu={exportBubble}
+      >
+        {message.time}
+      </p>
+      {isUser && message.status === "sending" && (
+        <Clock3 className="h-3 w-3 opacity-55" aria-label={t("sending_aria")} />
+      )}
+      {isUser && message.status === "failed" && (
+        <button
+          type="button"
+          onClick={() => onRetry?.(message.externalId ?? message.id)}
+          aria-label={tErrors("resend_aria")}
+          className="touch-target flex items-center text-red-200 transition-opacity hover:opacity-80"
+        >
+          <AlertCircle className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -95,17 +136,27 @@ export function MessageBubble({
             alt={message.imageAlt}
             width={message.imageWidth}
             height={message.imageHeight}
-            caption={message.interactive?.body ?? message.caption}
+            caption={
+              message.interactive?.body ?? message.questionBody ?? message.caption
+            }
             zoomDisabled={zoomDisabled}
+            header={formatHeader}
+            isQuestion={message.isQuestion}
           />
         ) : message.type === "audio" && message.audioKind === "question" ? (
           <div className="flex flex-col">
-            {/* Divider e espacamentos espelham o bloco "Ver traducao" do player;
+            {formatHeader}
+            {/* Com questionBody vazio a instrucao mora no cabecalho: so o player.
+                Divider e espacamentos espelham o bloco "Ver traducao" do player;
                 w-0 min-w-full: a instrucao quebra na largura do player */}
-            <div className="w-0 min-w-full px-1 pb-2.5 pt-0.5">
-              <TextBubble text={message.caption ?? ""} />
-            </div>
-            <div className="mb-1 h-px bg-foreground/10" />
+            {audioInstruction && (
+              <>
+                <div className="w-0 min-w-full px-1 pb-2.5 pt-0.5">
+                  <TextBubble text={audioInstruction} />
+                </div>
+                <div className="mb-1 h-px bg-foreground/10" />
+              </>
+            )}
             <CustomAudioPlayer
               audioUrl={message.audioUrl!}
               audioContentType={message.audioContentType}
@@ -132,41 +183,27 @@ export function MessageBubble({
         ) : message.type === "voice" ? (
           <VoiceNoteCard duration={message.duration ?? ""} />
         ) : (
-          <TextBubble text={message.interactive?.body ?? message.text ?? ""} />
+          <>
+            {formatHeader}
+            <TextBubble
+              text={
+                message.interactive?.body ??
+                message.questionBody ??
+                message.text ??
+                ""
+              }
+              isQuestion={message.isQuestion}
+            />
+          </>
         )}
-        {message.type !== "audio" && (
-          <div className="mt-0.5 flex items-center justify-end gap-1">
-            <p
-              className="select-none text-chat-meta opacity-55 text-right"
-              onDoubleClick={exportBubble}
-              onContextMenu={exportBubble}
-            >
-              {message.time}
-            </p>
-            {isUser && message.status === "sending" && (
-              <Clock3
-                className="h-3 w-3 opacity-55"
-                aria-label={t("sending_aria")}
-              />
-            )}
-            {isUser && message.status === "failed" && (
-              <button
-                type="button"
-                onClick={() => onRetry?.(message.externalId ?? message.id)}
-                aria-label={tErrors("resend_aria")}
-                className="touch-target flex items-center text-red-200 transition-opacity hover:opacity-80"
-              >
-                <AlertCircle className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        )}
+        {message.type !== "audio" && !isTimeAfterOptions && timeRow}
         {message.interactive && (
           <InteractiveButtonList
             interactive={message.interactive}
             onButtonClick={(button) => onButtonClick?.(button, message.id)}
           />
         )}
+        {isTimeAfterOptions && timeRow}
       </div>
       {isUserAudio && message.status === "sending" && (
         <div className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">
