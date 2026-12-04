@@ -905,6 +905,12 @@ function stripWrappingQuotes(text: string): string {
     .trim();
 }
 
+// As aspas separavam a frase do prefixo "Complete:"; na web o cabecalho faz
+// esse papel. O parentese da traducao fica fora das aspas e e mantido.
+function unquoteGapFillSentence(question: string): string {
+  return question.replace(/^\s*["“](.+)["”](\s*\(.*\))?\s*$/, "$1$2");
+}
+
 // Remove o que o usuario escreveu errado (~...~) e os marcadores restantes,
 // caso o modelo ainda marque a correcao.
 function cleanAudioFeedbackText(text: string): string {
@@ -1221,7 +1227,10 @@ function buildQuestionMessage(
   // so a web desenha questionBody, porque o cabecalho de formato ja diz
   // "Complete a frase".
   if (question.questionFormat === QuestionFormat.gap_fill) {
-    return { text: `Complete: ${withHint}`, questionBody: withHint };
+    return {
+      text: `Complete: ${withHint}`,
+      questionBody: unquoteGapFillSentence(withHint),
+    };
   }
 
   if (question.questionFormat === QuestionFormat.scenario) {

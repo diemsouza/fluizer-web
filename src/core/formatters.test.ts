@@ -251,8 +251,30 @@ describe("formatQuestion gap_fill", () => {
       { level: Level.basic },
     );
     expect(message.text).toBe('Complete: "Let\'s ______ the meeting." (remarcar)');
-    expect(message.questionBody).toBe('"Let\'s ______ the meeting." (remarcar)');
+    expect(message.questionBody).toBe("Let's ______ the meeting. (remarcar)");
     expect(message.questionFormat).toBe(QuestionFormat.gap_fill);
+  });
+
+  it("questionBody sem aspas curvas e sem mudar frase fora do formato", () => {
+    const curly = formatQuestion(
+      {
+        question: "“I felt ______.” (cansado)",
+        questionFormat: QuestionFormat.gap_fill,
+        questionOptions: [],
+      },
+      { level: Level.basic },
+    );
+    expect(curly.questionBody).toBe("I felt ______. (cansado)");
+
+    const plain = formatQuestion(
+      {
+        question: "I felt ______. (cansado)",
+        questionFormat: QuestionFormat.gap_fill,
+        questionOptions: [],
+      },
+      { level: Level.basic },
+    );
+    expect(plain.questionBody).toBe("I felt ______. (cansado)");
   });
 });
 

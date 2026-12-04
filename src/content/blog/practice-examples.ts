@@ -35,7 +35,7 @@ export function blogPracticeImageUrl(slug: string): string {
 export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
   "ingles-para-entrevista-de-emprego": {
     format: "gap_fill",
-    question: '"I have been working ______ marketing for three years." (em)',
+    question: "I have been working ______ marketing for three years. (em)",
     questionTime: "08:40",
     userAnswer: "on",
     time: "08:43",
@@ -79,7 +79,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
   },
   "expressoes-em-ingles-de-series": {
     format: "gap_fill",
-    question: '"No ______! I haven\'t watched the last episode yet." (sem spoiler)',
+    question: "No ______! I haven't watched the last episode yet. (sem spoiler)",
     questionTime: "09:20",
     userAnswer: "spoilers",
     time: "09:22",
@@ -93,7 +93,7 @@ export const BLOG_PRACTICE_EXAMPLES: Record<string, BlogPracticeExample> = {
   "repeticao-espacada-ingles": {
     format: "gap_fill",
     level: "basic",
-    question: '"I keep ______ the new words I learn." (esquecendo)',
+    question: "I keep ______ the new words I learn. (esquecendo)",
     questionTime: "07:50",
     userAnswer: "forget",
     time: "07:52",
