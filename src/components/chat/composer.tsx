@@ -62,6 +62,8 @@ type ComposerProps = {
   onSendAudio?: (recording: Blob) => void | Promise<void>;
   disabled?: boolean;
   disabledReason?: string;
+  // Substitui o placeholder padrao (ex: thread de duvida aberta).
+  placeholder?: string;
   isWaitingForResponse?: boolean;
   // Linha da bandeja (aviso de revisao); fica montada para animar a saida.
   notice?: ReactNode;
@@ -76,6 +78,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
       onSendAudio,
       disabled,
       disabledReason,
+      placeholder,
       isWaitingForResponse,
       notice,
       isNoticeVisible = false,
@@ -437,7 +440,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
                       placeholder={
                         disabled
                           ? (disabledReason ?? t("placeholder_archived"))
-                          : t("placeholder_default")
+                          : (placeholder ?? t("placeholder_default"))
                       }
                       className="min-h-composer-field flex-1 resize-none rounded-none border-0 bg-transparent py-[var(--composer-field-padding)] leading-5 [overscroll-behavior-y:contain] [touch-action:pan-y] focus-visible:ring-0 focus-visible:ring-offset-0"
                     />

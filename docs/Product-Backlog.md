@@ -12,10 +12,9 @@
 Esta seção é a única parte do documento que indica prioridade. A numeração dos itens continua sendo só referência de conversa.
  
 1. **Item 9, estrutura de conteúdo em JSON.** Primeiro porque o custo de migração cresce enquanto não existe, e porque destrava o item 5 e parte do item 1.
-2. **Item 7, janela de dúvida.** Independe da trilha, funciona com o contexto de hoje e serve o usuário avançado, que não vai ter trilha. É a única das duas que o usuário percebe de imediato.
-3. **Item 10, trilha CEFR com nivelamento.** Depende do item 9 para taguear o complemento de língua por item.
+2. **Item 10, trilha CEFR com nivelamento.** Depende do item 9 para taguear o complemento de língua por item.
  
-Ressalva registrada na decisão: se a trilha (item 10) escorregar de dezembro, a ordem entre 9 e 7 se inverte, porque o item 7 é o que entrega valor percebido no mês e o item 9 fica invisível para o usuário até a trilha existir.
+O item 7, janela de dúvida, foi entregue em 05/dez/2026 e saiu do backlog (Product-Rules Seção 8.7).
  
 ---
  
@@ -198,45 +197,6 @@ Como a resposta volta ao usuário: dentro da mesma janela, com aviso de resposta
 **Objeção**
  
 Durante a transição, `/suporte` no chat e a janela própria convivem, e os pedidos podem se dividir entre os dois canais. Também exige uma rotina de atendimento para responder dentro do app, que hoje não existe.
- 
----
- 
-## 7) Janela de dúvida dentro da prática
- 
-**Contexto**
- 
-Nasceu da discussão de reestruturar o Fluizer como "repositório de aprendizado", com a IA conversando direto com o usuário. A conclusão foi não reescrever o núcleo. Em 02/dez a ideia foi revisitada no contexto da trilha (item 10) e ficou decidido que ela vem **antes** da trilha e independe dela: funciona com o contexto de atividade que já existe hoje e atende também o usuário avançado, que não terá trilha. Apps como o Be Confident já fazem algo parecido.
- 
-**Problema**
- 
-Hoje, em `message-service.ts`, quando existe pergunta pendente, qualquer texto livre é tratado como resposta de prática e vai direto para `generateAnswerEvaluation`. O usuário não tem como dizer que não entendeu sem que isso seja avaliado como resposta errada. É justamente o momento em que ele mais precisa de ajuda e um ponto provável de desânimo e abandono. É também a diferença mais sentida contra conversar com uma IA genérica, onde perguntar de volta é natural.
-*Exemplo:* o usuário responde "I sleepy", o feedback aponta que faltou o "am", ele digita "por que preciso do am?" e isso é avaliado como nova tentativa errada.
- 
-**Solução**
- 
-Uma janela de dúvida dentro do mesmo chat: o usuário pergunta sobre a pergunta atual, o feedback ou o ponto de língua, recebe explicação da IA, e a pergunta continua pendente sem nada ser contabilizado.
- 
-**Como**
- 
-Detecção sem chamada extra no caminho comum: novo campo no `answerEvaluationSchema` (ex. `is_question`). Quando vem true, a avaliação é **descartada** e o turno é roteado para a resposta de tutor. É o mesmo padrão já em produção com `answer_language` e `blockAnswerLanguage`: pergunta segue pendente, sem SM-2, sem score, sem contador. Só o caminho de dúvida paga uma segunda chamada.
- 
-Classificação estreita e assimétrica: na dúvida, trata como resposta. "Não sei", "esqueci", "sem ideia" continuam sendo **resposta** com `user_unknown`, que hoje é penalizada no SM-2 de propósito. Desviar esses casos para a dúvida quebraria o SM-2 no cenário que mais importa.
-*Exemplo:* "não sei" é resposta errada, como hoje. "por que não posso falar só I sleepy?" é dúvida.
- 
-Contexto enviado: pergunta original, `answerKeys`, resposta do usuário, feedback dado, o item de conteúdo e a dúvida escrita. A IA responde só sobre aquele ponto e recusa assunto fora dele, senão vira chat genérico pago pela nossa conta de IA.
-*Exemplo:* "me indica uma série para treinar listening" recebe a recusa e a volta para a pergunta pendente.
- 
-Teto por pergunta, no mesmo modelo de `ANSWER_LANGUAGE_MAX_BLOCKS` em `Question.metadata`.
- 
-Contabilidade: dúvida não conta como prática (não entra em `practiceCount` nem no limite diário), mas **conta como interação** para zerar a contagem de dias do lembrete e do nudge, porque é engajamento real.
- 
-Medição: stage próprio no `LlmLog` desde a primeira linha de código, para contar dúvidas por usuário e por pergunta sem trabalho extra depois. O percentual de respostas erradas que viram dúvida e a retenção de quem usa contra quem não usa são os números que decidem se evolui.
- 
-Onde aparece na UI: dentro do próprio chat, com a dúvida e a resposta marcadas como bloco de dúvida, sem outra tela. Falta decidir se existe affordance explícita (botão "Não entendi") além de simplesmente digitar a dúvida no composer.
- 
-**Objeção**
- 
-Pedir ao prompt de avaliação mais um julgamento meta pode degradar a avaliação em si. Tem precedente funcionando ali com `answer_language`, mas precisa de teste antes de confiar. Cada dúvida é uma chamada extra de IA, por isso o teto. Texto livre puxa a IA para fora do assunto, exige trava firme no prompt. Medir usando o próprio uso do Diego dá número enviesado nas duas direções: nível avançado gera menos dúvida de não entendimento e mais pergunta meta de teste de produto, então serve para calibrar tom, não para calibrar o teto.
  
 ---
  

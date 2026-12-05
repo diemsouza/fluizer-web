@@ -31,6 +31,7 @@ export function MessageBubble({
   zoomDisabled,
   wide,
   footer,
+  isThreadContinuation,
 }: {
   message: Message;
   isNew?: boolean;
@@ -40,6 +41,8 @@ export function MessageBubble({
   zoomDisabled?: boolean;
   wide?: boolean;
   footer?: ReactNode;
+  // Mensagem de thread logo apos outra da mesma thread: a linha cobre o gap.
+  isThreadContinuation?: boolean;
 }) {
   const isUser = message.from === "user";
   const [shouldAnimate] = useState(isNew);
@@ -53,6 +56,26 @@ export function MessageBubble({
   const isUserAudio = isUser && isAudio;
   const hasAudioWidth = !isUser && !isAudio && !wide;
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const wrapperClass = cn(
+    "relative z-10",
+    shouldAnimate && "animate-message-in",
+    message.parentId && "ml-3 border-l-2 border-border pl-3",
+    isThreadContinuation && "-mt-3 pt-3",
+  );
+
+  if (message.isThreadNotice) {
+    return (
+      <div data-message-bubble className={wrapperClass}>
+        <p
+          data-message-id={message.id}
+          className="px-1 text-caption text-muted-foreground"
+        >
+          {message.text}
+        </p>
+      </div>
+    );
+  }
+
   const formatHeader = message.questionFormat ? (
     <QuestionFormatHeader format={message.questionFormat} />
   ) : null;
@@ -104,13 +127,13 @@ export function MessageBubble({
     <div
       data-message-bubble
       className={cn(
-        "relative z-10",
-        shouldAnimate && "animate-message-in",
+        wrapperClass,
         isUser ? "flex flex-col items-end" : "flex flex-col items-start",
       )}
     >
       <div
         ref={bubbleRef}
+        data-message-id={message.id}
         className={cn(
           isUser
             ? "bg-primary text-primary-foreground rounded-[10px_10px_2px_10px]"

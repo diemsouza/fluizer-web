@@ -152,6 +152,12 @@ export const answerEvaluationSchema = z.object({
 
 export type AnswerEvaluationResult = z.infer<typeof answerEvaluationSchema>;
 
+export const doubtAnswerSchema = z.object({
+  answer: z.string(),
+});
+
+export type DoubtAnswerResult = z.infer<typeof doubtAnswerSchema>;
+
 export const imageAnswerEvaluationSchema = answerEvaluationSchema.extend({
   feedback_note: z.string().nullable(),
   image_mismatch: z.boolean().nullable(),

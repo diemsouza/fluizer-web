@@ -25,6 +25,8 @@ import {
   FocusContentResult,
   activityRequestSchema,
   ActivityRequestResult,
+  doubtAnswerSchema,
+  DoubtAnswerResult,
 } from "../lib/llm-schemas";
 import { parseJsonWithFallback } from "../lib/json-utils";
 import { formatContentItemForPrompt } from "../core/content-data";
@@ -42,6 +44,7 @@ import {
   TOPIC_VALIDATION_PROMPT,
   ACTIVITY_REQUEST_PROMPT,
   OCR_DOCUMENT_PROMPT,
+  DOUBT_ANSWER_PROMPT,
 } from "../lib/prompts";
 import { AiProvider, DocSource, Level, QuestionFormat } from "../lib/prisma";
 import { getFocusEnumPromptText } from "../core/focus";
@@ -772,6 +775,95 @@ Resposta do usuário: {user_answer}`
     durationMs,
     userId,
     docId,
+  });
+
+  return result;
+}
+
+// ─── Doubt answer ─────────────────────────────────────────────────────────────
+
+// Uma chamada por mensagem da thread de duvida. entrySource vai no input do
+// LlmLog para medir botao "Tirar duvida" contra texto digitado.
+export async function generateDoubtAnswer(params: {
+  context: string;
+  conversation: string;
+  doubt: string;
+  entrySource: "button" | "typed";
+  userId: string;
+  docId: string;
+  questionId: string;
+}): Promise<DoubtAnswerResult | null> {
+  const { context, conversation, doubt, entrySource, userId, docId, questionId } = params;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedTokens = 0;
+  let result: DoubtAnswerResult | null = null;
+  let rawOutput: string | null = null;
+  let logError: string | null = null;
+  const startTime = Date.now();
+
+  const systemPrompt = DOUBT_ANSWER_PROMPT.replace("{voice}", () => VOICE_PROMPT)
+    .replace("{context}", () => context)
+    .replace("{conversation}", () => conversation);
+  const userPrompt = doubt;
+
+  try {
+    const llmResult = await generateText({
+      model: getStandardLanguageModel(),
+      system: systemPrompt,
+      output: Output.object({ schema: doubtAnswerSchema }),
+      ...(isReasoningModel()
+        ? { providerOptions: { openai: { reasoningEffort: "low" } } }
+        : { temperature: 0.3 }),
+      prompt: userPrompt,
+    });
+    inputTokens += llmResult.usage?.inputTokens ?? 0;
+    outputTokens += llmResult.usage?.outputTokens ?? 0;
+    cachedTokens += llmResult.usage?.inputTokenDetails?.cacheReadTokens ?? 0;
+    rawOutput = llmResult.text ?? null;
+    result = llmResult.output ?? null;
+  } catch (err) {
+    if (NoObjectGeneratedError.isInstance(err) && err.text) {
+      rawOutput = err.text;
+      try {
+        result = doubtAnswerSchema.parse(parseJsonWithFallback(err.text.trim()));
+      } catch (parseErr) {
+        logError = parseErr instanceof Error ? parseErr.message : String(parseErr);
+      }
+    } else if (err instanceof Error) {
+      logError = err.message;
+    }
+  }
+
+  const durationMs = Date.now() - startTime;
+
+  await llmUsageService.registerUsage({
+    userId,
+    docId,
+    usageType: "doubt_answer",
+    provider: PROVIDER_STANDARD,
+    model: getStandardModel(),
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+  });
+
+  await llmLogService.registerLog({
+    stage: "doubt-answer",
+    provider: PROVIDER_STANDARD,
+    model: getStandardModel(),
+    input: { system: systemPrompt, prompt: userPrompt, entrySource },
+    output: rawOutput,
+    parsedOutput: result,
+    success: result !== null,
+    error: logError,
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+    durationMs,
+    userId,
+    docId,
+    questionId,
   });
 
   return result;

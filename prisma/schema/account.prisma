@@ -115,6 +115,7 @@ model DailyUsage {
     userMessageCount  Int      @default(0) @map("user_message_count")
     agentMessageCount Int      @default(0) @map("agent_message_count")
     messagesCount     Int      @default(0) @map("messages_count")
+    doubtCount        Int      @default(0) @map("doubt_count")
     createdAt         DateTime @default(now()) @map("created_at")
     updatedAt         DateTime @updatedAt @map("updated_at")
 

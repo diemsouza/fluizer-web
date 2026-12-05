@@ -10,7 +10,10 @@ import {
 } from "../core/practice-pill";
 import { findCurrentActivityByUser } from "../repo/activities.repo";
 import { getTodayUsage } from "../repo/daily-usage.repo";
-import { findLastStudyMessage } from "../repo/messages.repo";
+import {
+  findLastStudyMessage,
+  hasThreadMessages,
+} from "../repo/messages.repo";
 import {
   findNextGeneralQuestion,
   findPendingQuestion,
@@ -60,6 +63,7 @@ export async function findPracticeActions(
     messageId: lastStudy.id,
     isLimitReached: await findTodayLimitReached(userId, today),
     hasNextQuestion,
+    isDoubtOpen: await hasThreadMessages(userId, lastStudy.id),
   });
 }
 

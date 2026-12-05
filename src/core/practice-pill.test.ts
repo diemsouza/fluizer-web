@@ -48,6 +48,7 @@ describe("resolvePracticeActions", () => {
         messageId: "m1",
         isLimitReached: false,
         hasNextQuestion: true,
+        isDoubtOpen: false,
       }).canContinue,
     ).toBe(true);
   });
@@ -58,12 +59,14 @@ describe("resolvePracticeActions", () => {
       messageId: "m1",
       isLimitReached: true,
       hasNextQuestion: true,
+      isDoubtOpen: true,
     });
     expect(limit).toEqual({
       questionId: "q1",
       messageId: "m1",
       rating: null,
       canContinue: false,
+      isDoubtOpen: true,
     });
     expect(
       resolvePracticeActions({
@@ -71,6 +74,7 @@ describe("resolvePracticeActions", () => {
         messageId: "m1",
         isLimitReached: false,
         hasNextQuestion: false,
+        isDoubtOpen: false,
       }).canContinue,
     ).toBe(false);
   });
@@ -87,7 +91,8 @@ describe("isPracticePillActive", () => {
             messageId: "m1",
             rating: null,
             canContinue: true,
-          },
+            isDoubtOpen: false,
+                },
         }),
         NOW,
       ),
@@ -104,7 +109,8 @@ describe("isPracticePillActive", () => {
             messageId: "m1",
             rating: null,
             canContinue: true,
-          },
+            isDoubtOpen: false,
+                },
         }),
         NOW,
       ),
@@ -121,7 +127,8 @@ describe("isPracticePillActive", () => {
             messageId: "m1",
             rating: null,
             canContinue: true,
-          },
+            isDoubtOpen: false,
+                },
         }),
         NOW,
       ),

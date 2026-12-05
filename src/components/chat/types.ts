@@ -57,4 +57,8 @@ export interface Message {
   // Message.metadata.questionBody: pergunta sem o trecho que o cabecalho ja
   // diz. Ausente, o card desenha o text completo.
   questionBody?: string;
+  // Message.parentId: mensagem de thread de duvida, desenhada com recuo.
+  parentId?: string;
+  // Fim da thread de duvida: linha de aviso, sem balao.
+  isThreadNotice?: boolean;
 }

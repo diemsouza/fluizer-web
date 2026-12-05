@@ -63,6 +63,10 @@ export function sanitizeText(text: string): string {
         /(^|[\s,.:;!?])'((?:[^']|'(?=[a-zA-Z]))+?)'(?=[\s,.:;!?]|$)/g,
         '$1"$2"',
       )
+      // O chat usa negrito do WhatsApp (um asterisco); "**" quebra o pareamento
+      .replace(/\*\*([^*]+)\*\*/g, "*$1*")
+      // O modelo as vezes vaza token de outro alfabeto ("서울" no fim da dica)
+      .replace(/[ \t]*[ᄀ-ᇿ぀-ヿ㄰-㆏㐀-䶿一-鿿가-힯]+/g, "")
   );
 }
 

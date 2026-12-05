@@ -3,6 +3,7 @@ import { isStudyMessage } from "@/src/core/study-message";
 import { isUnusableTranscription } from "@/src/core/voice-note";
 import { parseClientCommand } from "@/src/core/client-command";
 import { readQuestionRating } from "@/src/core/question-rating";
+import { DOUBT_LAST_INTENT } from "@/src/core/doubt";
 import {
   ACTIVITY_READY_IMAGE_HEIGHT,
   ACTIVITY_READY_IMAGE_WIDTH,
@@ -30,6 +31,7 @@ type NormalizedRow = {
   metadata: unknown;
   interactive: unknown;
   questionId: string | null;
+  parentId: string | null;
   intent: string | null;
 };
 
@@ -106,7 +108,14 @@ function toMessage(
   const questionRating = readQuestionRating(row.metadata)?.rating;
   const isQuestion = isStudy && row.intent === "practice_question";
   const questionPresentation = isQuestion ? readQuestionPresentation(row.metadata) : {};
-  return { ...message, isStudy, isQuestion, questionRating, ...questionPresentation };
+  return {
+    ...message,
+    isStudy,
+    isQuestion,
+    questionRating,
+    ...questionPresentation,
+    ...(row.parentId && { parentId: row.parentId }),
+  };
 }
 
 function readQuestionPresentation(
@@ -263,6 +272,7 @@ function buildMessage(
     externalId: row.externalId ?? undefined,
     interactive,
     isFirstFeedbackGuide: row.intent === "guide_after_first_feedback",
+    isThreadNotice: row.intent === DOUBT_LAST_INTENT,
   };
 }
 
@@ -286,6 +296,7 @@ export function mapActivityMessages(
         metadata: m.metadata,
         interactive: m.interactive,
         questionId: m.questionId,
+        parentId: m.parentId,
         intent: m.intent,
       },
       labels,
@@ -313,6 +324,8 @@ export function mapBroadcastRecord(
       interactive: parseJsonMaybe(record.interactive),
       questionId:
         typeof record.question_id === "string" ? record.question_id : null,
+      parentId:
+        typeof record.parent_id === "string" ? record.parent_id : null,
       intent: typeof record.intent === "string" ? record.intent : null,
     },
     labels,

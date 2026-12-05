@@ -22,6 +22,8 @@ type SendAndSaveMessageParams = {
   intent?: string;
   activityId?: string;
   questionId?: string;
+  // Mensagem de thread: id da mensagem de onde a thread nasceu.
+  parentId?: string;
   today?: Date;
 };
 

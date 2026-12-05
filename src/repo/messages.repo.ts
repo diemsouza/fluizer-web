@@ -22,6 +22,7 @@ type SaveMessageData = {
   interactive?: FormattedMessage["interactive"];
   activityId?: string;
   questionId?: string;
+  parentId?: string;
   receivedAt?: Date;
 };
 
@@ -77,6 +78,7 @@ export async function saveMessage(data: SaveMessageData): Promise<Message> {
           : undefined,
       activityId: data.activityId,
       questionId: data.questionId,
+      parentId: data.parentId,
       createdAt: data.receivedAt,
     },
   });
@@ -124,6 +126,36 @@ export async function findLastStudyMessage(
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, intent: true, questionId: true },
+  });
+}
+
+export async function countThreadMessagesByIntent(
+  userId: string,
+  parentId: string,
+  intent: string,
+): Promise<number> {
+  return prisma.message.count({ where: { userId, parentId, intent } });
+}
+
+export async function hasThreadMessages(
+  userId: string,
+  parentId: string,
+): Promise<boolean> {
+  const message = await prisma.message.findFirst({
+    where: { userId, parentId },
+    select: { id: true },
+  });
+  return message !== null;
+}
+
+export async function findThreadMessages(
+  userId: string,
+  parentId: string,
+): Promise<Pick<Message, "role" | "content" | "intent">[]> {
+  return prisma.message.findMany({
+    where: { userId, parentId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { role: true, content: true, intent: true },
   });
 }
 

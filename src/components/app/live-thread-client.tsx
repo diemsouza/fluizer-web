@@ -212,6 +212,7 @@ export function LiveThreadClient({
     practiceActions,
     isContinuing,
     finishTurn,
+    isDoubtMode,
   } = usePracticePill();
   const { openReminder } = useReminderFlow();
   const { openNewActivity } = useNewActivity();
@@ -273,6 +274,12 @@ export function LiveThreadClient({
 
   const handleContinue = useCallback(() => {
     isHidingReviewOnNextMessageRef.current = true;
+    beginTurn();
+  }, [beginTurn]);
+
+  // Foco no mesmo toque: no iOS o teclado so abre dentro do gesto do usuario.
+  const handleOpenDoubt = useCallback(() => {
+    composerRef.current?.focus();
     beginTurn();
   }, [beginTurn]);
 
@@ -347,6 +354,14 @@ export function LiveThreadClient({
           if (server?.transcription) {
             changed = true;
             return { ...m, transcription: server.transcription };
+          }
+        }
+        // O recuo da thread vem do servidor: a bolha otimista nasce sem parentId.
+        if (m.from === "user" && !m.parentId && m.externalId) {
+          const server = body.messages.find((s) => s.externalId === m.externalId);
+          if (server?.parentId) {
+            changed = true;
+            return { ...m, parentId: server.parentId };
           }
         }
         if (!m.status || m.status === "sent" || !m.externalId) return m;
@@ -813,6 +828,13 @@ export function LiveThreadClient({
     practiceActions?.canContinue && !isContinuing && !isWaitingForResponse,
   );
 
+  // No turno da duvida o estado do servidor zera ate o fim do turno: segura o
+  // placeholder para ele nao piscar enquanto a explicacao e gerada.
+  const doubtPlaceholderRef = useRef(false);
+  if (!isTurnActive) doubtPlaceholderRef.current = isDoubtMode;
+  const isDoubtPlaceholder =
+    !isContinuing && (isTurnActive ? doubtPlaceholderRef.current : isDoubtMode);
+
   return (
     <ChatThread
       ref={composerRef}
@@ -827,6 +849,9 @@ export function LiveThreadClient({
       isTyping={isTyping}
       composerDisabled={starting}
       composerDisabledReason={starting ? t("preparing") : undefined}
+      composerPlaceholder={
+        isDoubtPlaceholder ? tChat("placeholder_doubt") : undefined
+      }
       onLoadOlder={loadOlderMessages}
       hasMoreOlder={hasMoreOlder}
       isLoadingOlder={isLoadingOlder}
@@ -837,6 +862,7 @@ export function LiveThreadClient({
         isRowVisible ? (
           <PracticeActionsRow
             onContinue={handleContinue}
+            onOpenDoubt={handleOpenDoubt}
             isLastMessageFeedback={isRatingBesideContinue}
           />
         ) : null

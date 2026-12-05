@@ -6,6 +6,8 @@ export type PracticeActions = {
   messageId: string;
   rating: boolean | null;
   canContinue: boolean;
+  // Thread de duvida ja aberta a partir de messageId: esconde o botao de duvida.
+  isDoubtOpen: boolean;
 };
 
 export type PracticePillState = {
@@ -34,13 +36,16 @@ export function resolvePracticeActions(input: {
   messageId: string;
   isLimitReached: boolean;
   hasNextQuestion: boolean;
+  isDoubtOpen: boolean;
 }): PracticeActions {
-  const { question, messageId, isLimitReached, hasNextQuestion } = input;
+  const { question, messageId, isLimitReached, hasNextQuestion, isDoubtOpen } =
+    input;
   return {
     questionId: question.id,
     messageId,
     rating: question.rating,
     canContinue: !AUTO_QUESTION_ENABLED && !isLimitReached && hasNextQuestion,
+    isDoubtOpen,
   };
 }
 

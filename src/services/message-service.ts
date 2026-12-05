@@ -136,6 +136,7 @@ import {
 import {
   AUTO_QUESTION_ENABLED,
   CONTINUE_PRACTICE_BUTTON_ID,
+  OPEN_DOUBT_BUTTON_ID,
   INTENSIVE_UNTIL_MIN,
   AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC,
   PRACTICE_TURN_MAX_SEC,
@@ -150,6 +151,8 @@ import {
   prepareActivityRetry,
 } from "./new-activity-service";
 import { sanitizeText } from "../lib/utils";
+import { DOUBT_USER_INTENT } from "../core/doubt";
+import { answerDoubt, openDoubtThread } from "./doubt-service";
 import {
   sendAndSaveMessage,
   sendCommand,
@@ -220,7 +223,12 @@ export async function handleIncomingMessage(
   if (!hasClaimedTurn) {
     // Sem notifyTypingStop aqui: o turno que segura a trava ainda esta rodando
     // e manda o fim dele, que ja faz o cliente reconsultar o Continuar.
-    if (input.buttonId === CONTINUE_PRACTICE_BUTTON_ID) return;
+    if (
+      input.buttonId === CONTINUE_PRACTICE_BUTTON_ID ||
+      input.buttonId === OPEN_DOUBT_BUTTON_ID
+    ) {
+      return;
+    }
     await saveMessage({
       id: input.messageId,
       userId: user.id,
@@ -467,6 +475,19 @@ export async function handleIncomingMessage(
     if (input.buttonId === CONTINUE_PRACTICE_BUTTON_ID) {
       if (activeActivity) {
         await handleContinueButton({
+          activity: activeActivity,
+          userId: user.id,
+          today,
+          channel,
+          replyToMessageId: messageId,
+        });
+      }
+      return;
+    }
+
+    if (input.buttonId === OPEN_DOUBT_BUTTON_ID) {
+      if (activeActivity) {
+        await handleOpenDoubtButton({
           activity: activeActivity,
           userId: user.id,
           today,
@@ -1019,7 +1040,7 @@ export async function handleIncomingMessage(
                 (evalStatus === "right" && !canTipOnRight);
               const evalTip =
                 !isUserUnknown && !silent
-                  ? evaluation.eval_tip
+                  ? sanitizeText(evaluation.eval_tip ?? "")
                   : null;
               // silent já exclui "none" e "spelling"; cast seguro para o enum do banco
               const tipClass = evalTip
@@ -1397,6 +1418,34 @@ export async function handleIncomingMessage(
           user.id,
           today,
         );
+        const doubtDoc = waitingActions?.canContinue
+          ? await findDocById(activeActivity.docId, user.id)
+          : null;
+        // Aguardando Continuar: texto livre vira duvida na thread do feedback,
+        // nunca avaliacao (Product-Rules Secao 8.7).
+        if (waitingActions?.canContinue && doubtDoc) {
+          await saveUserMsg({
+            userId: user.id,
+            activityId: activeActivity.id,
+            content: text,
+            intent: DOUBT_USER_INTENT,
+            input,
+            today,
+            questionId: waitingActions.questionId,
+            parentId: waitingActions.messageId,
+          });
+          await answerDoubt({
+            activity: activeActivity,
+            actions: waitingActions,
+            userId: user.id,
+            today,
+            channel,
+            replyToMessageId: messageId,
+            doc: doubtDoc,
+            doubt: text,
+          });
+          return;
+        }
         reply = waitingActions?.canContinue
           ? formatAwaitingContinue()
           : formatPracticeWaiting();
@@ -1489,6 +1538,14 @@ async function handleContinueButton(
   }
   const actions = await findPracticeActions(activity, userId, today);
   if (actions?.canContinue) await continuePractice(params);
+}
+
+async function handleOpenDoubtButton(
+  params: ContinuePracticeParams,
+): Promise<void> {
+  const { activity, userId, today } = params;
+  const actions = await findPracticeActions(activity, userId, today);
+  if (actions) await openDoubtThread({ ...params, actions });
 }
 
 async function handleIntensiveNextQuestion(
@@ -1674,7 +1731,7 @@ async function sendIntensiveQuestion(
 type SaveUserMsgParams = {
   userId: string;
   content: string;
-  intent: MessageIntent;
+  intent: MessageIntent | typeof DOUBT_USER_INTENT;
   input: Pick<
     IncomingMessage,
     | "externalId"
@@ -1687,6 +1744,8 @@ type SaveUserMsgParams = {
   today: Date;
   metadata?: Record<string, string | number | null>;
   activityId?: string;
+  questionId?: string;
+  parentId?: string;
 };
 
 async function markOptionListAnswered(params: {
@@ -1788,6 +1847,8 @@ async function saveUserMsg(params: SaveUserMsgParams): Promise<Message> {
     today,
     metadata,
     activityId,
+    questionId,
+    parentId,
   } = params;
   let message: Message;
   try {
@@ -1803,6 +1864,8 @@ async function saveUserMsg(params: SaveUserMsgParams): Promise<Message> {
       metadata: metadata ?? input.mediaMetadata,
       receivedAt: input.receivedAt,
       activityId,
+      questionId,
+      parentId,
     });
   } catch (err) {
     if (

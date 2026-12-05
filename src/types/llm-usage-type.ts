@@ -9,4 +9,5 @@ export type LlmUsageType =
   | "question_extraction"
   | "answer_evaluation"
   | "weekly_report"
-  | "question_image";
+  | "question_image"
+  | "doubt_answer";

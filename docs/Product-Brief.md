@@ -90,6 +90,8 @@ Usuário pode iniciar sessão ativa - perguntas chegam uma após a outra. Depois
 
 Ao lado do Continuar, like e dislike avaliam a última pergunta respondida. O dislike por um problema na pergunta faz ela voltar nova na próxima revisão, sobre o mesmo conteúdo, sem perder o progresso do termo. O dislike por fácil ou difícil demais só registra a opinião.
 
+Antes de seguir, o usuário pode tirar dúvida sobre a pergunta que acabou de responder, digitando ou pelo botão "Tirar dúvida". A explicação vem no próprio chat, presa ao feedback, sem virar nova tentativa avaliada. É a diferença mais sentida contra uma IA genérica, onde perguntar de volta é natural, e fica restrita àquela pergunta, com teto de explicações por pergunta e por dia.
+
 ### Nova atividade por tema
 
 Toda atividade nasce numa modal única, aberta pelo botão "+ Nova atividade", pelo comando `nova atividade` ou pelo botão "Criar atividade" do onboarding. O usuário escreve o que quer praticar (até 200 caracteres) ou toca numa das 20 sugestões de cada um dos 4 objetivos (Dia a Dia e Lazer, Viagens Internacionais, Educação e Intercâmbio, Mercado de Trabalho), ajusta nível e até 3 focos, e continua. A modal modera o pedido, completa o que falta com exemplos clicáveis e só fecha quando dá para gerar a atividade; o chat recebe só o resultado: uma mensagem "Tudo pronto!" com a imagem e a frase daquele objetivo, que mostram o resultado de saber inglês, e o objetivo, assunto e foco aplicados. A mesma mensagem abre o simulador da home, em cada aba de objetivo. "Usar meu material" troca a modal para o envio de até 3 arquivos. O conteúdo é gerado individualmente para aquele usuário, e a atividade segue o mesmo ciclo de sempre a partir daí.

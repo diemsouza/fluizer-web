@@ -109,6 +109,8 @@ Upload -> `POST /api/queue/process-doc` -> `process-doc-service` -> `llm.vendor.
 
 **Avaliacao da pergunta:** `QuestionRatingModal` -> `POST /api/app/practice/rating` -> `rateQuestion` (`question-rating-service.ts`), que valida com `findPracticeActions` e grava com `saveQuestionRating`, sem tocar em status, score, contadores ou SM-2. O voto tambem vai em `Message.metadata.questionRating` da ultima mensagem do feedback (`PracticeActions.messageId`), na mesma transacao; `reopenQuestion` acrescenta o `snapshotId`. `map-messages.ts` le com `readQuestionRating` e `QuestionRatingBadge` mostra embaixo da mensagem depois do Continuar. Motivos em `QuestionRatingKind` e `DISLIKE_KINDS`; `shouldRegenerateQuestion` (`src/core/question-rating.ts`) liga `regenerate` em todos menos `too_easy`/`too_hard`. Ver Product-Rules Secao 8.6. Nao usar "feedback" nem "report" em nomes desta feature.
 
+**Duvida:** aguardando Continuar (`PracticeActions.canContinue`), texto livre em `handleIncomingMessage` vira duvida (intent `DOUBT_USER_INTENT`), nunca avaliacao; com pergunta pendente, texto e sempre resposta. Thread = `Message.parentId` apontando para `PracticeActions.messageId` (grava via `sendAndSaveMessage`/`saveUserMsg` com `parentId`), recuada no `MessageBubble`. Botao "Tirar duvida" no `PracticeActionsRow` -> `POST /api/app/practice/doubt` -> `OPEN_DOUBT_BUTTON_ID` -> `openDoubtThread` (texto fixo `formatDoubtIntro`, sem LLM); `isDoubtOpen` (`hasThreadMessages`) esconde o botao e liga o placeholder. Resposta: `answerDoubt` (`doubt-service.ts`) -> `generateDoubtAnswer` com contexto de `buildDoubtContext` (`src/core/doubt.ts`). Teto `DOUBT_THREAD_MAX` por thread e `DOUBT_DAILY_MAX` por dia (`DailyUsage.doubtCount`), `resolveDoubtBudget`; so explicacao enviada consome. Atualiza `lastInteractionAt`, nunca SM-2, status ou limite de pratica. Intents em `src/core/doubt.ts`. Ver Product-Rules Secao 8.7.
+
 **Regeneracao:** `reopenForSending` (`activity-cron.service.ts`) roda antes de enviar em `sendIntensiveQuestion` e `sendCadenceQuestion`. Com `regenerate`, gera fora da transacao por `buildRegeneratedContent` (reusa `buildQuestionData`, mesmo termo, formato diferente) e passa `newContent` para `reopenQuestion`, que arquiva e regrava com `tx` (`rewriteQuestionContent`). Falha nao escreve nada, mantem `regenerate` e segue com outra elegivel ou a mesma, uma tentativa so. Ver Product-Rules Secao 2.
 
 **Comandos:** todo comando comeca com `/` (`resolveCommand`); sem barra e texto comum e voz nunca e comando. Botoes do chat enviam `/` + rotulo.
@@ -137,7 +139,7 @@ Vercel Cron bate em `/api/cron/activity` a cada intervalo; `activity-cron.servic
 | `QuestionSnapshot` | Tentativa encerrada de uma `Question`, gravada por `reopenQuestion` no reenvio; `questionId`, `userId`, `activityId`, `answeredAt`, `questionFormat`, `status`, `rating`, `snapshotData` (linha inteira da epoca, com `ratedAt`, `ratingKind` e `ratingNote`) |
 | `Activity`     | Sessao de pratica por `[userId, docId, date]`; `nextMessageAt`, cadencia              |
 | `WeeklyReport` | Relatorio semanal enviado aos domingos                                                |
-| `Message`      | Historico de mensagens WhatsApp; ligado a `Activity`                                 |
+| `Message`      | Historico de mensagens WhatsApp; ligado a `Activity`; `parentId` liga mensagem de thread (duvida) a mensagem de origem |
 | `LlmUsage`     | Contabilidade de tokens por chamada (provider, model, tipo de uso)                    |
 | `LlmLog`       | Payload completo de cada chamada LLM (input, output, durationMs, success, error)      |
 | `Waitlist`     | Lista de espera; `email`, `status` (pending/invited/active)                           |
@@ -189,6 +191,7 @@ O LLM decide o formato de cada pergunta no JSON de saida. O codigo nao faz rotac
 | `generateTopicValidation` | topic-validation  | PROVIDER_STANDARD  |
 | `generateFocusContent`    | gen-content        | PROVIDER_STANDARD  |
 | `generateAnswerEvaluation`| answer-evaluation | PROVIDER_STANDARD  |
+| `generateDoubtAnswer`     | doubt-answer      | PROVIDER_STANDARD  |
 | `extractTextFromImage`    | ocr               | gpt-4o-mini        |
 | `extractTextFromPdf`      | --                | unpdf (sem LLM)    |
 
@@ -225,6 +228,7 @@ Arquivos de prompt ativos:
 - `answer-evaluation.md` -- avalia resposta do usuario e gera feedback
 - `answer-evaluation-image.md` -- avaliacao do `image_transcription`, com a imagem
 - `answer-evaluation-tip.md` -- regras de dica e traducao, injetadas nos dois prompts de avaliacao
+- `doubt-answer.md` -- explica a duvida do usuario sobre a ultima pergunta respondida, restrita a ela
 - `voice.md` -- persona e tom de voz (injetado nos prompts acima)
 
 ## Infra

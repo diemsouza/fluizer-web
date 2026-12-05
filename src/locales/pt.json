@@ -167,6 +167,7 @@
       "attach_file_aria": "Anexar arquivo",
       "attach_file_title": "Enviar imagem, PDF ou texto",
       "placeholder_archived": "Atividade arquivada",
+      "placeholder_doubt": "Escreva sua dúvida",
       "placeholder_default": "Digite sua mensagem...",
       "send_aria": "Enviar",
       "loading": "Carregando...",
@@ -259,6 +260,7 @@
     "practice_actions": {
       "continue": "Continuar",
       "continue_practicing": "Continuar praticando",
+      "ask_doubt": "Tirar dúvida",
       "like_aria": "Curti esta pergunta",
       "dislike_aria": "Não curti esta pergunta",
       "like_title": "Feedback positivo",

@@ -6,6 +6,24 @@ topo.
 
 ---
 
+## Thread de dúvida (`Message.parentId`)
+
+Data: 2026-12-05
+
+Contexto: item 7 do backlog, janela de dúvida (Product-Rules Seção 8.7). O backlog previa detectar dúvida com um campo novo (`is_question`) no `answerEvaluationSchema`, com a avaliação descartada quando viesse `true`.
+
+Decisões:
+
+- **Detecção por estado, sem julgamento do LLM.** Dúvida só existe aguardando Continuar, quando não há pergunta pendente para avaliar. Nesse estado todo texto vira dúvida; com pergunta pendente, todo texto continua sendo resposta. Evita pedir um julgamento meta ao prompt de avaliação (risco de degradar a avaliação) e mantém "não sei" como erro sem regra extra. O gancho é o ramo que antes respondia `formatAwaitingContinue` em `message-service.ts`.
+- **`Message.parentId` genérico.** A thread é `parentId` apontando para a última mensagem do feedback (`PracticeActions.messageId`), com índice `[userId, parentId]`. Não é FK nem coluna específica de dúvida: serve para qualquer thread futura. O tipo de cada mensagem fica no `intent` (`practice_doubt*`, `src/core/doubt.ts`).
+- **Teto contado, sem estado próprio.** Por thread: `countThreadMessagesByIntent` com `DOUBT_ANSWER_INTENT` (`DOUBT_THREAD_MAX`). Por dia: `DailyUsage.doubtCount` (`DOUBT_DAILY_MAX`), incrementado só depois da explicação enviada. Falha e bloqueio gravam mensagem com intent próprio e não consomem. Não usa `Question.metadata` como o backlog previa, porque o teto diário precisa somar entre perguntas.
+- **Botão sem LLM.** "Tirar dúvida" (`POST /api/app/practice/doubt`, `OPEN_DOUBT_BUTTON_ID`) só grava o texto fixo de abertura na thread. `isDoubtOpen` é derivado na leitura (`hasThreadMessages`), como o resto do `PracticeActions`.
+- **Medição.** Stage `doubt-answer` no `LlmLog` e tipo `doubt_answer` no `LlmUsage`; `entrySource` (`button` ou `typed`, pela mensagem de abertura na thread) vai no input do log.
+- **Contexto montado de dados gravados.** `buildDoubtContext` usa a `Question` (enunciado por `formatQuestion`, answerKeys, resposta, status, feedback, tradução, dica e classe), a opção escolhida do `interactive` e o assunto do `Doc`. A frase do áudio e a cena da imagem entram só nos formatos delas. O histórico da thread vai no system; a mensagem atual, no prompt do usuário.
+- **Lembrete.** A explicação enviada atualiza `Activity.lastInteractionAt`, que o lembrete já lê.
+- **Recuo da bolha otimista.** A mensagem do usuário nasce no cliente sem `parentId`; a reconciliação pelo `externalId` copia o `parentId` do servidor.
+- **`sanitizeText`.** Passou a trocar `**x**` por `*x*` (o chat usa o negrito do WhatsApp) e remover caracteres CJK vazados pelo modelo. A `eval_tip` também passa por ele.
+
 ## Item lexical no `term`, `raw` só de origem externa, variantes por origem
 
 Data: 2026-12-03

@@ -32,6 +32,9 @@ type PracticePillContextValue = {
   isContinuing: boolean;
   hasContinueFailed: boolean;
   continuePractice: () => Promise<void>;
+  // Thread de duvida aberta com o Continuar disponivel: muda o placeholder.
+  isDoubtMode: boolean;
+  openDoubt: () => Promise<void>;
   finishTurn: () => Promise<void>;
   markRated: (rating: boolean) => void;
   practice: () => Promise<void>;
@@ -152,6 +155,29 @@ export function PracticePillProvider({
     setHasContinueFailed(true);
   }, [stopContinuing]);
 
+  const isDoubtMode = Boolean(
+    state.practiceActions?.canContinue && state.practiceActions.isDoubtOpen,
+  );
+
+  const setDoubtOpen = useCallback((isDoubtOpen: boolean) => {
+    setState((prev) =>
+      prev.practiceActions
+        ? { ...prev, practiceActions: { ...prev.practiceActions, isDoubtOpen } }
+        : prev,
+    );
+  }, []);
+
+  // Botao de duvida: esconde o botao na hora; o servidor envia o texto fixo
+  // de abertura da thread. Na falha, o botao volta com o aviso de envio.
+  const openDoubt = useCallback(async () => {
+    setDoubtOpen(true);
+    setHasContinueFailed(false);
+    const { ok } = await postJson("/api/app/practice/doubt", {});
+    if (ok) return;
+    setDoubtOpen(false);
+    setHasContinueFailed(true);
+  }, [setDoubtOpen]);
+
   const markRated = useCallback((rating: boolean) => {
     setState((prev) =>
       prev.practiceActions
@@ -168,6 +194,8 @@ export function PracticePillProvider({
       isContinuing,
       hasContinueFailed,
       continuePractice,
+      isDoubtMode,
+      openDoubt,
       finishTurn,
       markRated,
       practice,
@@ -181,6 +209,8 @@ export function PracticePillProvider({
       isContinuing,
       hasContinueFailed,
       continuePractice,
+      isDoubtMode,
+      openDoubt,
       finishTurn,
       markRated,
       practice,

@@ -46,6 +46,7 @@ type ChatThreadProps = {
   onButtonClick?: (button: FormattedMessageButton, messageId: string) => void;
   composerDisabled?: boolean;
   composerDisabledReason?: string;
+  composerPlaceholder?: string;
   isWaitingForResponse?: boolean;
   isTyping?: boolean;
   showComposer?: boolean;
@@ -71,6 +72,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       onButtonClick,
       composerDisabled,
       composerDisabledReason,
+      composerPlaceholder,
       isWaitingForResponse,
       isTyping,
       showComposer = true,
@@ -314,6 +316,11 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
                       onAudioPlay={onAudioPlay}
                       onButtonClick={onButtonClick}
                       footer={messageFooter?.(message)}
+                      isThreadContinuation={
+                        !!message.parentId &&
+                        messages[index - 1]?.parentId === message.parentId &&
+                        !showDateSeparator
+                      }
                     />
                   </Fragment>
                 );
@@ -362,6 +369,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
                 onSendAudio={onSendAudio}
                 disabled={composerDisabled}
                 disabledReason={composerDisabledReason}
+                placeholder={composerPlaceholder}
                 isWaitingForResponse={isWaitingForResponse}
                 notice={
                   onPracticeClick && (

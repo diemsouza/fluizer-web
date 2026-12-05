@@ -83,3 +83,14 @@ export async function incrementAgentMessageCount(
     create: { userId, date, agentMessageCount: 1, messagesCount: 1 },
   });
 }
+
+export async function incrementDailyDoubtCount(
+  userId: string,
+  date: Date,
+): Promise<void> {
+  await prisma.dailyUsage.upsert({
+    where: { userId_date: { userId, date } },
+    update: { doubtCount: { increment: 1 } },
+    create: { userId, date, doubtCount: 1 },
+  });
+}

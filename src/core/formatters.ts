@@ -692,7 +692,8 @@ export type EngagementReminderEmail = {
   footer: string;
 };
 
-const ENGAGEMENT_REMINDER_EMAIL_SUBJECT = "Fluizer: Lembrete de prática de inglês";
+const ENGAGEMENT_REMINDER_EMAIL_SUBJECT =
+  "Fluizer: Lembrete de prática de inglês";
 
 const ENGAGEMENT_REMINDER_EMAIL_FOOTER =
   "Prefere receber pelo WhatsApp? Cadastre seu número em Lembrete, no menu da sua conta. Lá também dá pra mudar o horário ou desativar o lembrete.";
@@ -769,6 +770,28 @@ export function formatPracticeWaiting(): FormattedMessage {
 export function formatAwaitingContinue(): FormattedMessage {
   return {
     text: `Nenhuma pergunta em aberto. Toque em Continuar ou use ${formatCommand("continue")} para seguir.`,
+  };
+}
+
+export function formatDoubtIntro(): FormattedMessage {
+  return { text: "Escreva sua dúvida sobre essa pergunta." };
+}
+
+export function formatDoubtLastAnswer(): FormattedMessage {
+  return {
+    text: "Essa foi a última explicação dessa pergunta.",
+  };
+}
+
+export function formatDoubtLimitReached(): FormattedMessage {
+  return {
+    text: "O limite de explicações foi atingido.",
+  };
+}
+
+export function formatDoubtFailed(): FormattedMessage {
+  return {
+    text: "Não foi possível responder agora. Envie de novo ou toque em Continuar para seguir.",
   };
 }
 

@@ -522,7 +522,7 @@ A próxima pergunta não chega sozinha depois do feedback. Assim o usuário abso
 - **Texto do botão:** "Continuar" quando a última mensagem do chat é o feedback; "Continuar praticando" quando entrou qualquer mensagem depois dele (comando, texto solto, `/nova atividade` cancelada). O botão fica sempre no fim do chat e nunca some por mensagem nova, porque a pill fica desabilitada aguardando o Continuar. Ação, estados e `/continuar` são os mesmos nos dois textos.
 - **Toque sem pulo:** ao tocar, o botão some de uma vez e o chat não muda de altura: o espaço do botão fica para o digitando e nada aparece nem some na mensagem de feedback até a próxima pergunta chegar.
 - **Clique duplo:** travado nas duas pontas. O cliente desabilita no primeiro toque e o servidor só gera sem pergunta pendente.
-- **Texto solto aguardando Continuar:** não há pergunta para avaliar, então a resposta orienta tocar em Continuar. O botão fica.
+- **Texto solto aguardando Continuar:** não há pergunta para avaliar, então o texto vira dúvida sobre a última pergunta respondida (Seção 8.7). O botão fica.
 - **Janela de 15 minutos:** o Continuar não depende dela e renova a sessão ao enviar a pergunta.
 
 ### 8.6 Avaliação da pergunta
@@ -545,6 +545,18 @@ Dois ícones discretos, like e dislike, porque o foco é seguir a prática. Vale
 O like só registra. Ao enviar, like ou dislike, um toast agradece pelo feedback e o ícone fica preenchido.
 
 Depois de enviar, o ícone escolhido fica preenchido e os dois ficam desabilitados, sem nova avaliação, e o Continuar segue disponível. Ao tocar em Continuar, os ícones somem de uma vez, sem mudar a altura do chat (o espaço fica reservado até a próxima pergunta chegar), e aquela pergunta não pode mais ser avaliada. Se houve voto, quando a próxima pergunta chega a mensagem avaliada, a última do feedback, passa a mostrar só o ícone escolhido, menor e em cinza, com "Feedback enviado" ao lado, colado à mensagem e só para leitura. Sem voto, nada aparece. O voto fica gravado na própria mensagem, então recarregar ou reconectar mostra o mesmo resultado, e ele continua ali quando a pergunta volta na revisão. O servidor valida que é a última respondida, que ainda não foi avaliada e que a próxima não foi enviada. A avaliação não muda status, nota, contadores nem SM-2 da tentativa.
+
+### 8.7 Dúvida sobre a pergunta
+
+Depois do feedback o usuário pode perguntar sobre aquela pergunta sem que isso seja avaliado como nova resposta. É o momento em que ele mais precisa de ajuda.
+
+- **Quando vale:** só enquanto o Continuar está disponível (Seção 8.5), sobre a última pergunta respondida. Com pergunta pendente, texto continua sendo resposta, inclusive "não sei", que segue avaliado como erro.
+- **Entrada:** qualquer texto enviado aguardando Continuar vira dúvida. O botão "Tirar dúvida", discreto, no fim da linha do Continuar e alinhado à borda do card de feedback, abre a conversa com "Escreva sua dúvida sobre essa pergunta.", sem chamada de IA e sem consumir nada. O botão some quando a conversa daquela pergunta já existe. Com a conversa aberta, o campo de texto mostra "Escreva sua dúvida".
+- **Conversa:** fica presa ao feedback da pergunta, recuada com uma linha à esquerda, dentro do mesmo chat. Cada mensagem do usuário recebe uma explicação.
+- **Explicação:** em português, curta, impessoal, sobre a pergunta, a resposta, o feedback, a dica e o ponto de inglês envolvido. Assunto fora disso recebe recusa curta e volta ao ponto. Nunca termina com pergunta, nunca se despede e nunca reavalia: se o usuário discordar do resultado, explica o critério, sem prometer revisão. Resposta certa nunca vira erro; dica de alternativa é apresentada como outra forma válida.
+- **Teto:** 5 explicações por pergunta e 15 por dia. Só a explicação enviada consome. Na última da pergunta sai um aviso discreto, "Essa foi a última explicação dessa pergunta.". Acima do teto, "O limite de explicações foi atingido.", sem IA. Falha na geração responde "Não foi possível responder agora. Envie de novo ou toque em Continuar para seguir." e não consome.
+- **Contabilidade:** dúvida não é prática. Não muda status, nota, SM-2, contadores da pergunta nem o limite diário de prática. Conta como interação para o lembrete (Seção 12).
+- **Continuar:** segue no fim do chat durante toda a conversa; tocar leva à próxima pergunta normalmente.
 
 ---
 
@@ -783,7 +795,7 @@ Uma vez por dia, no horário configurado pelo usuário nas preferências (padrã
 | 14 | Reengajamento de 14 dias, sempre, independente do lembrete estar ativado. Última mensagem automática. |
 | 15 ou mais | Nada, até o usuário responder uma pergunta de prática. |
 
-**Reset:** qualquer resposta de prática (`right`, `wrong`, `partial`) zera a contagem e reabre o ciclo de lembrete diário, se estiver ativado. Comandos e mensagens soltas não contam. Atividade que ainda não teve nenhuma resposta conta a partir da sua criação.
+**Reset:** qualquer resposta de prática (`right`, `wrong`, `partial`) ou explicação de dúvida enviada (Seção 8.7) zera a contagem e reabre o ciclo de lembrete diário, se estiver ativado. Comandos e mensagens soltas não contam. Atividade que ainda não teve nenhuma resposta conta a partir da sua criação.
 
 Dentro da janela de 0 a 6 dias, o lembrete diário sempre é enviado quando ativado, variando só o conteúdo: com pelo menos uma pergunta elegível para revisão (SM-2, Seção 7) numa Activity ativa, o lembrete informa quantas estão pendentes; sem revisão elegível, o lembrete só avisa que a prática está disponível.
 

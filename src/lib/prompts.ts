@@ -17,6 +17,8 @@ export const ANSWER_EVALUATION_PROMPT = read("answer-evaluation.md");
 export const ANSWER_EVALUATION_IMAGE_PROMPT = read("answer-evaluation-image.md");
 export const ANSWER_EVALUATION_TIP_PROMPT = read("answer-evaluation-tip.md");
 
+export const DOUBT_ANSWER_PROMPT = read("doubt-answer.md");
+
 export const OCR_DOCUMENT_PROMPT = read("ocr-document.md");
 
 export const QUESTION_IMAGE_STYLE_PROMPT = read("question-image.md");

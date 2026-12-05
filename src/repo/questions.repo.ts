@@ -224,6 +224,47 @@ export async function findUserQuestionById(
   });
 }
 
+export type DoubtQuestion = Pick<
+  Question,
+  | "id"
+  | "question"
+  | "questionFormat"
+  | "questionOptions"
+  | "termHint"
+  | "answerKeys"
+  | "answer"
+  | "status"
+  | "questionImageDescription"
+  | "feedbackText"
+  | "feedbackTranslation"
+  | "evalTip"
+  | "evalTipClass"
+>;
+
+export async function findDoubtQuestion(
+  id: string,
+  userId: string,
+): Promise<DoubtQuestion | null> {
+  return prisma.question.findFirst({
+    where: { id, userId, deletedAt: null },
+    select: {
+      id: true,
+      question: true,
+      questionFormat: true,
+      questionOptions: true,
+      termHint: true,
+      answerKeys: true,
+      answer: true,
+      status: true,
+      questionImageDescription: true,
+      feedbackText: true,
+      feedbackTranslation: true,
+      evalTip: true,
+      evalTipClass: true,
+    },
+  });
+}
+
 async function writeMessageRating(
   tx: Prisma.TransactionClient,
   message: { id: string; userId: string; metadata: Prisma.JsonValue },

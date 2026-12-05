@@ -126,6 +126,10 @@ export const INTENSIVE_UNTIL_MIN = 15;
 // - limits.ts: canPracticeToday volta a aplicar o teto INTENSIVE_LIMIT
 export const AUTO_QUESTION_ENABLED = false;
 export const CONTINUE_PRACTICE_BUTTON_ID = "continue_practice";
+export const OPEN_DOUBT_BUTTON_ID = "open_doubt";
+// Janela de duvida: respostas do tutor por thread e por usuario no dia (custo).
+export const DOUBT_THREAD_MAX = 5;
+export const DOUBT_DAILY_MAX = 15;
 // Teto do turno em andamento: se o fim do turno se perder, o Continuar volta e
 // a trava de mensagem duplicada (claimUserTurn) libera.
 export const PRACTICE_TURN_MAX_SEC = 60;
