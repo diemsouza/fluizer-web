@@ -164,6 +164,18 @@ export const imageAnswerEvaluationSchema = answerEvaluationSchema.extend({
   image_mismatch_reason: z.string().nullable(),
 });
 
+export const textAnswerEvaluationSchema = answerEvaluationSchema.extend({
+  question_mismatch: z.boolean().nullable(),
+  question_mismatch_reason: z.string().nullable(),
+});
+
+export type TextAnswerEvaluationFields = Partial<
+  Pick<
+    z.infer<typeof textAnswerEvaluationSchema>,
+    "question_mismatch" | "question_mismatch_reason"
+  >
+>;
+
 export type ImageAnswerEvaluationFields = Partial<
   Pick<
     z.infer<typeof imageAnswerEvaluationSchema>,

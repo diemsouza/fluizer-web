@@ -101,7 +101,7 @@ function OptionList({
                 "flex h-chat-option-number w-chat-option-number shrink-0 items-center justify-center rounded-full border text-chat-hint tabular-nums",
                 isSelected
                   ? "border-foreground bg-foreground font-semibold text-background"
-                  : "border-foreground/15 text-muted-foreground",
+                  : "border-foreground/30 text-muted-foreground",
               )}
             >
               {index + 1}

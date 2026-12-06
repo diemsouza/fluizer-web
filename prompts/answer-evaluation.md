@@ -19,6 +19,11 @@ Regra de origem, válida para formatos de resposta livre (não se aplica a forma
 
 Quando a resposta do usuário indicar claramente desconhecimento, em qualquer idioma ("não sei", "não lembro", "nem lembro", "esqueci", "sei lá", "sem ideia" ou equivalente), o status é wrong e user_unknown é true.
 
+Pergunta que pede menos que o termo: o status mede a resposta contra o que o enunciado, como foi mostrado ao usuário, de fato pediu. Quando question_mismatch for true e a resposta responder certo e por inteiro o que o enunciado pediu, o status é right mesmo sem answerKey, right_answer é o termo que o usuário usou e eval_tip_class é alternative, com a dica apresentando a answerKey esperada. Não se aplica a formatos de escolha entre opções.
+
+question_mismatch: compare só o enunciado com a primeira answerKey, independente da resposta do usuário. true quando o enunciado aceita como resposta completa algo menor ou diferente do termo esperado: o significado pedido cobre só parte do termo ("Como se diz "desenhar" em inglês?" para _draw pictures_ aceita _draw_), a lacuna ou a situação admite outra resposta igualmente certa que não é equivalente, ou o enunciado não dá como chegar ao termo. Em formatos de escolha entre opções, sempre false. Caso contrário, false.
+question_mismatch_reason: com question_mismatch true, frase curta em português dizendo o que o enunciado leva a responder no lugar do termo. Com false, null.
+
 Alguns formatos são binários e não usam partial. Quando o bloco de exemplos não traz partial, use apenas right ou wrong.
 
 Quando o bloco de exemplos definir regra própria de status (o que é ignorado na comparação, o que conta como erro e quando é partial), ela prevalece sobre os critérios acima.
@@ -49,7 +54,7 @@ answer_language: o idioma em que a resposta do usuário está escrita, independe
 
 ## Output
 Retorne APENAS UM JSON válido. Sem markdown, sem cercas de código (```), sem texto antes ou depois.
-{"status": "right | partial | wrong", "feedback_text": "...", "feedback_translation": "...", "right_answer": "...", "user_unknown": true | false, "answer_language": "en | pt | other | unclear", "eval_tip_class": "...", "eval_tip": "..."}
+{"status": "right | partial | wrong", "feedback_text": "...", "feedback_translation": "...", "right_answer": "...", "user_unknown": true | false, "answer_language": "en | pt | other | unclear", "eval_tip_class": "...", "eval_tip": "...", "question_mismatch": true | false, "question_mismatch_reason": "..." | null}
 
 O bloco de exemplos abaixo corresponde ao formato da pergunta avaliada.
 

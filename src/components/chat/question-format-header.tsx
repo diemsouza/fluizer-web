@@ -25,7 +25,7 @@ const QUESTION_FORMAT_HEADERS: Record<
   recall: { icon: Languages, hasHint: false },
   recall_inverted: { icon: Languages, hasHint: false },
   scenario: { icon: MessagesSquare, hasHint: false },
-  image_recognition: { icon: ImageIcon, hasHint: false },
+  image_recognition: { icon: ImageIcon, hasHint: true },
   image_transcription: { icon: Eye, hasHint: true },
   audio_transcription: { icon: Headphones, hasHint: true },
   audio_translation: { icon: Volume2, hasHint: true },

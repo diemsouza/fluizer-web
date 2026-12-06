@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyImageMismatch, updateScoreMetadata } from "./activity-score";
+import {
+  applyImageMismatch,
+  applyQuestionMismatch,
+  clearMismatchFlags,
+  updateScoreMetadata,
+} from "./activity-score";
 
 // lib/prisma instancia o PrismaClient no import; os testes so precisam dos enums
 vi.mock("./prisma", async () => import("../../prisma/generated/enums"));
@@ -45,5 +50,36 @@ describe("applyImageMismatch", () => {
     expect(second.imageMismatch).toBe(true);
     expect(second.imageMismatchReason).toBe("A imagem mostra um teatro.");
     expect(second.rightCount).toBe(1);
+  });
+});
+
+describe("applyQuestionMismatch", () => {
+  it("liga a flag com a razão", () => {
+    expect(
+      applyQuestionMismatch({}, true, "O enunciado pede só desenhar."),
+    ).toEqual({
+      questionMismatch: true,
+      questionMismatchReason: "O enunciado pede só desenhar.",
+    });
+  });
+
+  it("flag nunca volta a false numa nova avaliação", () => {
+    const first = applyQuestionMismatch({}, true, "O enunciado pede só desenhar.");
+    const second = applyQuestionMismatch(first, false, null);
+    expect(second.questionMismatch).toBe(true);
+  });
+});
+
+describe("clearMismatchFlags", () => {
+  it("remove os avisos de imagem e de enunciado", () => {
+    expect(
+      clearMismatchFlags({
+        rightCount: 1,
+        imageMismatch: true,
+        imageMismatchReason: "a",
+        questionMismatch: true,
+        questionMismatchReason: "b",
+      }),
+    ).toEqual({ rightCount: 1 });
   });
 });

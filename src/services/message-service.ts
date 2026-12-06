@@ -115,6 +115,7 @@ import {
 import { calcSm2 } from "../core/sm2";
 import {
   applyImageMismatch,
+  applyQuestionMismatch,
   updateScoreMetadata,
   computeQuestionScore,
 } from "../lib/activity-score";
@@ -1069,15 +1070,23 @@ export async function handleIncomingMessage(
               const eligibleBefore = await countSm2EligibleQuestionsByUser(
                 user.id,
               );
-              const scoreMetadata = applyImageMismatch(
-                updateScoreMetadata(
-                  pendingQuestion,
-                  evalStatus,
-                  answerType,
-                  isRealRevision,
+              const isImageMismatch =
+                !!evalImage && evaluation.image_mismatch === true;
+              const isQuestionMismatch =
+                !evalImage && evaluation.question_mismatch === true;
+              const scoreMetadata = applyQuestionMismatch(
+                applyImageMismatch(
+                  updateScoreMetadata(
+                    pendingQuestion,
+                    evalStatus,
+                    answerType,
+                    isRealRevision,
+                  ),
+                  isImageMismatch,
+                  evaluation.image_mismatch_reason,
                 ),
-                !!evalImage && evaluation.image_mismatch === true,
-                evaluation.image_mismatch_reason,
+                isQuestionMismatch,
+                evaluation.question_mismatch_reason,
               );
               await updateQuestion(pendingQuestion.id, {
                 answer: text,
@@ -1108,6 +1117,10 @@ export async function handleIncomingMessage(
                 ),
                 metadata: clearLanguageBlockCount(scoreMetadata),
                 score: computeQuestionScore(scoreMetadata),
+                // Imagem ou enunciado que nao leva ao termo e descartado: o proximo envio regenera.
+                ...(isImageMismatch || isQuestionMismatch
+                  ? { regenerate: true }
+                  : {}),
               });
               const hasClearedReviewQueue =
                 eligibleBefore > 0 &&

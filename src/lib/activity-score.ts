@@ -12,6 +12,8 @@ export type ScoreMetadata = {
   audioPlayedCount?: number;
   imageMismatch?: boolean;
   imageMismatchReason?: string;
+  questionMismatch?: boolean;
+  questionMismatchReason?: string;
 };
 
 const W = { right: 4, partial: 2, wrong: 0 };
@@ -45,9 +47,30 @@ export function applyImageMismatch(
   };
 }
 
-// A pergunta regenerada tem outra imagem: o aviso da imagem antiga nao vale mais.
-export function clearImageMismatch(metadata: ScoreMetadata): ScoreMetadata {
-  const { imageMismatch, imageMismatchReason, ...rest } = metadata;
+// Enunciado que aceita como resposta completa algo menor que o termo
+// ("desenhar" para draw pictures). Mesma regra da imagem: so liga.
+export function applyQuestionMismatch(
+  metadata: ScoreMetadata,
+  isMismatch: boolean,
+  reason: string | null | undefined,
+): ScoreMetadata {
+  if (!isMismatch) return metadata;
+  return {
+    ...metadata,
+    questionMismatch: true,
+    questionMismatchReason: reason?.trim() || metadata.questionMismatchReason,
+  };
+}
+
+// A pergunta regenerada tem outro enunciado e outra imagem: os avisos antigos nao valem mais.
+export function clearMismatchFlags(metadata: ScoreMetadata): ScoreMetadata {
+  const {
+    imageMismatch,
+    imageMismatchReason,
+    questionMismatch,
+    questionMismatchReason,
+    ...rest
+  } = metadata;
   return rest;
 }
 

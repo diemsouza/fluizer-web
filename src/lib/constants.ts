@@ -7,6 +7,7 @@ export const EVAL_TIP_ALTERNATIVE_FORMATS: QuestionFormat[] = [
   "recall_inverted",
   "gap_fill",
   "scenario",
+  "image_transcription",
 ];
 
 export const AUDIO_QUESTION_FORMATS: QuestionFormat[] = [

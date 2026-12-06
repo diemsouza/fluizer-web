@@ -3,7 +3,7 @@
 ### question
 fórmula: pergunta curta em PT (até 10 palavras), pedindo o termo em EN a partir do significado, terminando em "em inglês?".
 
-nota: A resposta é sempre o primeiro termo de answerKeys, os demais são variações aceitas na avaliação e não influenciam a pergunta. O significado usado no enunciado é a tradução literal desse primeiro termo. Escolha um dos padrões demonstrados nos exemplos, mantendo a intenção de pedir o termo. Se o significado admitir mais de um termo possível em EN, acrescente detalhe de contexto ou uso até sobrar só um.
+nota: A resposta é sempre o primeiro termo de answerKeys, os demais são variações aceitas na avaliação e não influenciam a pergunta. O significado usado no enunciado é a tradução literal desse primeiro termo. Se o significado do item traduz só parte do termo, complete-o com o que falta ("desenhar figuras" para draw pictures, nunca "desenhar"). Escolha um dos padrões demonstrados nos exemplos, mantendo a intenção de pedir o termo. Se o significado admitir mais de um termo possível em EN, acrescente detalhe de contexto ou uso até sobrar só um.
 
 exemplo (garden):
 - Como se diz "jardim" em inglês?
@@ -19,6 +19,7 @@ validação:
 - O significado citado é a tradução literal do primeiro termo de answerKeys.
 - O termo em EN não aparece em nenhum ponto do enunciado.
 - O enunciado aponta para um único termo possível.
+- Uma resposta que traduz só parte do significado citado não responde a pergunta por inteiro.
 - Se qualquer critério falhar, gere outra pergunta com a correção.
 
 ### feedback
@@ -46,7 +47,7 @@ validação:
 ### question
 fórmula: pergunta direta em EN (até 12 palavras), estrutura simples e mecânica, tipo pedido cru de tradução, pedindo o termo em EN a partir do significado em PT entre aspas, terminando em "in English?".
 
-nota: Banda de nível A2-B1. A resposta é sempre o primeiro termo de answerKeys, os demais são variações aceitas na avaliação e não influenciam a pergunta. O significado entre aspas é a tradução literal desse primeiro termo. Se o significado admitir mais de um termo possível em EN, acrescente detalhe de contexto ou uso até sobrar só um. O enunciado fica um passo abaixo do termo em foco, o esforço do aluno é o termo, não decodificar a pergunta.
+nota: Banda de nível A2-B1. A resposta é sempre o primeiro termo de answerKeys, os demais são variações aceitas na avaliação e não influenciam a pergunta. O significado entre aspas é a tradução literal desse primeiro termo. Se o significado do item traduz só parte do termo, complete-o com o que falta ("desenhar figuras" para draw pictures, nunca "desenhar"). Se o significado admitir mais de um termo possível em EN, acrescente detalhe de contexto ou uso até sobrar só um. O enunciado fica um passo abaixo do termo em foco, o esforço do aluno é o termo, não decodificar a pergunta.
 
 exemplo (never mind):
 - How do you say "deixa pra lá" in English?
@@ -63,6 +64,7 @@ validação:
 - O significado entre aspas é a tradução literal do primeiro termo de answerKeys.
 - O termo em EN não aparece em nenhum ponto do enunciado.
 - O enunciado aponta para um único termo possível.
+- Uma resposta que traduz só parte do significado citado não responde a pergunta por inteiro.
 - Se qualquer critério falhar, gere outra pergunta com a correção.
 
 ### feedback
@@ -90,7 +92,7 @@ validação:
 ### question
 fórmula: pergunta em EN (até 15 palavras), pedindo o termo em EN a partir do significado em PT entre aspas.
 
-nota: Banda de nível B1-B2. A resposta é sempre o primeiro termo de answerKeys, os demais são variações aceitas na avaliação e não influenciam a pergunta. O significado entre aspas é a tradução literal desse primeiro termo. A pergunta pede a forma de dizer aquilo em inglês, nunca um substituto ou sinônimo da expressão. "In English" entra na posição natural da frase, não precisa fechar o enunciado, mas a pergunta sempre termina em interrogação. Se o significado admitir mais de um termo possível em EN, acrescente detalhe de contexto ou uso até sobrar só um. O enunciado fica um passo abaixo do termo em foco, o esforço do aluno é o termo, não decodificar a pergunta.
+nota: Banda de nível B1-B2. A resposta é sempre o primeiro termo de answerKeys, os demais são variações aceitas na avaliação e não influenciam a pergunta. O significado entre aspas é a tradução literal desse primeiro termo. Se o significado do item traduz só parte do termo, complete-o com o que falta ("desenhar figuras" para draw pictures, nunca "desenhar"). A pergunta pede a forma de dizer aquilo em inglês, nunca um substituto ou sinônimo da expressão. "In English" entra na posição natural da frase, não precisa fechar o enunciado, mas a pergunta sempre termina em interrogação. Se o significado admitir mais de um termo possível em EN, acrescente detalhe de contexto ou uso até sobrar só um. O enunciado fica um passo abaixo do termo em foco, o esforço do aluno é o termo, não decodificar a pergunta.
 
 exemplo (never mind):
 - How do you say "deixa pra lá" in English?
@@ -107,6 +109,7 @@ validação:
 - A pergunta pede a tradução do significado, não um substituto ou sinônimo dele.
 - O termo em EN não aparece em nenhum ponto do enunciado.
 - O enunciado aponta para um único termo possível.
+- Uma resposta que traduz só parte do significado citado não responde a pergunta por inteiro.
 - Se qualquer critério falhar, gere outra pergunta com a correção.
 
 ### feedback

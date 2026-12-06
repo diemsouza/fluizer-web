@@ -53,7 +53,6 @@ export function generateGaugeChartSvg(input: GaugeChartInput): string {
   const tickInner = polarPoint(swapAngle, RADIUS - 18);
 
   const scoreLabel = formatScore(input.score);
-  const percentLabel = `${Math.round(fraction * 100)}%`;
   const swapLabel = input.swapThreshold.toFixed(1);
 
   return `<svg viewBox="0 0 ${CANVAS.width} ${CANVAS.height}" xmlns="http://www.w3.org/2000/svg">
@@ -69,8 +68,7 @@ export function generateGaugeChartSvg(input: GaugeChartInput): string {
             stroke-dasharray="${arcLength.toFixed(1)} ${circumference.toFixed(1)}"
             transform="rotate(-90)"/>
 
-    <text x="0" y="8"   text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="72" fill="#201E1B">${scoreLabel}</text>
-    <text x="0" y="44"  text-anchor="middle" font-family="Inter, sans-serif" font-weight="500" font-size="24" fill="#6B6659">${percentLabel}</text>
+    <text x="0" y="26"  text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="72" fill="#201E1B">${scoreLabel}</text>
   </g>
 
   <g transform="translate(${LABEL_X},${CENTER.y})">

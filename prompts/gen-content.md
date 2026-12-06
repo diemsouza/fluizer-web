@@ -47,7 +47,7 @@ Certo: term "an elephant", meaning "um elefante"
 
 Quando a forma correta em inglês exige um elemento estrutural que o português não marca (posse, artigo, preposição), gere o item já com esse elemento. Exemplo: gere "comb your hair", não "comb hair". Se o termo é tradução direta sem elemento obrigatório faltando, não muda nada.
 
-meaning: o equivalente direto do term em português, na mesma classe gramatical. Termo substantivo traduz para substantivo, verbo traduz para verbo, expressão traduz para expressão equivalente. Nunca substitua a tradução por uma descrição de uso, definição ou explicação de para que o item serve.
+meaning: o equivalente direto do term em português, na mesma classe gramatical. Termo substantivo traduz para substantivo, verbo traduz para verbo, expressão traduz para expressão equivalente. Nunca substitua a tradução por uma descrição de uso, definição ou explicação de para que o item serve. A tradução cobre o term inteiro: toda palavra do term tem correspondente no meaning (draw pictures, "desenhar figuras", nunca "desenhar").
 
 termVariants: outras escritas em inglês que contam como a mesma resposta em qualquer frase: hífen ou separado, contração e forma expandida, artigo opcional, grafia americana e britânica, sinônimo natural com o mesmo sentido. Preencha sempre que existir outra forma natural de escrever a mesma resposta. Nunca outro sentido do termo, nunca o "to" do infinitivo.
 Exemplo preenchido: power-up, termVariants ["power up"]

@@ -1,7 +1,7 @@
 # Fluizer - Product Brief
 
 > Documento vivo - base de decisão para produto e negócio.
-> Versão 15 - Agosto 2026
+> Versão 16 - Dezembro 2026
 > Regras de negócio e produto em Product-Rules.md
 
 ---
@@ -40,6 +40,8 @@ Fluizer mantém sua prática ativa no canal onde você já vive, com o material 
 **Para o professor:**
 > Seu aluno estuda 1h por semana com você. Os outros 6 dias e 23 horas, ele esquece. Com o Fluizer, ele pratica todo dia em cima do material que você passou.
 
+> **Pendente de reescrita (dez/2026).** Esta seção foi escrita quando a entrada única era o material do aluno e assume que a pessoa já tem aula. Com a trilha guiada como modo padrão (Seção 5 e risco 2 da Seção 14), o pitch de entrada precisa funcionar também para quem não tem professor. Reescrita prevista junto da troca de nome, no começo de 2027.
+
 ---
 
 ## 3. O problema
@@ -53,6 +55,12 @@ As ferramentas existentes não resolvem isso:
 - **Curso online** - mais conteúdo, não mais prática do que já foi visto.
 
 A interseção "prática contextual contínua, ancorada no material do aluno, dentro do canal onde ele já vive" não existe. Esse é o produto.
+
+### Limite de demanda dessa formulação
+
+Verificado em dez/2026: ninguém busca "praticar inglês". A busca real é "aprender inglês", "estudar inglês", "melhor app de inglês", "inglês grátis". Prática é consequência do aprendizado, não categoria que a pessoa reconhece antes de começar.
+
+Isso não invalida o problema, invalida a palavra como porta de entrada. Consequência prática: a trilha guiada (Seção 5) é o que dá acesso às buscas que têm volume, e a prática com repetição espaçada passa a ser argumento de retenção, não isca de aquisição.
 
 ---
 
@@ -78,6 +86,8 @@ O nível fica no perfil do usuário, escolhido na própria modal de nova ativida
 
 Todo material vira uma lista de vocabulário estruturada: cada item tem o termo em inglês, o significado em português, as outras formas e traduções que valem como a mesma resposta e, quando o termo é ambíguo, uma pista de sentido. As respostas aceitas são definidas uma vez, no conteúdo, para o mesmo item não ser avaliado de jeitos diferentes em rodadas diferentes; cada item vira no máximo uma pergunta na rodada, sem repetição. A prática varia automaticamente entre 8 formatos: gap fill, recall, recall invertido, múltipla escolha, reconhecimento por imagem, transcrição de imagem, transcrição de áudio e tradução de áudio (escuta ativa). O formato cenário está desativado no sorteio desde 03/12/2026, remoção definitiva no item 11 do Product-Backlog.md.
 
+A variação entre formatos é deliberada e é o que tira a prática da mesmice. Não é candidata a simplificação.
+
 ### Repetição espaçada
 
 O sistema usa SM-2 adaptado para priorizar revisões. Após a primeira exposição completa, perguntas que travaram voltam primeiro. Perguntas dominadas ganham espaço crescente entre revisões, até o teto de 3 dias - ajustado ao ciclo real de troca de material do produto.
@@ -100,13 +110,21 @@ Ponto representa o aspecto da língua a praticar dentro do assunto escolhido, vo
 
 Geração é individual por usuário e por troca de atividade, sem pool compartilhado nem versionamento entre usuários. Essa é uma escolha deliberada: simplifica o desenho e evita reuso indevido de conteúdo entre pessoas diferentes, ao custo de não ter economia de cache no processo de geração.
 
-### Áudio no feedback
+### Trilha guiada (decidido em dez/2026, em construção)
 
-Após o feedback em texto de uma resposta, uma fração das interações recebe também uma versão em áudio da frase de exemplo, enviada como mensagem separada, sem a abertura de resultado. É a única camada de listening do produto hoje, prática que era ausente antes dessa camada, que combinava só leitura e escrita.
+A trilha guiada passa a ser o modo padrão, e a escolha livre de tema continua existindo como modo alternativo. Desenho técnico completo no item 10 do Product-Backlog.md: trilha ordenada de can-do CEFR (A1 a B2), cada item vira uma atividade, concluir abre a próxima, mais um nivelamento curto que coloca a pessoa no ponto certo.
+
+Motivo: liberdade total virou problema. A pessoa não sabe o que estudar, acerta a primeira atividade e não sabe qual é a próxima, não vê começo, meio e fim, e o trial de 7 dias passa sem direcionamento. Sem caminho visível não há confiança no amanhã, e sem isso o churn come a base antes da conversão.
+
+A trilha entra só na cabeça do pipeline. Formato, avaliação, SM-2, score, resumo e gráficos continuam rodando como estão. Regras de copy da trilha na Seção 16 do Product-Rules.
+
+### Áudio no feedback e nos formatos de escuta
+
+Após o feedback em texto de uma resposta, a interação recebe também uma versão em áudio da frase de exemplo, enviada como mensagem separada, sem a abertura de resultado. Somado aos formatos de transcrição e tradução de áudio, o produto tem camada de listening em toda a prática, e não só em parte dela.
 
 Na superfície web, o usuário pode revelar a tradução em português da frase de exemplo do áudio, tocando num toggle discreto abaixo do player.
 
-Rollout é parcial por configuração, o que permite validar a percepção de valor do listening antes de decidir expandir a cobertura. Frequência maior de áudio é candidata natural a virar benefício de um tier superior no futuro, uma vez validada a aceitação.
+Listening deixou de ser diferencial a construir e passou a ser capacidade instalada e subcomunicada: não aparece na copy pública na proporção do que o produto entrega.
 
 ### Resumo de atividade
 
@@ -144,6 +162,15 @@ Nós somos a prática entre as aulas. Aluno de Wizard, Cultura Inglesa, professo
 
 O founder é usuário ativo do próprio produto - estuda inglês com o Fluizer todo dia. Esse é o case real.
 
+### Ajuste de dez/2026: trilha como porta, prática como retenção
+
+Com a trilha guiada no modo padrão, o produto deixa de depender de a pessoa já ter aula para fazer sentido. A leitura passa a ser em duas camadas:
+
+- **Aquisição:** a trilha dá direito de aparecer nas buscas que existem ("aprender inglês", "estudar inglês", "melhor app"). É o que o mercado reconhece e procura.
+- **Retenção e defesa:** a prática com histórico de acerto e erro por item e repetição espaçada é o que segura a pessoa no dia 10, onde Duolingo e Babbel perdem, e é o que concorrente com currículo pronto não tem.
+
+A parceria com professor continua válida e passa a ter um segundo argumento: o professor usar a trilha com a própria grade, no lugar da trilha oficial.
+
 ---
 
 ## 6. Mercado
@@ -153,6 +180,12 @@ WhatsApp no Brasil: 147 milhões de usuários ativos, 97% acessam diariamente.
 Estudantes de inglês no Brasil: ~30 milhões ativos em algum nível. Disposição a pagar R$20/mês por produtividade no aprendizado é alta - o BeConfident cobra R$59,90/mês com 100k+ usuários.
 
 Meta conservadora: 10k–50k pagantes em 24 meses focado exclusivamente em inglês.
+
+### Sobre concorrência gratuita
+
+Duolingo, MEC Idiomas, Lingualeo, HelloTalk e Tandem têm versão gratuita funcional. Não há o que fazer quanto a isso e não é tratado como ameaça direta: são produtos de custo estático (conteúdo produzido uma vez, servido para todos), enquanto o Fluizer gera conteúdo por usuário via IA, o que é outra categoria de custo e outra proposta.
+
+A resposta ao gratuito é o trial de 7 dias com produto inteiro e, adiante, o professor levando os próprios alunos com a grade dele.
 
 ### Expansão futura
 
@@ -172,6 +205,16 @@ A arquitetura suporta outros idiomas e matérias sem reescrever. Expansão só a
 | **BeConfident** | Curso completo com IA, R$59,90/mês | Substitui professor; nós complementamos qualquer fonte |
 
 Todos competem com aula. Nós complementamos aula. Eixo diferente - e o aluno do BeConfident é exatamente nosso cliente.
+
+### Apps de catálogo (os 20 das listas de 2026)
+
+Levantamento de dez/2026 sobre as listas de "melhores apps de inglês" que ranqueiam no Brasil. Os 20 se distribuem por gargalo: hábito e curso base (Duolingo, Babbel, MEC Idiomas, Mondly, Hello English, Rosetta Stone, Busuu, Voxy), vocabulário (Mosalingua, Lingualeo, LingQ), leitura e listening (Beelinguapp, LingQ, Domine o Listening), pronúncia (ELSA Speak), conversa com humano (Preply, Cambly, HelloTalk, Tandem), conversa com IA (Praktika) e gramática (English Grammar in Use).
+
+Três leituras:
+
+- Nenhum deles pratica em cima do material que o aluno já estuda. LingQ é o mais próximo, mas com catálogo próprio, não com a folha que o professor passou ontem.
+- Nenhum deles tem SM-2 com histórico de acerto e erro por item somado a 8 formatos de pergunta.
+- O buraco real do Fluizer contra essa lista é fala. Seis dos 20 atacam pronúncia ou conversação (ver risco 3).
 
 ### Riscos competitivos
 
@@ -230,7 +273,7 @@ Assinatura recorrente no cartão via Stripe Checkout, com renovação automátic
 | Geração de perguntas | GPT-4.1-mini (testando GPT-4.1 e Claude Haiku 4.5) |
 | Avaliação de respostas + feedback | GPT-4.1-mini (testando GPT-4.1 e Claude Haiku 4.5) |
 | Texto-para-voz (áudio de feedback e áudio da pergunta de escuta) | OpenAI (`gpt-4o-mini-tts`, principal) e Google Cloud TTS (fallback), alternável por configuração |
-| Geração de imagem (reconhecimento e transcrição de imagem) | OpenAI `gpt-image-2.5-flare`, qualidade baixa, rollout parcial habilitado por configuração |
+| Geração de imagem (reconhecimento e transcrição de imagem) | OpenAI `gpt-image-2.5-flare`, qualidade baixa |
 | Charts de resumo (pentágono, gauge) | SVG por template rasterizado com `@resvg/resvg-js` (nativo, sem headless browser), fontes Inter e IBM Plex Mono embutidas no bundle |
 | Armazenamento de mídia | Supabase Storage, bucket separado por ambiente, cobre áudio gerado (feedback), áudio de resposta do usuário, a imagem original enviada para OCR, os charts de resumo, as imagens geradas para as perguntas de imagem e o áudio das perguntas de escuta |
 | Evolução semanal | Modelo médio em batch |
@@ -274,13 +317,15 @@ Medidas em produção em outubro de 2026, a partir de cobranças reais:
 
 O anual tem taxa proporcional menor porque a parte fixa de R$0,39 incide uma vez por ano, não doze. O imposto do Simples (sobre o valor bruto) e o custo variável da tabela acima ainda saem desse líquido.
 
-Custo de texto-para-voz do feedback (rollout parcial, ver Seção 4) ainda não tem medição real em produção. Estimativa inicial, baseada em preço de mercado dos provedores usados, fica bem abaixo dos demais itens da tabela, na casa de centavos por milhares de gerações, e é reduzida ainda mais pelo reuso do áudio já gerado por pergunta (sem regeneração em revisão espaçada). Revisar quando houver volume real desse fluxo, inclusive para decidir se maior frequência de áudio vira benefício de tier superior.
+Custo de texto-para-voz do feedback ainda não tem medição real em produção. Estimativa inicial, baseada em preço de mercado dos provedores usados, fica bem abaixo dos demais itens da tabela, na casa de centavos por milhares de gerações, e é reduzida ainda mais pelo reuso do áudio já gerado por pergunta (sem regeneração em revisão espaçada). Revisar quando houver volume real desse fluxo, inclusive para decidir se maior frequência de áudio vira benefício de tier superior.
 
-Custo de geração de imagem dos dois formatos de imagem (reconhecimento e transcrição, rollout parcial compartilhado) ainda não tem medição real em produção. Preço de tabela do modelo em qualidade baixa fica na casa de meio centavo de dólar por imagem, e a imagem é gerada uma única vez por pergunta, reaproveitada em toda reexibição e revisão. Itens sem imagem viável caem para outro formato depois da chamada de geração da pergunta, o que custa uma chamada extra de geração de pergunta nesses casos, sem gerar imagem. A tentativa que falha conta como aparição na rotação, então o formato não é tentado de novo a cada pergunta. Cada geração fica registrada em `llm_logs` e `llm_usage`; revisar quando houver volume real desse fluxo.
+Custo de geração de imagem dos dois formatos de imagem (reconhecimento e transcrição) ainda não tem medição real em produção. Preço de tabela do modelo em qualidade baixa fica na casa de meio centavo de dólar por imagem, e a imagem é gerada uma única vez por pergunta, reaproveitada em toda reexibição e revisão. Itens sem imagem viável caem para outro formato depois da chamada de geração da pergunta, o que custa uma chamada extra de geração de pergunta nesses casos, sem gerar imagem. A tentativa que falha conta como aparição na rotação, então o formato não é tentado de novo a cada pergunta. Cada geração fica registrada em `llm_logs` e `llm_usage`; revisar quando houver volume real desse fluxo.
 
-Custo do áudio da pergunta de escuta (rollout parcial, fração própria) ainda não tem medição real. É uma geração de texto-para-voz por pergunta, de uma frase curta, reaproveitada em toda reexibição e revisão, e essas perguntas nunca geram áudio de feedback, o que compensa parte do custo. Falha na geração cai para outro formato depois da chamada de geração da pergunta (uma chamada extra de LLM nesses casos).
+Custo do áudio da pergunta de escuta ainda não tem medição real. É uma geração de texto-para-voz por pergunta, de uma frase curta, reaproveitada em toda reexibição e revisão, e essas perguntas nunca geram áudio de feedback, o que compensa parte do custo. Falha na geração cai para outro formato depois da chamada de geração da pergunta (uma chamada extra de LLM nesses casos).
 
 Geração de conteúdo por tema (nova atividade) ainda não tem custo médio medido em produção, é individual por usuário e por troca de atividade, sem compartilhamento entre usuários. São até três chamadas de LLM por troca: validação do pedido na modal (pulada quando o usuário escolhe uma sugestão pronta sem editar), subtópicos e geração. Vale revisar essa tabela quando houver volume real desse fluxo.
+
+A trilha guiada não muda a estrutura de custo acima: o conteúdo de cada can-do segue sendo gerado por usuário, com o mesmo número de chamadas.
 
 ---
 
@@ -331,6 +376,10 @@ Ponto de partida em outubro de 2026: nenhum pagante além do founder.
 
 ## 12. Distribuição
 
+### Canal #1: busca (trilha como porta de entrada)
+
+A palavra "praticar" não tem demanda de busca (Seção 3). A comunicação pública entra pelas palavras que existem, aprender e estudar inglês, e a trilha guiada é o que torna isso honesto. A prática com repetição espaçada aparece como método e como motivo de não abandonar, nunca como a promessa principal.
+
 ### Canal #2: founder como usuário real
 
 Founder estuda inglês com o Fluizer todo dia. Reels mostrando o fluxo real - material enviado, perguntas recebidas, evolução semanal. Storytelling de quem construiu para si mesmo.
@@ -340,6 +389,10 @@ Demonstração visual = produto. Não precisa explicar.
 ### Canal #3: comunidades de estudo de inglês
 
 Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, não como spam.
+
+### Canal #4: professor com a própria grade
+
+O professor cadastra a grade dele no lugar da trilha oficial e leva os alunos. Em avaliação, depende da trilha estar em pé.
 
 ### Voo baixo
 
@@ -369,7 +422,7 @@ Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, n�
 - Repetição espaçada SM-2 com timing corrigido (easeFactor, interval, nextRevisionAt, revisionCount)
 - Texto solto no chat não é mais interpretado como material, apenas arquivo (imagem, PDF, texto)
 - Fluxo de nova atividade (nível, objetivo, assunto e ponto, com sugestões de assunto por lista fixa e sugestões de ponto geradas por LLM) com geração de conteúdo individual em duas chamadas de LLM
-- Áudio no feedback de resposta (TTS), rollout parcial habilitado por configuração
+- Áudio no feedback de resposta (TTS)
 - Onboarding atualizado para refletir o fluxo de nova atividade como caminho principal
 - Criação de atividade numa modal única (tema livre ou sugestão, nível, até 3 focos, ou até 3 arquivos de material), com moderação e validação na própria modal, no lugar das etapas no chat; onboarding sem pergunta de nível, terminando no botão "Criar atividade"
 - Site com copy atualizada, refletindo os dois caminhos de entrada (material ou tema) na home, publicado
@@ -385,10 +438,10 @@ Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, n�
 - Login automático via link do WhatsApp (Seção 11.2 do Product-Rules) usando shortlink genérico e reutilizável em vez do token cru na URL
 - Lembrete diário e reengajamento unificados num único fluxo por dias desde a última prática (Product-Rules Seção 12): lembrete de 0 a 6 dias (com ou sem revisão pendente), reengajamento em 7 e 14 dias. Templates sem link, com botão de resposta rápida; o toque recebe a resposta universal do WhatsApp com o link de login automático, que abre no navegador nativo em vez do navegador embutido da Meta
 - Toast de confirmação de sucesso/erro ao salvar preferências no app (ex: lembrete diário), renderizado acima de modais abertos (Product-Rules Seção 8.4)
-- Reconhecimento por imagem (image_recognition): imagem gerada ilustra o termo e o usuário escolhe a opção, com fallback silencioso para outro formato quando o termo não é visualizável, rollout parcial habilitado por configuração
-- Transcrição de imagem (image_transcription): cena gerada com o termo como elemento central e o usuário responde em inglês o que vê, guiado por uma pergunta; avaliação com a imagem, certo ou errado só pelo termo ou equivalente, fallback silencioso para outro formato, mesma fração de rollout do reconhecimento por imagem
-- Transcrição de áudio (audio_transcription): o usuário ouve uma frase com o termo e escreve o que ouviu, avaliação estrita palavra a palavra, feedback com a frase limpa e a tradução, fallback silencioso para outro formato, rollout parcial com fração própria
-- Tradução de áudio (audio_translation): o usuário ouve uma frase com o termo e escreve em português o que ela quer dizer, avaliação semântica (não literal) e feedback com a frase em inglês e a tradução de referência, mesma fração de rollout da transcrição
+- Reconhecimento por imagem (image_recognition): imagem gerada ilustra o termo e o usuário escolhe a opção, com fallback silencioso para outro formato quando o termo não é visualizável
+- Transcrição de imagem (image_transcription): cena gerada com o termo como elemento central e o usuário responde em inglês o que vê, guiado por uma pergunta; avaliação com a imagem, certo ou errado só pelo termo ou equivalente, fallback silencioso para outro formato
+- Transcrição de áudio (audio_transcription): o usuário ouve uma frase com o termo e escreve o que ouviu, avaliação estrita palavra a palavra, feedback com a frase limpa e a tradução, fallback silencioso para outro formato
+- Tradução de áudio (audio_translation): o usuário ouve uma frase com o termo e escreve em português o que ela quer dizer, avaliação semântica (não literal) e feedback com a frase em inglês e a tradução de referência
 - Persistência da frase de demonstração e da tradução do feedback por pergunta (`feedback_text`/`feedback_translation`), com toggle "Ver tradução" no player de áudio da superfície web e reaproveitamento do áudio quando a frase não muda entre respostas
 
 - Login por telefone aceita número colado ou preenchido automaticamente em qualquer formato, de qualquer país (Brasil como padrão), com o botão sempre ativo e erro claro abaixo do campo (Product-Rules Seção 11.3)
@@ -396,6 +449,8 @@ Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, n�
 - Conta do Google cadastra e confirma o número depois do login para receber o lembrete pelo WhatsApp: pedido ao abrir o lembrete e, uma vez, logo após o primeiro feedback de uma atividade nova (Product-Rules Seção 11.3.3)
 
 **Falta:**
+- [ ] Trilha guiada (item 10 do Product-Backlog): trilha em banco, atividade a partir do can-do, avanço automático, nivelamento, visão de trilha
+- [ ] Troca de nome e reescrita do pitch (Seção 2) para o começo de 2027
 - [ ] Evolução semanal com % acerto e vocabulário que travou
 - [ ] Gatilhos de upgrade contextuais
 - [ ] Pix manual via suporte
@@ -416,19 +471,20 @@ Grupos de WhatsApp e Facebook de inglês. Como fundador respondendo dúvidas, n�
 ## 14. Riscos principais
 
 1. **Qualidade conversacional.** Pergunta tem que soar como pessoa, feedback como amigo. É o trabalho central.
-2. **Posicionamento do conteúdo gerado.** Geração individual por objetivo, assunto e ponto aproxima o produto do território de concorrentes que apostam em currículo pronto (Parlai, ChatClass), sobretudo se a copy sugerir progressão, módulo ou etapa concluída. Mitigação: nenhuma linguagem de percurso em nenhum ponto do fluxo; upload de material próprio continua sendo o caminho reforçado nas parcerias com professor.
-3. **Custo de WhatsApp.** Se janela 24h cair abaixo de 80%, custos disparam. Monitorar semanalmente.
-4. **Dependência da Meta.** Mitigado por arquitetura multicanal.
-5. **Concorrente no mesmo eixo.** Histórico de acerto/erro acumulado com repetição espaçada personalizada é a defesa - vantagem do incumbente.
-6. **Conversão abaixo do projetado.** A projeção já assume 5–8%; abaixo de 5%, a base de trials necessária passa de 34.000 e o prazo da Seção 11 deixa de valer.
+2. **Posicionamento do conteúdo gerado.** Geração individual por objetivo e assunto, e agora a trilha guiada como modo padrão, colocam o produto no mesmo território de quem aposta em currículo pronto (Parlai, ChatClass). A mitigação anterior era não usar nenhuma linguagem de percurso em ponto nenhum do fluxo. **Essa mitigação foi descartada em dez/2026** e não vale mais: sem caminho visível o usuário não tem confiança no amanhã, não sabe o que fazer depois da primeira atividade, e o churn come a base antes da conversão. Trilha é condição de sobrevivência, não é opcional. Mitigação atual: a defesa deixa de ser a ausência de currículo e passa a ser o histórico de acerto e erro por item com repetição espaçada personalizada, que currículo pronto não tem e não copia sem a base de uso. Trilha é a porta, prática acumulada é o que prende. Atividade livre e material próprio continuam como modo alternativo e seguem sendo o caminho reforçado nas parcerias com professor. Regras de copy da trilha reescritas na Seção 16 do Product-Rules.
+3. **Fala não é atendida.** Seis dos 20 apps de catálogo atacam pronúncia ou conversação, e é o gargalo que as listas tratam como o mais doloroso. O produto responde com áudio em toda a prática (feedback falado, transcrição e tradução de áudio), mas não avalia pronúncia por falta de qualificador de voz por idioma. Decisão de dez/2026: ir sem. Qualificador mal feito queima o produto no teste e a pessoa não volta. A copy não promete conversação.
+4. **Custo de WhatsApp.** Se janela 24h cair abaixo de 80%, custos disparam. Monitorar semanalmente.
+5. **Dependência da Meta.** Mitigado por arquitetura multicanal.
+6. **Concorrente no mesmo eixo.** Histórico de acerto/erro acumulado com repetição espaçada personalizada é a defesa - vantagem do incumbente.
+7. **Conversão abaixo do projetado.** A projeção já assume 5–8%; abaixo de 5%, a base de trials necessária passa de 34.000 e o prazo da Seção 11 deixa de valer.
 
 ---
 
 ## 15. Resumo executivo
 
-Um agente de prática de inglês que mantém seu vocabulário ativo o dia inteiro no WhatsApp. Você conta o que quer praticar ou manda o material da aula, recebe perguntas durante o dia, o sistema avalia e registra o que travou. O que travou volta mais cedo. O que você domina ganha espaço. Toda semana você vê sua evolução real.
+Um agente de prática de inglês que mantém seu vocabulário ativo o dia inteiro. A trilha guiada diz o que estudar hoje e o que vem depois; quem prefere escolhe o tema ou envia o próprio material. O sistema gera as perguntas, avalia, registra o que travou e traz de volta mais cedo. O que você domina ganha espaço. Toda semana você vê sua evolução real.
 
-Entra focado em inglês. Posicionamento de complemento - não compete com professor, trabalha com ele. Canal principal de aquisição é o próprio professor como parceiro.
+Entra focado em inglês. A trilha é a porta de entrada, porque é o que o mercado procura; a prática com repetição espaçada é o que segura a pessoa depois da primeira semana, que é onde os apps de catálogo perdem. Posicionamento segue de complemento: não compete com professor, trabalha com ele.
 
 Founder é usuário ativo do produto. Esse é o case e o conteúdo.
 

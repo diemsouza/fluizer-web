@@ -15,10 +15,11 @@ import {
   VisionResult,
   sectionQuestionSchema,
   SectionQuestionResult,
-  answerEvaluationSchema,
   AnswerEvaluationResult,
   imageAnswerEvaluationSchema,
   ImageAnswerEvaluationFields,
+  textAnswerEvaluationSchema,
+  TextAnswerEvaluationFields,
   topicValidationSchema,
   TopicValidationResult,
   focusContentSchema,
@@ -592,7 +593,9 @@ Variação: {variation_seed}`
 
 // ─── Answer evaluation ────────────────────────────────────────────────────────
 
-type EvaluationOutput = AnswerEvaluationResult & ImageAnswerEvaluationFields;
+type EvaluationOutput = AnswerEvaluationResult &
+  ImageAnswerEvaluationFields &
+  TextAnswerEvaluationFields;
 
 type AnswerEvaluationResultWithProvider = EvaluationOutput & {
   provider: AiProvider;
@@ -671,7 +674,7 @@ export async function generateAnswerEvaluation(params: {
   } = params;
   const evaluationSchema: z.ZodType<EvaluationOutput> = image
     ? imageAnswerEvaluationSchema
-    : answerEvaluationSchema;
+    : textAnswerEvaluationSchema;
   let inputTokens = 0;
   let outputTokens = 0;
   let cachedTokens = 0;

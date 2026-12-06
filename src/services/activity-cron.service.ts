@@ -71,7 +71,7 @@ import { ulid } from "ulid";
 import { storeQuestionImage } from "./question-image-service";
 import { storeQuestionAudio } from "./question-audio-service";
 import { buildRoundCompletedSummary } from "./activity-service";
-import { clearImageMismatch, ScoreMetadata } from "../lib/activity-score";
+import { clearMismatchFlags, ScoreMetadata } from "../lib/activity-score";
 
 const IMAGE_QUESTION_ROLLOUT_FRACTION = parseFloat(
   process.env.IMAGE_QUESTION_ROLLOUT_FRACTION ?? "0",
@@ -607,7 +607,7 @@ async function buildRegeneratedContent(
       questionImageMediaId: data.questionImageMediaId,
       questionImageDescription: data.questionImageDescription,
       questionAudioMediaId: data.questionAudioMediaId,
-      metadata: clearImageMismatch(
+      metadata: clearMismatchFlags(
         (question.metadata as ScoreMetadata | null) ?? {},
       ),
     };

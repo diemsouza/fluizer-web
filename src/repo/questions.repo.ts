@@ -401,6 +401,7 @@ export async function updateQuestion(
     answerAudioMediaId?: string | null;
     metadata?: Record<string, unknown>;
     score?: number;
+    regenerate?: boolean;
   },
 ): Promise<void> {
   await prisma.question.update({

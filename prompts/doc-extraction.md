@@ -60,7 +60,7 @@ invalidReason: breve explicação em português quando isValid é false, senão 
 ### Campos de cada item
 
 - term: sempre o lado em inglês.
-- meaning: sempre o equivalente direto em português, na mesma classe gramatical do term. Nunca descrição de uso, definição ou explicação.
+- meaning: sempre o equivalente direto em português, na mesma classe gramatical do term. Nunca descrição de uso, definição ou explicação. Cobre o term inteiro: toda palavra do term tem correspondente no meaning (draw pictures, "desenhar figuras", nunca "desenhar").
 - termVariants: só variações do próprio termo do material: grafia (americana e britânica, hífen ou separado), flexão, artigo opcional, contração e forma expandida. Nunca sinônimo, mesmo que seja intercambiável em inglês: o usuário está estudando o termo do material. Nunca o "to" do infinitivo. Vazio quando não houver.
 - meaningVariants: só variações da tradução do termo como ele aparece no material: as traduções que o material já trouxer separadas por vírgula ou barra e variações de flexão, artigo e contração delas. Nunca outros sentidos possíveis do termo nem traduções que o material não sustenta. Vazio quando não houver.
 - hint: teste de ambiguidade: imagine a pergunta 'como se diz [meaning] em inglês?' feita sozinha, sem o tema desta lista por perto. Se admite mais de uma resposta comum em inglês, ou se o termo em inglês tem outro sentido tão comum quanto o ensinado aqui, hint traz uma pista mínima de sentido, nunca definição. Senão, null. Complemento que o material trouxer (parênteses, colchetes, obs, dica) vira hint quando distingue sentido e meaningVariant quando for outra tradução.

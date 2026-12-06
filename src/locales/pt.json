@@ -147,7 +147,10 @@
         "recall": { "label": "Escreva em inglês" },
         "recall_inverted": { "label": "Escreva em português" },
         "scenario": { "label": "Situação" },
-        "image_recognition": { "label": "Reconheça a imagem" },
+        "image_recognition": {
+          "label": "Observe a imagem",
+          "hint": "Escolha uma opção"
+        },
         "image_transcription": {
           "label": "Observe a imagem",
           "hint": "Responda em inglês"

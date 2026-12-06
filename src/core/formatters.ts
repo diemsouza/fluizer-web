@@ -34,6 +34,7 @@ import { buildActivityReadyText } from "./activity-ready";
 import type { AnswerLanguage } from "./answer-language";
 import { isDomainId } from "./activity-request";
 import { isTermInAnswer } from "./eval-tip";
+import { ACTIVITY_ELIGIBLE_SCORE } from "../lib/activity-score";
 import ptMessages from "../locales/pt.json";
 
 // Envio roda fora do contexto de request (after, fila), sem next-intl.
@@ -439,12 +440,16 @@ export function formatRoundCompletedSummary(data: {
   const { questionCount, right, responses, score } = data;
   const { rate, reading } = getRoundCompletedReadingLine(right, responses);
   const percentual = Math.round(rate * 100);
+  const scoreHint =
+    score < ACTIVITY_ELIGIBLE_SCORE
+      ? " Revisar em outro dia sobe o score, e responder por áudio também ajuda."
+      : "";
 
   return {
     text: [
       `📊 Você concluiu as ${questionCount} perguntas dessa atividade, ${percentual}% de acerto. ${reading} Score: ${formatScore(score)}`,
       "",
-      "Continue praticando no seu ritmo.",
+      `Continue praticando no seu ritmo.${scoreHint}`,
     ].join("\n"),
   };
 }
@@ -915,7 +920,7 @@ export function formatFeedback(
   if (feedback)
     result.push(feedback.indexOf('"') === -1 ? `"${feedback}"` : feedback);
 
-  // image_transcription: correcao do resto da frase e elogio aos extras.
+  // image_transcription: correcao do resto da frase.
   const note = sanitizeText(feedbackResult.feedback_note ?? "");
   const text = result.join(" ");
   return { text: note ? `${text}\n\n${note}` : text };

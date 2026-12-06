@@ -994,3 +994,22 @@ Data: 2026-12-03
 - **Checagem da voz depois da avaliação.** O bloqueio por `input.isVoiceLanguageMismatch` rodava antes da avaliação, então "não sei" falado numa pergunta em inglês voltava como idioma errado. Agora voz e texto passam juntos por `shouldBlockAnswerLanguage` (`src/core/answer-language.ts`), depois da avaliação. Custo aceito: voz no idioma errado paga uma chamada de avaliação antes de ser bloqueada.
 - **`isUserUnknown` com rede de segurança.** É `user_unknown` do LLM ou `isUnknownAnswerText` (padrões fixos em PT e EN, resposta de até 6 palavras), porque o LLM nem sempre marca "sei lá" e variantes. O mesmo valor nunca bloqueia idioma, vai para `formatFeedback` e corta a dica.
 - **Prompts.** `answer-evaluation.md` e `answer-evaluation-image.md` dizem "em qualquer idioma" e incluem "nem lembro" e "sei lá" nos exemplos de desconhecimento.
+
+## Transcrição de imagem: imagem que não leva ao termo é descartada
+
+Data: 2026-12-06
+
+- **A geração deixou de aceitar o aparelho no lugar do conteúdo.** O bloco de exemplo de `image_transcription.md` mandava incluir em answerKeys o "nome do aparelho ou do suporte em vez do conteúdo" e dava como exemplo a cena do sofá que aceita _watching TV_ além de _watching a movie_. Na prática a imagem mostrava só a TV e o usuário levava erro. Agora termo que não aparece em destaque e só é deduzido da cena (filme, música, programa, conversa) é `imageable: false`.
+- **`image_mismatch` liga `regenerate`.** Além da flag de `applyImageMismatch`, a avaliação passa `regenerate: true` no `updateQuestion`, e o fluxo de regeneração que já existia (`reopenForSending`, formato diferente, `clearImageMismatch`) troca a pergunta no próximo envio. Corrige também perguntas antigas, geradas antes das regras atuais, sem backfill.
+- **Acerto por imagem ambígua.** Com `image_mismatch` true e a resposta nomeando certo o que a imagem mostra, o avaliador devolve right com `eval_tip_class` `alternative`, e a dica apresenta o termo esperado. Por isso `image_transcription` entrou em `EVAL_TIP_ALTERNATIVE_FORMATS`; o prompt só usa `alternative` nesse caso, então o acerto normal segue sem dica. SM-2 trata como alternativa (`isAlternativeAnswer`).
+- **`feedback_note` só com correção.** A citação dos extras da cena saiu do prompt e dos blocos de exemplo: o modelo citava a própria resposta errada como extra ("_TV_ foi identificado corretamente"). Em wrong a nota fica vazia.
+- **`image_mismatch` olha imagem e pergunta juntas.** Caso seguinte: _playing with toys_ com a pergunta "O que essa pessoa está fazendo?" e resposta "He is playing". A imagem mostrava os brinquedos, então o avaliador marcava false e a resposta, certa para a pergunta feita, levava erro. A definição passou a cobrir a pergunta que aceita parte do termo, e a geração passou a exigir que a pergunta guia aponte para a parte que falta (ou `imageable: false`). Sem código novo: o acerto por ambiguidade e o `regenerate` já cobriam.
+
+## Pergunta que aceita parte do termo é descartada (formatos de texto)
+
+Data: 2026-12-06
+
+- **Caso.** Recall "Como se diz "desenhar" em inglês?" com answerKeys _draw pictures_: "Draw" levou partial. O item veio com meaning "desenhar", o gen-vocabulary obriga a usar o meaning exato e a avaliação media a resposta contra a answerKey, nunca contra o enunciado. Mesmo problema da pergunta guia ambígua do `image_transcription`, agora nos formatos de texto (`recall`, `recall_inverted`, `gap_fill`, `scenario`).
+- **`question_mismatch` na avaliação de texto.** `textAnswerEvaluationSchema` (extensão de `answerEvaluationSchema`, usada só sem imagem) devolve `question_mismatch` e `question_mismatch_reason`. Com true e a resposta respondendo o que o enunciado pediu, right com `alternative`; dica, SM-2 (`isAlternativeAnswer`) e `EVAL_TIP_ALTERNATIVE_FORMATS` já cobriam. `applyQuestionMismatch` grava `questionMismatch`/`questionMismatchReason` em `Question.metadata` (só liga) e a avaliação passa `regenerate: true`, como o `image_mismatch`. `clearImageMismatch` virou `clearMismatchFlags` e limpa as duas marcas na regeneração.
+- **Origem.** `gen-content.md` e `doc-extraction.md`: o meaning cobre o term inteiro. `recall.md`: o enunciado completa o significado que traduz só parte do termo.
+- **Dúvida.** `doubt-answer.md` compara pergunta e respostas válidas antes de defender o critério; a explicação reconhecia o problema só depois de o usuário repetir o enunciado.

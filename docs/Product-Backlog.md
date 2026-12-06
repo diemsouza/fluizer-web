@@ -311,7 +311,7 @@ Ordem interna sugerida: trilha em banco invisível, atividade a partir do can-do
  
 **Objeção**
  
-Conflito direto com o Product-Rules Seção 16, que diz textualmente que nenhuma copy sugere módulo, nível desbloqueado ou etapa concluída, e que o posicionamento é complemento ao professor e não curso. A trilha com progresso e avanço automático viola isso de ponta a ponta. É decisão de posicionamento a ser tomada e reescrita na Seção 16 **antes** do avanço automático, senão o produto faz uma coisa e a fonte de verdade diz outra, e todo prompt futuro de Claude Code puxa para o lado errado.
+O conflito com a Seção 16 do Product-Rules, que proibia copy de módulo, nível desbloqueado ou etapa concluída, foi resolvido em 06/12/2026: a proibição de linguagem de percurso caiu, a trilha guiada passou a ser o modo padrão e a atividade livre e o material do usuário ficaram como modo alternativo. A Seção 16 já foi reescrita e o risco 2 do Product-Brief também. O que continua valendo para a trilha: progresso e avanço dito em linguagem de uso real, derivada do can-do, sem jargão de curso ("módulo", "aula", "lição", "unidade", "capítulo", "nível desbloqueado", "curso").
  
 O nivelamento devolve fricção exatamente onde ela acabou de ser removida: a descoberta de 26/out foi que o campo de telefone no login matava cadastro, e a reação foi tirar fricção da entrada. Teto de 6 perguntas, enquadrado como prática e não como prova, com "escolher meu nível" visível.
  
