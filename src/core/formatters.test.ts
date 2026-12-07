@@ -395,7 +395,6 @@ describe("formatFeedback image_transcription", () => {
     eval_tip_class: "structure" as const,
     eval_tip: null,
     answer_language: "en" as const,
-    feedback_note: "",
   };
 
   it("termo solto já escrito pelo usuário não se repete após a abertura", () => {

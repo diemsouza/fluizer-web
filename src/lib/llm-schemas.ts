@@ -159,7 +159,6 @@ export const doubtAnswerSchema = z.object({
 export type DoubtAnswerResult = z.infer<typeof doubtAnswerSchema>;
 
 export const imageAnswerEvaluationSchema = answerEvaluationSchema.extend({
-  feedback_note: z.string().nullable(),
   image_mismatch: z.boolean().nullable(),
   image_mismatch_reason: z.string().nullable(),
 });
@@ -179,6 +178,6 @@ export type TextAnswerEvaluationFields = Partial<
 export type ImageAnswerEvaluationFields = Partial<
   Pick<
     z.infer<typeof imageAnswerEvaluationSchema>,
-    "feedback_note" | "image_mismatch" | "image_mismatch_reason"
+    "image_mismatch" | "image_mismatch_reason"
   >
 >;

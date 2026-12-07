@@ -19,8 +19,10 @@ import {
   VOICE_LIMITER_OPTIONS,
   VOICE_MAX_SEC,
   VOICE_MIN_MS,
+  VOICE_REQUEST_TIMEOUT_MS,
   VOICE_WARN_SEC,
 } from "@/src/lib/constants";
+import { isAnyAudioPlaying } from "@/src/components/chat/native-audio-player";
 
 export type VoiceRecorderStatus =
   "idle" | "requesting" | "recording" | "denied";
@@ -78,6 +80,11 @@ function classifyCaptureError(err: unknown): VoiceCaptureError | "denied" {
   }
   if (name === "NotReadableError" || name === "AbortError") return "in_use";
   return "generic";
+}
+
+function readAudioSessionType(): string | null {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  return nav.audioSession?.type ?? null;
 }
 
 function needsMicGain(): boolean {
@@ -214,6 +221,7 @@ export function useVoiceRecorder({
   const isMountedRef = useRef(true);
   const timersRef = useRef<ReturnType<typeof setInterval>[]>([]);
   const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callbacksRef = useRef({ onRecorded, onCaptureError });
   callbacksRef.current = { onRecorded, onCaptureError };
 
@@ -358,6 +366,31 @@ export function useVoiceRecorder({
     [releaseCapture, updateStatus],
   );
 
+  const clearRequestTimer = useCallback((): void => {
+    if (requestTimerRef.current) clearTimeout(requestTimerRef.current);
+    requestTimerRef.current = null;
+  }, []);
+
+  // Se o then() atrasado chegar depois, ve o status mudado e fecha as tracks.
+  const watchRequest = useCallback(
+    (ctx: AudioContext | null): void => {
+      clearRequestTimer();
+      requestTimerRef.current = setTimeout(() => {
+        requestTimerRef.current = null;
+        if (statusRef.current !== "requesting") return;
+        console.error("[useVoiceRecorder] getUserMedia timeout", {
+          contextState: ctx?.state ?? null,
+          audioSessionType: readAudioSessionType(),
+          isAnyAudioPlaying: isAnyAudioPlaying(),
+        });
+        setRecordingAudioSession(false);
+        updateStatus("idle");
+        callbacksRef.current.onCaptureError("generic");
+      }, VOICE_REQUEST_TIMEOUT_MS);
+    },
+    [clearRequestTimer, updateStatus],
+  );
+
   // iOS: resume do AudioContext e getUserMedia precisam sair sincronos dentro
   // do toque, antes de qualquer await, senao o gesto se perde.
   const start = useCallback((): void => {
@@ -367,6 +400,7 @@ export function useVoiceRecorder({
     updateStatus("requesting");
     setRecordingAudioSession(true);
     const ctx = unlockSharedAudioContext();
+    watchRequest(ctx);
     navigator.mediaDevices
       .getUserMedia({ audio: VOICE_AUDIO_CONSTRAINTS })
       .then(async (stream) => {
@@ -382,7 +416,7 @@ export function useVoiceRecorder({
         beginRecording(stream, capture.ctx, mimeType, capture.withGain);
       })
       .catch(handleCaptureFailure);
-  }, [beginRecording, handleCaptureFailure, updateStatus]);
+  }, [beginRecording, handleCaptureFailure, updateStatus, watchRequest]);
 
   const dismissDenied = useCallback(() => updateStatus("idle"), [updateStatus]);
   const resumeAudio = useCallback((): void => {
@@ -402,10 +436,11 @@ export function useVoiceRecorder({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      clearRequestTimer();
       stopRecording(false);
       releaseCapture();
     };
-  }, [stopRecording, releaseCapture]);
+  }, [stopRecording, releaseCapture, clearRequestTimer]);
 
   return {
     status,

@@ -18,10 +18,7 @@ import {
   sanitizeText,
   sanitizeWhatsappContent,
 } from "../lib/utils";
-import {
-  AnswerEvaluationResult,
-  ImageAnswerEvaluationFields,
-} from "../lib/llm-schemas";
+import { AnswerEvaluationResult } from "../lib/llm-schemas";
 import { COMMANDS, formatCommand, isAutoCompletable } from "../lib/commands";
 import { shuffle } from "lodash";
 import type {
@@ -868,7 +865,7 @@ export function getFeedbackOpening(
 }
 
 export function formatFeedback(
-  feedbackResult: AnswerEvaluationResult & ImageAnswerEvaluationFields,
+  feedbackResult: AnswerEvaluationResult,
   level?: Level,
   options: { format?: QuestionFormat | null; userAnswer?: string } = {},
 ): FormattedMessage {
@@ -920,10 +917,7 @@ export function formatFeedback(
   if (feedback)
     result.push(feedback.indexOf('"') === -1 ? `"${feedback}"` : feedback);
 
-  // image_transcription: correcao do resto da frase.
-  const note = sanitizeText(feedbackResult.feedback_note ?? "");
-  const text = result.join(" ");
-  return { text: note ? `${text}\n\n${note}` : text };
+  return { text: result.join(" ") };
 }
 
 function stripWrappingQuotes(text: string): string {

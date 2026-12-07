@@ -12,8 +12,6 @@ export type PracticeTurnSpec = {
   opening: string;
   rightAnswer?: string;
   feedbackSentence: string;
-  // image_transcription: correcao do resto da frase, em paragrafo proprio.
-  feedbackNote?: string;
   translation: string;
   tip?: string;
   // Sem arquivo de audio, o balao do player nao entra.
@@ -44,8 +42,7 @@ function buildFeedbackText(spec: PracticeTurnSpec): string {
     parts.push(`"${spec.rightAnswer}".`);
   }
   parts.push(`"${spec.feedbackSentence}"`);
-  const text = parts.join(" ");
-  return spec.feedbackNote ? `${text}\n\n${spec.feedbackNote}` : text;
+  return parts.join(" ");
 }
 
 // Opcoes ja respondidas: travadas, com a escolhida marcada.

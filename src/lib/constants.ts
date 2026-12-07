@@ -222,6 +222,9 @@ export const SUPPORT_MESSAGE_MAX_LENGTH = 2000;
 export const VOICE_MAX_SEC = 30;
 export const VOICE_WARN_SEC = 20;
 export const VOICE_MIN_MS = 1000;
+// O iOS as vezes deixa o getUserMedia sem resolver nem falhar; sem esse teto o
+// gravador ficava em "requesting" e o mic ignorava todo toque.
+export const VOICE_REQUEST_TIMEOUT_MS = 5000;
 export const VOICE_MAX_BYTES = 1024 * 1024;
 // Nada toca durante a gravacao, entao o cancelamento de eco so degrada (no iOS
 // liga o modo de chamada). channelCount e ideal: o Safari pode ignorar.

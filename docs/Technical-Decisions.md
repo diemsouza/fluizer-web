@@ -198,8 +198,9 @@ Decisões:
   o compartilhado define o feedback como só a frase de uso e não sabe olhar
   imagem. As regras de dica e tradução saíram para `prompts/answer-evaluation-tip.md`
   e entram nos dois por `{tip}`, sem duplicar texto. Schema estendido
-  (`imageAnswerEvaluationSchema`) com `feedback_note`, `image_mismatch` e
-  `image_mismatch_reason`, usado só quando há imagem.
+  (`imageAnswerEvaluationSchema`) com `image_mismatch` e `image_mismatch_reason`,
+  usado só quando há imagem (o `feedback_note` saiu, ver "Transcrição de imagem:
+  erro na frase vira partial").
 - **Imagem em bytes, não por URL.** A primeira versão mandava URL assinada
   curta. Os providers aceitam URL (`supportedUrls` para `image/*`), mas quem
   baixa é o servidor do provider, que não alcança o storage local: a avaliação
@@ -214,10 +215,10 @@ Decisões:
   cena neutra vira `imageable: false`. O erro da API passou a trazer só o código
   (`Image API error 400 (moderation_blocked)`), e o fallback loga também a
   descrição da cena.
-- **Feedback em duas partes.** `feedback_text` continua uma frase em inglês (a
-  do usuário corrigida, ou modelo no erro), então tradução e áudio de feedback
-  seguem iguais; correção e elogio aos extras vão em `feedback_note`, anexado
-  em nova linha por `formatFeedback`.
+- **Feedback em uma frase.** `feedback_text` é uma frase em inglês (a do
+  usuário corrigida, ou modelo no erro), então tradução e áudio de feedback
+  seguem iguais. A segunda linha (`feedback_note`) existiu e saiu, ver
+  "Transcrição de imagem: erro na frase vira partial".
 - **`imageMismatch` só liga.** `applyImageMismatch` (`activity-score.ts`) grava
   `imageMismatch: true` + `imageMismatchReason` em `Question.metadata`; a
   revisão reavalia a mesma pergunta e nunca desliga a flag. O `omitZero` passou
@@ -1002,7 +1003,7 @@ Data: 2026-12-06
 - **A geração deixou de aceitar o aparelho no lugar do conteúdo.** O bloco de exemplo de `image_transcription.md` mandava incluir em answerKeys o "nome do aparelho ou do suporte em vez do conteúdo" e dava como exemplo a cena do sofá que aceita _watching TV_ além de _watching a movie_. Na prática a imagem mostrava só a TV e o usuário levava erro. Agora termo que não aparece em destaque e só é deduzido da cena (filme, música, programa, conversa) é `imageable: false`.
 - **`image_mismatch` liga `regenerate`.** Além da flag de `applyImageMismatch`, a avaliação passa `regenerate: true` no `updateQuestion`, e o fluxo de regeneração que já existia (`reopenForSending`, formato diferente, `clearImageMismatch`) troca a pergunta no próximo envio. Corrige também perguntas antigas, geradas antes das regras atuais, sem backfill.
 - **Acerto por imagem ambígua.** Com `image_mismatch` true e a resposta nomeando certo o que a imagem mostra, o avaliador devolve right com `eval_tip_class` `alternative`, e a dica apresenta o termo esperado. Por isso `image_transcription` entrou em `EVAL_TIP_ALTERNATIVE_FORMATS`; o prompt só usa `alternative` nesse caso, então o acerto normal segue sem dica. SM-2 trata como alternativa (`isAlternativeAnswer`).
-- **`feedback_note` só com correção.** A citação dos extras da cena saiu do prompt e dos blocos de exemplo: o modelo citava a própria resposta errada como extra ("_TV_ foi identificado corretamente"). Em wrong a nota fica vazia.
+- **`feedback_note` só com correção** (substituído: o campo saiu, ver "Transcrição de imagem: erro na frase vira partial"). A citação dos extras da cena saiu do prompt e dos blocos de exemplo: o modelo citava a própria resposta errada como extra ("_TV_ foi identificado corretamente"). Em wrong a nota fica vazia.
 - **`image_mismatch` olha imagem e pergunta juntas.** Caso seguinte: _playing with toys_ com a pergunta "O que essa pessoa está fazendo?" e resposta "He is playing". A imagem mostrava os brinquedos, então o avaliador marcava false e a resposta, certa para a pergunta feita, levava erro. A definição passou a cobrir a pergunta que aceita parte do termo, e a geração passou a exigir que a pergunta guia aponte para a parte que falta (ou `imageable: false`). Sem código novo: o acerto por ambiguidade e o `regenerate` já cobriam.
 
 ## Pergunta que aceita parte do termo é descartada (formatos de texto)
@@ -1013,3 +1014,12 @@ Data: 2026-12-06
 - **`question_mismatch` na avaliação de texto.** `textAnswerEvaluationSchema` (extensão de `answerEvaluationSchema`, usada só sem imagem) devolve `question_mismatch` e `question_mismatch_reason`. Com true e a resposta respondendo o que o enunciado pediu, right com `alternative`; dica, SM-2 (`isAlternativeAnswer`) e `EVAL_TIP_ALTERNATIVE_FORMATS` já cobriam. `applyQuestionMismatch` grava `questionMismatch`/`questionMismatchReason` em `Question.metadata` (só liga) e a avaliação passa `regenerate: true`, como o `image_mismatch`. `clearImageMismatch` virou `clearMismatchFlags` e limpa as duas marcas na regeneração.
 - **Origem.** `gen-content.md` e `doc-extraction.md`: o meaning cobre o term inteiro. `recall.md`: o enunciado completa o significado que traduz só parte do termo.
 - **Dúvida.** `doubt-answer.md` compara pergunta e respostas válidas antes de defender o critério; a explicação reconhecia o problema só depois de o usuário repetir o enunciado.
+
+## Transcrição de imagem: erro na frase vira partial
+
+Data: 2026-12-07
+
+- **Caso.** "Hi is playing with toys" para _playing with toys_ levou "✅ Perfeito!" e uma segunda linha "A forma correta é "He is playing with toys"; _Hi_ é uma saudação.". O status era só pelo termo (no básico, erro no resto da frase nunca derrubava) e a correção ia no `feedback_note`, anexado ao feedback. Restringir o conteúdo da nota não bastou: o modelo seguia explicando ali, e explicação é papel da dica.
+- **`feedback_note` removido.** Saiu do prompt, dos blocos de exemplo, do `imageAnswerEvaluationSchema` e de `formatFeedback`. O feedback volta a ser abertura + frase em inglês, como nos outros formatos.
+- **Erro na frase vira partial, em qualquer nível.** Termo válido com qualquer erro no resto da frase (palavra trocada, artigo, preposição, verbo, tempo, ordem) é partial; o `feedback_text` é a frase do usuário corrigida e o `eval_tip` explica o erro pelas classes de sempre (digitação fora do termo é spelling, sem dica). No básico, termo solto continua right. Custo aceito: o SM-2 do termo cai num erro que não é do termo, porque "Perfeito!" com erro na frase não faz sentido para o usuário.
+- **Sem mudança no gate da dica.** A dica em right continua só com `alternative`; como o erro de frase agora é partial, a dica já sai pelo caminho normal.
