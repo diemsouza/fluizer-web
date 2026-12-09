@@ -87,6 +87,9 @@ enum QuestionFormat {
     audio_transcription // ouve uma frase em inglês e escreve exatamente o que ouviu
     audio_translation // ouve uma frase em inglês e escreve em português o que ela quer dizer
     image_transcription // cena gerada com o termo como elemento central, responde em inglês o que vê guiado por uma pergunta
+    word_order // frase em português, monta a tradução em inglês tocando nas palavras embaralhadas
+    audio_word_order // ouve a frase em inglês e monta tocando nas palavras embaralhadas, com distratoras
+    audio_choice // ouve uma frase em inglês e escolhe, entre quatro opções em português, o sentido dela
 }
 
 enum EvalTipClass {

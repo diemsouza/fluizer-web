@@ -15,6 +15,7 @@ const RUNS = 500;
 type ManyOptions = {
   canUseImage?: boolean;
   canUseAudio?: boolean;
+  canUseWordOrder?: boolean;
   formatCounts?: FormatCounts;
 };
 
@@ -30,6 +31,7 @@ function pickMany(
         currentTier,
         canUseImage: options.canUseImage ?? true,
         canUseAudio: options.canUseAudio ?? true,
+        canUseWordOrder: options.canUseWordOrder ?? true,
         formatCounts: options.formatCounts ?? {},
       }),
     );
@@ -40,10 +42,18 @@ function pickMany(
 describe("pickNextFormat", () => {
   it("primeira pergunta sai do tier do termo", () => {
     expect(pickMany(null, 1)).toEqual(
-      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
+      new Set([
+        QuestionFormat.choice,
+        QuestionFormat.image_recognition,
+        QuestionFormat.audio_choice,
+      ]),
     );
     expect(pickMany(null, 3)).toEqual(
-      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
+      new Set([
+        QuestionFormat.gap_fill,
+        QuestionFormat.recall,
+        QuestionFormat.audio_word_order,
+      ]),
     );
   });
 
@@ -59,16 +69,19 @@ describe("pickNextFormat", () => {
 
   it("nao repete o formato anterior quando o tier tem outro", () => {
     expect(pickMany(QuestionFormat.gap_fill, 3)).toEqual(
-      new Set([QuestionFormat.recall]),
+      new Set([QuestionFormat.recall, QuestionFormat.audio_word_order]),
     );
     expect(pickMany(QuestionFormat.recall_inverted, 2)).toEqual(
-      new Set([QuestionFormat.audio_translation]),
+      new Set([QuestionFormat.audio_translation, QuestionFormat.word_order]),
     );
   });
 
   it("sem outro formato no tier, repete dentro dele", () => {
     expect(
-      pickMany(QuestionFormat.choice, 1, { canUseImage: false }),
+      pickMany(QuestionFormat.choice, 1, {
+        canUseImage: false,
+        canUseAudio: false,
+      }),
     ).toEqual(new Set([QuestionFormat.choice]));
   });
 
@@ -79,16 +92,27 @@ describe("pickNextFormat", () => {
 
   it("dois formatos de audio nunca saem em sequencia quando sobra outro", () => {
     expect(pickMany(QuestionFormat.audio_transcription, 2)).toEqual(
-      new Set([QuestionFormat.recall_inverted]),
+      new Set([QuestionFormat.recall_inverted, QuestionFormat.word_order]),
     );
   });
 
-  it("sem midia, tier 1 e so choice e tier 2 e so recall_inverted", () => {
+  it("sem midia, tier 1 e so choice e tier 2 e recall_inverted e word_order", () => {
     const noMedia = { canUseImage: false, canUseAudio: false };
     expect(pickMany(QuestionFormat.gap_fill, 1, noMedia)).toEqual(
       new Set([QuestionFormat.choice]),
     );
     expect(pickMany(QuestionFormat.gap_fill, 2, noMedia)).toEqual(
+      new Set([QuestionFormat.recall_inverted, QuestionFormat.word_order]),
+    );
+  });
+
+  it("word_order desligado depois do fallback cai no outro formato do tier 2", () => {
+    const fallback = {
+      canUseImage: false,
+      canUseAudio: false,
+      canUseWordOrder: false,
+    };
+    expect(pickMany(QuestionFormat.gap_fill, 2, fallback)).toEqual(
       new Set([QuestionFormat.recall_inverted]),
     );
   });
@@ -102,21 +126,66 @@ describe("pickNextFormat", () => {
 
   it("formato anterior de outro tier nao restringe o grupo", () => {
     expect(pickMany(QuestionFormat.choice, 3)).toEqual(
+      new Set([
+        QuestionFormat.gap_fill,
+        QuestionFormat.recall,
+        QuestionFormat.audio_word_order,
+      ]),
+    );
+  });
+
+  it("audio_word_order e da familia de audio: nunca depois de outro audio", () => {
+    expect(pickMany(QuestionFormat.audio_translation, 3)).toEqual(
+      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
+    );
+    expect(pickMany(QuestionFormat.audio_word_order, 2)).toEqual(
+      new Set([QuestionFormat.recall_inverted, QuestionFormat.word_order]),
+    );
+  });
+
+  it("audio_choice e o audio do tier 1, fora da familia de escolha", () => {
+    expect(pickMany(QuestionFormat.choice, 1)).toEqual(
+      new Set([QuestionFormat.audio_choice]),
+    );
+    expect(pickMany(QuestionFormat.image_recognition, 1)).toEqual(
+      new Set([QuestionFormat.audio_choice]),
+    );
+    expect(pickMany(QuestionFormat.audio_choice, 1)).toEqual(
+      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
+    );
+  });
+
+  it("audio_choice nunca sai depois de outro audio nem com audio desligado", () => {
+    expect(pickMany(QuestionFormat.audio_translation, 1)).toEqual(
+      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
+    );
+    expect(pickMany(null, 1, { canUseAudio: false })).toEqual(
+      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
+    );
+  });
+
+  it("audio_word_order sai com audio desligado ou depois do fallback", () => {
+    const noAudio = { canUseAudio: false };
+    expect(pickMany(null, 3, noAudio)).toEqual(
+      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
+    );
+    const fallback = { canUseAudio: true, canUseWordOrder: false };
+    expect(pickMany(null, 3, fallback)).toEqual(
       new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
     );
   });
 
   it("sorteia so entre os menos usados do tier", () => {
     const picked = pickMany(QuestionFormat.choice, 3, {
-      formatCounts: { gap_fill: 2, recall: 0 },
+      formatCounts: { gap_fill: 2, recall: 0, audio_word_order: 1 },
     });
     expect(picked).toEqual(new Set([QuestionFormat.recall]));
   });
 
   it("tentativa de midia que caiu em fallback conta como aparicao", () => {
     const counts = mergeFormatCounts(
-      { recall_inverted: 1 },
-      { audio_translation: 2 },
+      { recall_inverted: 1, word_order: 1 },
+      { audio_translation: 2, word_order: 1 },
     );
     expect(pickMany(null, 2, { formatCounts: counts })).toEqual(
       new Set([QuestionFormat.recall_inverted]),

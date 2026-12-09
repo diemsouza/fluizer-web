@@ -10,6 +10,8 @@ import {
   formatReviewUpToDate,
 } from "./formatters";
 import { resolveCommand } from "../lib/commands";
+import { evaluateWordOrder } from "./word-order";
+import { evaluateAudioChoice } from "./audio-choice";
 
 // lib/prisma instancia o PrismaClient no import; os testes so precisam dos enums
 vi.mock("../lib/prisma", async () => import("../../prisma/generated/enums"));
@@ -205,6 +207,60 @@ describe("formatQuestion image_transcription", () => {
   });
 });
 
+describe("formatQuestion word_order", () => {
+  const question = {
+    question: "Estou esperando o ônibus.",
+    questionFormat: QuestionFormat.word_order,
+    questionOptions: ["bus.", "the", "I", "waiting", "for", "am"],
+  };
+
+  it("web desenha a frase em PT e as peças na ordem gravada", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.questionBody).toBe("Estou esperando o ônibus.");
+    expect(message.questionFormat).toBe(QuestionFormat.word_order);
+    expect(message.interactive?.isWordOrder).toBe(true);
+    expect(message.interactive?.isOptionList).toBeUndefined();
+    expect(message.interactive?.buttons.map((b) => b.label)).toEqual(
+      question.questionOptions,
+    );
+  });
+
+  it("text leva instrução e peças para WhatsApp e histórico", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.text).toBe(
+      "Monte a frase em inglês: Estou esperando o ônibus.\n\nPalavras: bus. / the / I / waiting / for / am",
+    );
+  });
+});
+
+describe("formatQuestion audio_word_order", () => {
+  const question = {
+    question: "Estou esperando o ônibus.",
+    questionFormat: QuestionFormat.audio_word_order,
+    questionOptions: ["bus.", "the", "train", "I", "waiting", "for", "am"],
+    questionAudioMediaId: "media_1",
+  };
+
+  it("enunciado é o áudio: a frase em PT não aparece em lugar nenhum", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.audioMediaId).toBe("media_1");
+    expect(message.questionBody).toBe("");
+    expect(message.interactive?.body).toBe("");
+    expect(JSON.stringify(message)).not.toContain("ônibus");
+  });
+
+  it("peças com as distratoras na ordem gravada", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.interactive?.isWordOrder).toBe(true);
+    expect(message.interactive?.buttons.map((b) => b.label)).toEqual(
+      question.questionOptions,
+    );
+    expect(message.text).toBe(
+      "Ouça o áudio e monte a frase em inglês.\n\nPalavras: bus. / the / train / I / waiting / for / am",
+    );
+  });
+});
+
 describe("formatQuestion choice", () => {
   const question = {
     question: "Which word means happy?",
@@ -343,6 +399,79 @@ describe("formatFeedback audio_transcription", () => {
       / "I get up early every day\." \(_Eu levanto cedo todo dia\._\)$/,
     );
     expect(message.text).not.toContain("\n");
+  });
+});
+
+describe("formatQuestion audio_choice", () => {
+  const question = {
+    question: "I am waiting for the bus.",
+    questionFormat: QuestionFormat.audio_choice,
+    questionOptions: [
+      "Eu perdi o ônibus.",
+      "Estou esperando o ônibus.",
+      "O ônibus está atrasado.",
+      "Estou procurando o ônibus.",
+    ],
+    questionAudioMediaId: "media_1",
+  };
+
+  it("enunciado é o áudio: a frase EN não aparece na mensagem", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.audioMediaId).toBe("media_1");
+    expect(message.questionBody).toBe("");
+    expect(message.interactive?.body).toBe("");
+    expect(JSON.stringify(message)).not.toContain("waiting");
+  });
+
+  it("opções no card de escolha, na ordem gravada", () => {
+    const message = formatQuestion(question, { level: Level.basic });
+    expect(message.questionFormat).toBe(QuestionFormat.audio_choice);
+    expect(message.interactive?.isOptionList).toBe(true);
+    expect(message.interactive?.buttons.map((b) => b.label)).toEqual(
+      question.questionOptions,
+    );
+    expect(message.text).toBe("Ouça o áudio e escolha o sentido da frase.");
+  });
+});
+
+describe("formatFeedback audio_choice", () => {
+  it("mostra a frase do áudio e o sentido certo", () => {
+    const message = formatFeedback(
+      evaluateAudioChoice({
+        buttons: [
+          { id: "audio_option_1", label: "Eu perdi o ônibus." },
+          { id: "audio_option_2", label: "Estou esperando o ônibus." },
+        ],
+        buttonId: "audio_option_1",
+        answer: "Eu perdi o ônibus.",
+        correct: "Estou esperando o ônibus.",
+        sentence: "I am waiting for the bus.",
+        isUserUnknown: false,
+      }),
+      Level.basic,
+      { format: QuestionFormat.audio_choice },
+    );
+    expect(message.text).toMatch(
+      / "I am waiting for the bus\." \(_Estou esperando o ônibus\._\)$/,
+    );
+  });
+});
+
+describe("formatFeedback audio_word_order", () => {
+  it("no erro mostra a frase EN e o sentido em PT", () => {
+    const message = formatFeedback(
+      evaluateWordOrder({
+        answer: "I am waiting for the train.",
+        sentence: "I am waiting for the bus.",
+        translation: "Estou esperando o ônibus.",
+        isUserUnknown: false,
+      }),
+      Level.basic,
+      { format: QuestionFormat.audio_word_order },
+    );
+    expect(message.text).toMatch(
+      / "I am waiting for the bus\." \(_Estou esperando o ônibus\._\)$/,
+    );
   });
 });
 

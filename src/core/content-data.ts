@@ -72,6 +72,15 @@ export function findContentItem(
   return items.find((item) => item.id === id) ?? null;
 }
 
+// Termos dos outros itens do material: fonte das distratoras do
+// audio_word_order.
+export function listOtherItemTerms(
+  items: ContentItem[],
+  itemId: string,
+): string[] {
+  return items.filter((item) => item.id !== itemId).map((item) => item.term);
+}
+
 export function formatContentItemForPrompt(item: ContentItem): string {
   const lines = [
     `Termo (inglês): ${item.term}`,

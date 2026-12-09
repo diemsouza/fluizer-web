@@ -1023,3 +1023,39 @@ Data: 2026-12-07
 - **`feedback_note` removido.** Saiu do prompt, dos blocos de exemplo, do `imageAnswerEvaluationSchema` e de `formatFeedback`. O feedback volta a ser abertura + frase em inglês, como nos outros formatos.
 - **Erro na frase vira partial, em qualquer nível.** Termo válido com qualquer erro no resto da frase (palavra trocada, artigo, preposição, verbo, tempo, ordem) é partial; o `feedback_text` é a frase do usuário corrigida e o `eval_tip` explica o erro pelas classes de sempre (digitação fora do termo é spelling, sem dica). No básico, termo solto continua right. Custo aceito: o SM-2 do termo cai num erro que não é do termo, porque "Perfeito!" com erro na frase não faz sentido para o usuário.
 - **Sem mudança no gate da dica.** A dica em right continua só com `alternative`; como o erro de frase agora é partial, a dica já sai pelo caminho normal.
+
+## Montar a frase (`word_order`): avaliação sem LLM
+
+Data: 2026-12-08
+
+- **Caso.** Faltava um degrau entre reconhecer e produzir no tier 2: na prática só `recall_inverted`, porque `audio_translation` depende do rollout de áudio. O formato novo dá a frase em PT e o usuário monta a frase em EN tocando nas palavras embaralhadas. É o único formato que pratica ordem das palavras.
+- **Frase da geração da pergunta, não do conteúdo.** O `ContentItem` não tem frase de exemplo nem tradução (`gen-content.md` proíbe frase no item; `raw` só existe em material enviado e não tem tradução). A frase sai da mesma chamada `generateNextQuestion` que toda pergunta já faz, no molde do `audio_translation`: `question` é a frase em PT e `answerKeys[0]` a frase em EN. Vale para conteúdo já gerado e não cria chamada nova.
+- **Elegibilidade no código.** De 3 a 8 peças (frase maior vira arrastar peça no celular) e com o termo ou uma variante. Fora disso, fallback para outro formato do tier, com `canUseWordOrder: false` no novo sorteio.
+- **Embaralhamento gravado.** As peças embaralhadas ficam em `questionOptions`, então a ordem é a mesma em toda renderização e no reenvio depois do erro. A ordem embaralhada nunca é a própria resposta.
+- **Comparação determinística.** Igual à frase esperada, ignorando caixa, acento, pontuação e espaços, é acerto; o resto é erro. Sem parcial: aceitar ordem alternativa ou quase certa exigiria julgamento de LLM. Custo aceito: o formato nunca rende os 2 pontos de parcial (Product-Rules Seção 6.3) e não tem dica. Sem `answer_language`, resposta digitada em PT é erro, sem a mensagem de idioma.
+- **Voz recusada, texto aceito.** A transcrição reconstrói ordem e pontuação por conta própria e daria erro falso; falar a frase também já é produção (tier 4). Digitar é o caminho mais difícil e passa pela mesma comparação.
+- **Sem distratora.** Ficaria acima do tier 2; entra só no formato de áudio previsto depois.
+
+## Ouvir e montar a frase (`audio_word_order`)
+
+Data: 2026-12-08
+
+- **Caso.** Degrau entre `audio_translation` (ouve e responde em PT) e `audio_transcription` (ouve e escreve exato): ouve a frase em EN e monta com as peças. Tier 3, junto de `gap_fill` e `recall`.
+- **Reuso do `word_order`.** Mesma geração (frase PT em `question`, frase EN em `answerKeys[0]`), mesma avaliação determinística, mesma recusa de voz e mesmo travamento. O que mudou para servir aos dois: `shuffleWordOrderPieces` aceita distratoras, `resolveWordOrderIds` aceita peças sobrando e o `WordOrderBoard` recebe `minPieces`.
+- **Fora de `AUDIO_QUESTION_FORMATS`.** Nessa lista ele cairia em `buildAudioQuestion`, `formatAudioQuestion` e na avaliação por LLM. No sorteio entra na família de áudio (rollout e nunca dois áudios seguidos).
+- **Frase PT escondida.** Fica em `Question.question` só para o feedback. Com ela na tela, a pessoa montaria pela tradução sem ouvir.
+- **Distratoras obrigatórias.** Sem elas, monta-se pela gramática sem precisar ouvir. Vêm primeiro de termos de uma palavra de outros itens do material, de graça e de vocabulário que a pessoa está estudando. Depois vêm as 2 candidatas que a geração sempre devolve em `questionOptions`: o prompt é estático e não sabe quantos itens o material tem, e pedir sempre custa quase nada na mesma chamada. Nunca palavra da frase nem variação óbvia (plural, `-ed`, `-ing`, possessivo). Sempre minúscula e sem pontuação, para não se distinguir no olho. Sem nenhuma, fallback para outro formato do tier.
+- **Sem botão de repetir.** O player atual já volta ao início no fim e toca de novo. O card de áudio é o mesmo dos outros formatos de áudio, com horário no player e ícone de fone.
+- **Sem áudio de feedback.** Seria a mesma frase que a pessoa acabou de ouvir, como nos outros formatos de áudio.
+
+## Ouvir e escolher (`audio_choice`)
+
+Data: 2026-12-08
+
+- **Caso.** O tier 1 não tinha formato com som: os de escuta eram `audio_translation` (2), `audio_word_order` (3) e `audio_transcription` (4). O formato novo toca uma frase em EN e a pessoa escolhe o sentido entre 4 frases em PT. É o `audio_translation` sem produção.
+- **Reuso do `audio_translation`.** Entra em `AUDIO_QUESTION_FORMATS`: mesma geração (`questionAudioText`), mesmo `storeQuestionAudio`, fallback de mídia, sem áudio de feedback e com a frase do áudio no contexto da dúvida. As opções vêm na mesma chamada, em `questionOptions`, e ficam embaralhadas e gravadas como no choice. Frase sempre nova, sem reaproveitar áudio de pergunta anterior do termo.
+- **Avaliação sem LLM.** Diferente do choice, que passa pelo LLM com as opções numeradas. A resposta vira opção por `resolveSelectedButtonId` (botão, número ou texto da opção), a mesma resolução que trava o card, e só a correta é acerto. Texto que não é opção é erro. Custo aceito: voz que não vira número nem o texto da opção ("a segunda") é erro, onde o LLM do choice entenderia.
+- **Família de áudio, fora da de escolha.** Com os três formatos do tier 1 na família de escolha, o sorteio cairia sempre no "repete dentro do tier". Na família de áudio ele alterna com choice e image_recognition e nunca sai depois de outro áudio.
+- **Opções validadas antes do TTS.** Sem 4 opções distintas com a correta entre elas, fallback (`invalid_options`) sem gerar áudio.
+- **Player sem mudança.** Mesmo card de áudio dos outros formatos (horário no player, ícone de fone no cabeçalho); as opções vêm embaixo, sem horário repetido.
+- **WhatsApp.** Mensagem com áudio sai só como áudio, sem texto nem opções, como já acontece no `audio_word_order`. Pendente para quando a prática voltar ao WhatsApp.

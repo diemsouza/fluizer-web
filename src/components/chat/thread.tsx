@@ -44,6 +44,7 @@ type ChatThreadProps = {
   onRetry?: (externalId: string) => void;
   onAudioPlay?: (externalId: string) => void;
   onButtonClick?: (button: FormattedMessageButton, messageId: string) => void;
+  onWordOrderSubmit?: (orderedIds: string[], messageId: string) => void;
   composerDisabled?: boolean;
   composerDisabledReason?: string;
   composerPlaceholder?: string;
@@ -70,6 +71,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       onRetry,
       onAudioPlay,
       onButtonClick,
+      onWordOrderSubmit,
       composerDisabled,
       composerDisabledReason,
       composerPlaceholder,
@@ -315,6 +317,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
                       onRetry={onRetry}
                       onAudioPlay={onAudioPlay}
                       onButtonClick={onButtonClick}
+                      onWordOrderSubmit={onWordOrderSubmit}
                       footer={messageFooter?.(message)}
                       isThreadContinuation={
                         !!message.parentId &&

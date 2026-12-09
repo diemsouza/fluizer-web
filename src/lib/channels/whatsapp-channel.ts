@@ -85,7 +85,12 @@ export class WhatsAppChannel implements MessageChannel {
         message.templateButtonUrlParam,
       );
     }
-    if (message.interactive && !message.interactive.isOptionList) {
+    // Montar a frase vai como texto: o text ja traz as palavras.
+    if (
+      message.interactive &&
+      !message.interactive.isOptionList &&
+      !message.interactive.isWordOrder
+    ) {
       const linkButton = message.interactive.buttons.find(
         (b) => b.type === "link",
       );

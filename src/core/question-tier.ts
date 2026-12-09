@@ -8,9 +8,12 @@ export const MIN_TIER = 1;
 export const FORMAT_TIER: Record<QuestionFormat, number> = {
   [QuestionFormat.choice]: 1,
   [QuestionFormat.image_recognition]: 1,
+  [QuestionFormat.audio_choice]: 1,
   [QuestionFormat.recall_inverted]: 2,
   [QuestionFormat.audio_translation]: 2,
+  [QuestionFormat.word_order]: 2,
   [QuestionFormat.gap_fill]: 3,
+  [QuestionFormat.audio_word_order]: 3,
   [QuestionFormat.recall]: 3,
   [QuestionFormat.scenario]: 3,
   [QuestionFormat.open_question]: 3,

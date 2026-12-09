@@ -234,7 +234,10 @@ export async function findOptionListMessagesByQuestion(
       userId,
       questionId,
       role: "assistant",
-      interactive: { path: ["isOptionList"], equals: true },
+      OR: [
+        { interactive: { path: ["isOptionList"], equals: true } },
+        { interactive: { path: ["isWordOrder"], equals: true } },
+      ],
     },
     orderBy: { createdAt: "desc" },
     select: { id: true, interactive: true },

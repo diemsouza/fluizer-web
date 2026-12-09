@@ -1,4 +1,5 @@
 import {
+  ArrowDownUp,
   Eye,
   Headphones,
   Image as ImageIcon,
@@ -29,6 +30,9 @@ const QUESTION_FORMAT_HEADERS: Record<
   image_transcription: { icon: Eye, hasHint: true },
   audio_transcription: { icon: Headphones, hasHint: true },
   audio_translation: { icon: Volume2, hasHint: true },
+  word_order: { icon: ArrowDownUp, hasHint: true },
+  audio_word_order: { icon: Headphones, hasHint: true },
+  audio_choice: { icon: Headphones, hasHint: true },
   open_text: { icon: PenLine, hasHint: false },
   open_question: { icon: PenLine, hasHint: false },
 };

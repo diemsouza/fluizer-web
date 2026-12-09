@@ -23,6 +23,9 @@ const FORMAT_FILES: Record<QuestionFormat, string> = {
   [QuestionFormat.audio_transcription]: read("audio_transcription.md"),
   [QuestionFormat.audio_translation]: read("audio_translation.md"),
   [QuestionFormat.image_transcription]: read("image_transcription.md"),
+  [QuestionFormat.word_order]: read("word_order.md"),
+  [QuestionFormat.audio_word_order]: read("audio_word_order.md"),
+  [QuestionFormat.audio_choice]: read("audio_choice.md"),
 };
 
 function read(file: string): string {
@@ -296,6 +299,7 @@ export function validateGeneratedQuestion(
 const FORMATS_WITH_OPTIONS: QuestionFormat[] = [
   QuestionFormat.choice,
   QuestionFormat.image_recognition,
+  QuestionFormat.audio_choice,
 ];
 
 export function sanitizeQuestionData(

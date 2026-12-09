@@ -13,6 +13,13 @@ export const EVAL_TIP_ALTERNATIVE_FORMATS: QuestionFormat[] = [
 export const AUDIO_QUESTION_FORMATS: QuestionFormat[] = [
   "audio_transcription",
   "audio_translation",
+  "audio_choice",
+];
+
+// Montar a frase com pecas: avaliacao deterministica, sem LLM, e voz recusada.
+export const WORD_ORDER_FORMATS: QuestionFormat[] = [
+  "word_order",
+  "audio_word_order",
 ];
 
 export const IMAGE_QUESTION_FORMATS: QuestionFormat[] = [
@@ -54,6 +61,10 @@ export const EVAL_TIP_CLASSES_BY_FORMAT: Record<
     "register",
     "structure",
   ],
+  // Avaliacao deterministica, sem LLM e sem dica.
+  word_order: [],
+  audio_word_order: [],
+  audio_choice: [],
 };
 
 // Lado do item que e a resposta, para somar as variantes do conteudo em
@@ -72,14 +83,17 @@ export const ANSWER_SIDE_BY_FORMAT: Record<
   image_transcription: null,
   audio_transcription: null,
   audio_translation: null,
+  word_order: null,
+  audio_word_order: null,
+  audio_choice: null,
   open_text: null,
   open_question: null,
 };
 
 export const MAX_ACTIVITY_QUESTIONS = 25;
 
-// Idioma esperado da resposta. choice e image_recognition sao opcoes (botao,
-// numero ou texto da opcao) e ficam fora da validacao de idioma.
+// Idioma esperado da resposta. choice, image_recognition e audio_choice sao
+// opcoes (botao, numero ou texto da opcao) e ficam fora da validacao de idioma.
 export const ANSWER_LANGUAGE_BY_FORMAT: Record<
   QuestionFormat,
   "en" | "pt" | null
@@ -93,6 +107,10 @@ export const ANSWER_LANGUAGE_BY_FORMAT: Record<
   audio_translation: "pt",
   choice: null,
   image_recognition: null,
+  audio_choice: null,
+  // Avaliacao sem LLM nao tem answer_language; voz e recusada antes.
+  word_order: null,
+  audio_word_order: null,
   open_text: null,
   open_question: null,
 };

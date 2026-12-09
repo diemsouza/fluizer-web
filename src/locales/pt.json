@@ -163,6 +163,21 @@
           "label": "Ouça e traduza",
           "hint": "O sentido da frase, em português"
         },
+        "word_order": {
+          "label": "Monte a frase",
+          "hint": "Toque nas palavras na ordem certa",
+          "answer": "Responder",
+          "field_label": "Frase montada",
+          "pieces_label": "Palavras disponíveis"
+        },
+        "audio_word_order": {
+          "label": "Ouça e monte a frase",
+          "hint": "Toque nas palavras na ordem que você ouvir"
+        },
+        "audio_choice": {
+          "label": "Ouça e escolha",
+          "hint": "O sentido da frase, em português"
+        },
         "open_text": { "label": "Escreva" },
         "open_question": { "label": "Responda" }
       },

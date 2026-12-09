@@ -238,6 +238,7 @@ function buildMessage(
       audioContentType: row.mediaContentType ?? undefined,
       caption: row.content,
       externalId: row.externalId ?? undefined,
+      interactive,
     };
   }
 

@@ -38,5 +38,10 @@ export type FormattedMessage = {
     // resposta. Ausentes = pendente.
     disabled?: boolean;
     selectedId?: string;
+    // Pecas de montar a frase: a ordem dos botoes e a ordem embaralhada
+    // gravada na pergunta. orderedIds e a montagem enviada, escrita pela
+    // avaliacao junto com disabled.
+    isWordOrder?: boolean;
+    orderedIds?: string[];
   };
 };

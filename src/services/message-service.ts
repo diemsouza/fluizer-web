@@ -40,6 +40,7 @@ import {
   formatNoPendingAction,
   formatFeedbackFailed,
   formatAudioQuestionNeedsText,
+  formatWordOrderNeedsText,
   formatVoiceNoteInaudible,
   formatPracticeWaiting,
   formatAwaitingContinue,
@@ -113,6 +114,12 @@ import {
   type AnswerLanguage,
 } from "../core/answer-language";
 import { calcSm2 } from "../core/sm2";
+import {
+  buildAnsweredWordOrder,
+  evaluateWordOrder,
+  resolveWordOrderIds,
+} from "../core/word-order";
+import { evaluateAudioChoice } from "../core/audio-choice";
 import { getNextTier } from "../core/question-tier";
 import {
   applyImageMismatch,
@@ -146,6 +153,7 @@ import {
   DEFAULT_MESSAGE_INTERVAL_SEC,
   EVAL_TIP_ALTERNATIVE_FORMATS,
   AUDIO_QUESTION_FORMATS,
+  WORD_ORDER_FORMATS,
   RETRY_NEW_ACTIVITY_BUTTON_ID,
 } from "../lib/constants";
 import {
@@ -859,12 +867,19 @@ export async function handleIncomingMessage(
               const isAudioQuestion =
                 !!pendingQuestion.questionFormat &&
                 AUDIO_QUESTION_FORMATS.includes(pendingQuestion.questionFormat);
-              const isTranscriptionQuestion =
-                pendingQuestion.questionFormat ===
-                QuestionFormat.audio_transcription;
+              const isWordOrderQuestion =
+                !!pendingQuestion.questionFormat &&
+                WORD_ORDER_FORMATS.includes(pendingQuestion.questionFormat);
+              const isAudioChoiceQuestion =
+                pendingQuestion.questionFormat === QuestionFormat.audio_choice;
+              const textOnlyRefusal = pendingQuestion.questionFormat
+                ? TEXT_ONLY_ANSWER_REFUSALS[pendingQuestion.questionFormat]
+                : undefined;
               // Na transcricao a resposta e escrita: por voz seria so repetir o
-              // audio. Nota de voz nao avalia e a pergunta continua pendente.
-              if (isTranscriptionQuestion && input.isVoiceNote) {
+              // audio. No montar a frase a transcricao refaz ordem e pontuacao
+              // e daria erro falso. Nota de voz nao avalia e a pergunta
+              // continua pendente.
+              if (textOnlyRefusal && input.isVoiceNote) {
                 await saveUserMsg({
                   userId: user.id,
                   content: text,
@@ -877,8 +892,8 @@ export async function handleIncomingMessage(
                   channel,
                   userId: user.id,
                   activityId: activeActivity.id,
-                  message: formatAudioQuestionNeedsText(),
-                  intent: "audio_answer_needs_text",
+                  message: textOnlyRefusal.format(),
+                  intent: textOnlyRefusal.intent,
                   questionId: pendingQuestion.id,
                   today,
                 });
@@ -939,26 +954,44 @@ export async function handleIncomingMessage(
               await channel.notifyTyping(user.id, {
                 replyToMessageId: messageId,
               });
-              const evaluation = await generateAnswerEvaluation({
-                question: questionForEvaluation,
-                answerKeys: pendingQuestion.answerKeys,
-                userAnswer: text,
-                feedbackExamples: feedbackExamples,
-                contentOrigin: practiceDoc.source,
-                questionFormat: pendingQuestion.questionFormat ?? "",
-                level: activeActivity.userLevel,
-                userId: user.id,
-                docId: practiceDoc.id,
-                questionFormats,
-                image: evalImage,
-                imageContext: pendingQuestion.questionImageDescription
-                  ? {
-                      description: pendingQuestion.questionImageDescription,
-                      term: pendingQuestion.term,
-                      meaning: pendingQuestion.meaning,
-                    }
-                  : undefined,
-              });
+              // Montar a frase e ouvir e escolher sao comparacao exata, sem
+              // LLM: a ordem ou a opcao certa e a unica resposta aceita.
+              const evaluation = isWordOrderQuestion
+                ? evaluateWordOrder({
+                    answer: text,
+                    sentence: pendingQuestion.answerKeys[0] ?? "",
+                    translation: pendingQuestion.question,
+                    isUserUnknown: isUnknownAnswerText(text),
+                  })
+                : isAudioChoiceQuestion
+                ? evaluateAudioChoice({
+                    buttons: formattedQuestion.interactive?.buttons ?? [],
+                    buttonId: input.buttonId,
+                    answer: text,
+                    correct: pendingQuestion.answerKeys[0] ?? "",
+                    sentence: pendingQuestion.question,
+                    isUserUnknown: isUnknownAnswerText(text),
+                  })
+                : await generateAnswerEvaluation({
+                    question: questionForEvaluation,
+                    answerKeys: pendingQuestion.answerKeys,
+                    userAnswer: text,
+                    feedbackExamples: feedbackExamples,
+                    contentOrigin: practiceDoc.source,
+                    questionFormat: pendingQuestion.questionFormat ?? "",
+                    level: activeActivity.userLevel,
+                    userId: user.id,
+                    docId: practiceDoc.id,
+                    questionFormats,
+                    image: evalImage,
+                    imageContext: pendingQuestion.questionImageDescription
+                      ? {
+                          description: pendingQuestion.questionImageDescription,
+                          term: pendingQuestion.term,
+                          meaning: pendingQuestion.meaning,
+                        }
+                      : undefined,
+                  });
               // O LLM nem sempre marca user_unknown em "sei la" e variantes.
               const isUserUnknown =
                 Boolean(evaluation?.user_unknown) || isUnknownAnswerText(text);
@@ -1013,7 +1046,10 @@ export async function handleIncomingMessage(
                 },
               );
               // Formatos de audio nao geram audio de feedback: seria a mesma frase.
-              const feedbackAudioMediaId = !isAudioQuestion
+              const feedbackAudioMediaId =
+                !isAudioQuestion &&
+                pendingQuestion.questionFormat !==
+                  QuestionFormat.audio_word_order
                 ? await resolveFeedbackAudioMediaId(
                     evaluation,
                     pendingQuestion,
@@ -1113,8 +1149,10 @@ export async function handleIncomingMessage(
                       nextRevisionAt: sm2.nextRevisionAt,
                     }
                   : {}),
-                provider: evaluation.provider,
-                model: evaluation.model,
+                // Sem LLM (montar a frase, ouvir e escolher) mantem o que a
+                // geracao gravou.
+                provider: evaluation.provider ?? undefined,
+                model: evaluation.model ?? undefined,
                 evalTip: evalTip || null,
                 evalTipClass: tipClass ?? null,
                 feedbackText: sanitizeText(evaluation.feedback_text),
@@ -1149,7 +1187,9 @@ export async function handleIncomingMessage(
               if (
                 pendingQuestion.questionFormat === QuestionFormat.choice ||
                 pendingQuestion.questionFormat ===
-                  QuestionFormat.image_recognition
+                  QuestionFormat.image_recognition ||
+                isAudioChoiceQuestion ||
+                isWordOrderQuestion
               ) {
                 await markOptionListAnswered({
                   userId: user.id,
@@ -1772,6 +1812,24 @@ type SaveUserMsgParams = {
   parentId?: string;
 };
 
+// Formatos em que a resposta por voz nao e avaliada: a pergunta segue pendente.
+const TEXT_ONLY_ANSWER_REFUSALS: Partial<
+  Record<QuestionFormat, { format: () => FormattedMessage; intent: string }>
+> = {
+  [QuestionFormat.audio_transcription]: {
+    format: formatAudioQuestionNeedsText,
+    intent: "audio_answer_needs_text",
+  },
+  [QuestionFormat.word_order]: {
+    format: formatWordOrderNeedsText,
+    intent: "word_order_needs_text",
+  },
+  [QuestionFormat.audio_word_order]: {
+    format: formatWordOrderNeedsText,
+    intent: "word_order_needs_text",
+  },
+};
+
 async function markOptionListAnswered(params: {
   userId: string;
   questionId: string;
@@ -1789,6 +1847,18 @@ async function markOptionListAnswered(params: {
     }))
     .find((m) => m.interactive && !m.interactive.disabled);
   if (!target?.interactive) return;
+
+  if (target.interactive.isWordOrder) {
+    await updateMessageInteractive(
+      target.id,
+      params.userId,
+      buildAnsweredWordOrder(
+        target.interactive,
+        resolveWordOrderIds(target.interactive.buttons, params.answerText),
+      ),
+    );
+    return;
+  }
 
   const selectedId = resolveSelectedButtonId(
     target.interactive.buttons,

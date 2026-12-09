@@ -48,7 +48,13 @@ import type {
 
 type MessagesResponse = { messages: Message[]; hasMore: boolean };
 
-type OptimisticSelection = { buttonId: string; userExternalId: string };
+// buttonId na lista de opcoes, orderedIds no montar a frase.
+type OptimisticSelection = {
+  buttonId?: string;
+  orderedIds?: string[];
+  userExternalId: string;
+};
+type SentAnswer = { messageId: string; buttonId?: string; orderedIds?: string[] };
 type OptimisticSelections = Record<string, OptimisticSelection>;
 
 // Failsafe do "digitando": typing:start perdido ou canal caido. Mesmo limite
@@ -161,7 +167,9 @@ function applyOptimisticSelections(
       interactive: {
         ...m.interactive,
         disabled: true,
-        selectedId: selection.buttonId,
+        ...(selection.orderedIds
+          ? { orderedIds: selection.orderedIds }
+          : { selectedId: selection.buttonId }),
       },
     };
   });
@@ -609,21 +617,15 @@ export function LiveThreadClient({
     return () => clearTimeout(timer);
   }, [phonePromptGuideId, openReminder]);
 
-  function selectOption(
-    messageId: string,
-    buttonId: string,
-    userExternalId: string,
-  ): void {
+  function selectOption(answer: SentAnswer, userExternalId: string): void {
+    const { messageId, buttonId, orderedIds } = answer;
     setOptimisticSelections((prev) => ({
       ...prev,
-      [messageId]: { buttonId, userExternalId },
+      [messageId]: { buttonId, orderedIds, userExternalId },
     }));
   }
 
-  async function handleSend(
-    text: string,
-    option?: { messageId: string; buttonId: string },
-  ) {
+  async function handleSend(text: string, option?: SentAnswer) {
     beginTurn();
     const command = resolveCommand(text);
     if (showPendingReview && (command === "practice_now" || command === "continue")) {
@@ -644,7 +646,7 @@ export function LiveThreadClient({
         buttonId: option?.buttonId,
       },
     ]);
-    if (option) selectOption(option.messageId, option.buttonId, externalId);
+    if (option) selectOption(option, externalId);
     const { ok } = await postJson("/api/app/messages", {
       text,
       externalId,
@@ -727,7 +729,10 @@ export function LiveThreadClient({
       ? findOpenOptionMessageId(messagesRef.current, target.buttonId)
       : null;
     if (target.buttonId && optionMessageId) {
-      selectOption(optionMessageId, target.buttonId, externalId);
+      selectOption(
+        { messageId: optionMessageId, buttonId: target.buttonId },
+        externalId,
+      );
     }
     const { ok } = await postJson("/api/app/messages", {
       text: target.text ?? "",
@@ -767,6 +772,19 @@ export function LiveThreadClient({
     }
     if (target.interactive.disabled || optimisticSelections[messageId]) return;
     void handleSend(button.label, { messageId, buttonId: button.id });
+  }
+
+  // A frase vai como texto comum; a montagem so trava o card ate o servidor
+  // gravar o estado.
+  function handleWordOrderSubmit(orderedIds: string[], messageId: string) {
+    const target = messagesRef.current.find((m) => m.id === messageId);
+    if (!target?.interactive?.isWordOrder) return;
+    if (target.interactive.disabled || optimisticSelections[messageId]) return;
+    const labelById = new Map(
+      target.interactive.buttons.map((b) => [b.id, b.label]),
+    );
+    const sentence = orderedIds.map((id) => labelById.get(id) ?? "").join(" ");
+    void handleSend(sentence, { messageId, orderedIds });
   }
 
   const handleSendRef = useRef(handleSend);
@@ -845,6 +863,7 @@ export function LiveThreadClient({
       onRetry={handleRetrySend}
       onAudioPlay={handleAudioPlay}
       onButtonClick={handleButtonClick}
+      onWordOrderSubmit={handleWordOrderSubmit}
       isWaitingForResponse={isWaitingForResponse || isSendPending}
       isTyping={isTyping}
       composerDisabled={starting}

@@ -96,6 +96,8 @@ export default {
         "composer-icon": "var(--composer-icon)",
         "chat-avatar": "var(--chat-avatar)",
         "chat-option-number": "var(--chat-option-number)",
+        "chat-word-piece": "var(--chat-word-piece)",
+        "chat-word-field": "var(--chat-word-field)",
       },
       width: {
         "control-mini": "32px",

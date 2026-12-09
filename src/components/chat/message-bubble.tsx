@@ -17,6 +17,7 @@ import { QuestionRatingBadge } from "./question-rating-badge";
 import { TextBubble } from "./text-bubble";
 import type { FormattedMessageButton, Message } from "./types";
 import { VoiceNoteCard } from "./voice-note-card";
+import { WordOrderBoard } from "./word-order-board";
 
 // Largura do card de audio, acompanha a coluna. Abaixo de md a bolha do sistema
 // usa a mesma; o teto evita que o card encolha ao cruzar o md.
@@ -28,6 +29,7 @@ export function MessageBubble({
   onRetry,
   onAudioPlay,
   onButtonClick,
+  onWordOrderSubmit,
   zoomDisabled,
   wide,
   footer,
@@ -38,6 +40,7 @@ export function MessageBubble({
   onRetry?: (externalId: string) => void;
   onAudioPlay?: (externalId: string) => void;
   onButtonClick?: (button: FormattedMessageButton, messageId: string) => void;
+  onWordOrderSubmit?: (orderedIds: string[], messageId: string) => void;
   zoomDisabled?: boolean;
   wide?: boolean;
   footer?: ReactNode;
@@ -83,6 +86,13 @@ export function MessageBubble({
   const audioInstruction = message.questionBody ?? message.caption ?? "";
   // A lista de opcoes encerra a mensagem: o horario vem depois da ultima.
   const isTimeAfterOptions = Boolean(message.interactive?.isOptionList);
+  // Montar a frase: o horario fica no rodape do card, ao lado do Responder.
+  const isWordOrder = Boolean(message.interactive?.isWordOrder);
+  // Ouvir e montar sobra distratora: Responder com qualquer peca no campo.
+  const wordOrderMinPieces =
+    message.questionFormat === "audio_word_order"
+      ? 1
+      : (message.interactive?.buttons.length ?? 1);
 
   async function exportBubble(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
@@ -145,6 +155,7 @@ export function MessageBubble({
             cn(imageWidth, maxWidth, "overflow-hidden"),
           hasAudioWidth && AUDIO_BUBBLE_WIDTH,
           hasAudioWidth && message.type !== "image" && "md:w-auto",
+          isWordOrder && !isAudio && cn("w-full md:w-full", maxWidth),
         )}
       >
         {message.type === "file" ? (
@@ -219,14 +230,27 @@ export function MessageBubble({
             />
           </>
         )}
-        {message.type !== "audio" && !isTimeAfterOptions && timeRow}
-        {message.interactive && (
+        {message.type !== "audio" &&
+          !isTimeAfterOptions &&
+          !isWordOrder &&
+          timeRow}
+        {message.interactive && isWordOrder && (
+          <WordOrderBoard
+            interactive={message.interactive}
+            time={isAudio ? null : timeRow}
+            minPieces={wordOrderMinPieces}
+            onSubmit={(orderedIds) =>
+              onWordOrderSubmit?.(orderedIds, message.id)
+            }
+          />
+        )}
+        {message.interactive && !isWordOrder && (
           <InteractiveButtonList
             interactive={message.interactive}
             onButtonClick={(button) => onButtonClick?.(button, message.id)}
           />
         )}
-        {isTimeAfterOptions && timeRow}
+        {isTimeAfterOptions && !isAudio && timeRow}
       </div>
       {isUserAudio && message.status === "sending" && (
         <div className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">

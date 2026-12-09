@@ -2,6 +2,7 @@ import { QuestionFormat } from "../lib/prisma";
 import {
   AUDIO_QUESTION_FORMATS,
   IMAGE_QUESTION_FORMATS,
+  WORD_ORDER_FORMATS,
 } from "../lib/constants";
 import { FORMAT_TIER, MIN_TIER } from "./question-tier";
 
@@ -18,8 +19,11 @@ const VOCABULARY_FORMATS: QuestionFormat[] = [
   // QuestionFormat.scenario,
   QuestionFormat.image_transcription,
   QuestionFormat.choice,
+  QuestionFormat.audio_choice,
   QuestionFormat.audio_transcription,
   QuestionFormat.audio_translation,
+  QuestionFormat.word_order,
+  QuestionFormat.audio_word_order,
 ];
 
 const CHOICE_FAMILY: QuestionFormat[] = [
@@ -27,8 +31,13 @@ const CHOICE_FAMILY: QuestionFormat[] = [
   QuestionFormat.image_recognition,
 ];
 
-// Formatos de audio formam uma familia: nunca dois em sequencia.
-const AUDIO_FAMILY: QuestionFormat[] = AUDIO_QUESTION_FORMATS;
+// Formatos de audio formam uma familia: nunca dois em sequencia. O
+// audio_word_order e de audio no sorteio (rollout e sequencia), mas fora de
+// AUDIO_QUESTION_FORMATS: a geracao e a avaliacao sao as do montar a frase.
+const AUDIO_FAMILY: QuestionFormat[] = [
+  ...AUDIO_QUESTION_FORMATS,
+  QuestionFormat.audio_word_order,
+];
 
 export type FormatCounts = Partial<Record<QuestionFormat, number>>;
 
@@ -36,6 +45,8 @@ type PickOptions = {
   currentTier: number;
   canUseImage: boolean;
   canUseAudio: boolean;
+  // Desligado depois que o montar a frase caiu em fallback no mesmo item.
+  canUseWordOrder: boolean;
   formatCounts: FormatCounts;
 };
 
@@ -54,7 +65,8 @@ function getTierFormats(
     (f) =>
       FORMAT_TIER[f] === tier &&
       (options.canUseImage || !IMAGE_QUESTION_FORMATS.includes(f)) &&
-      (options.canUseAudio || !AUDIO_FAMILY.includes(f)),
+      (options.canUseAudio || !AUDIO_FAMILY.includes(f)) &&
+      (options.canUseWordOrder || !WORD_ORDER_FORMATS.includes(f)),
   );
 }
 

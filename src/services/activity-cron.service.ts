@@ -49,6 +49,7 @@ import { Activity, Doc, Question, QuestionFormat } from "../lib/prisma";
 import {
   findContentItem,
   findNextUnusedContentItem,
+  listOtherItemTerms,
   mergeContentVariants,
   parseContentData,
 } from "../core/content-data";
@@ -60,6 +61,14 @@ import {
   pickNextFormat,
 } from "../core/question-format-picker";
 import { getInitialTier } from "../core/question-tier";
+import { hasAudioChoiceOptions } from "../core/audio-choice";
+import { shuffle } from "lodash";
+import {
+  findWordOrderIneligibility,
+  pickWordOrderDistractors,
+  shuffleWordOrderPieces,
+  splitWordOrderPieces,
+} from "../core/word-order";
 import { generateNextQuestion } from "../vendors/llm.vendor";
 import { SectionQuestionResult } from "../lib/llm-schemas";
 import {
@@ -448,6 +457,17 @@ async function buildAudioQuestion(
   if (!sentence) {
     return { status: "fallback", reason: "missing_audio_text" };
   }
+  const data = sanitizeQuestionData(generated);
+  // Antes do TTS: sem a correta entre as 4 opcoes o card fica sem resposta.
+  if (
+    format === QuestionFormat.audio_choice &&
+    !hasAudioChoiceOptions(data.questionOptions ?? [], data.answerKeys[0])
+  ) {
+    return {
+      status: "fallback",
+      reason: `invalid_options: key="${data.answerKeys[0] ?? ""}" options="${(data.questionOptions ?? []).join(" | ")}"`,
+    };
+  }
 
   const questionId = existingQuestionId ?? ulid();
   if (typing) {
@@ -465,7 +485,6 @@ async function buildAudioQuestion(
     return { status: "fallback", reason: audio.reason };
   }
 
-  const data = sanitizeQuestionData(generated);
   // A frase fica na Question para avaliacao e feedback; formatQuestion nunca
   // a coloca no texto da mensagem, so a instrucao. Na transcricao a resposta
   // e a propria frase; na traducao, as referencias em PT geradas.
@@ -486,9 +505,121 @@ async function buildAudioQuestion(
   };
 }
 
+// A frase em EN vem da geracao (answerKeys[0]) e a frase em PT no enunciado;
+// as pecas embaralhadas ficam gravadas na pergunta, entao o reenvio depois do
+// erro mostra a mesma ordem.
+async function buildWordOrderQuestion(
+  baseParams: QuestionGenBaseParams,
+  existingQuestionId?: string,
+): Promise<MediaQuestionOutcome> {
+  const generated = await generateValidatedQuestion(
+    QuestionFormat.word_order,
+    baseParams,
+  );
+  if (!generated) {
+    return { status: "fallback", reason: "question_generation_failed" };
+  }
+  const data = sanitizeQuestionData(generated);
+  const sentence = data.answerKeys[0];
+  const ineligible = findWordOrderIneligibility({
+    sentence,
+    translation: data.question,
+    terms: [baseParams.item.term, ...baseParams.item.termVariants],
+  });
+  if (ineligible || !sentence) {
+    return {
+      status: "fallback",
+      reason: `${ineligible ?? "missing_sentence"}: term="${baseParams.item.term}" sentence="${sentence ?? ""}"`,
+    };
+  }
+  return {
+    status: "success",
+    data: {
+      ...data,
+      id: existingQuestionId ?? ulid(),
+      answerKeys: [sentence],
+      questionOptions: shuffleWordOrderPieces(splitWordOrderPieces(sentence)),
+    },
+  };
+}
+
+// Mesma frase do word_order, mas o enunciado e o audio dela e a frase em PT
+// fica so na pergunta, para o feedback. Distratoras primeiro dos outros itens
+// do material, depois das candidatas que a geracao devolve em questionOptions
+// (sanitizeQuestionData as descarta fora dos formatos de escolha). Sem
+// distratora o formato nao serve: sem ela, monta-se pela gramatica sem ouvir.
+async function buildAudioWordOrderQuestion(
+  baseParams: QuestionGenBaseParams,
+  materialTerms: string[],
+  typing?: TypingTarget,
+  existingQuestionId?: string,
+): Promise<MediaQuestionOutcome> {
+  const format = QuestionFormat.audio_word_order;
+  const generated = await generateValidatedQuestion(format, baseParams);
+  if (!generated) {
+    return { status: "fallback", reason: "question_generation_failed" };
+  }
+  const data = sanitizeQuestionData(generated);
+  const sentence = data.answerKeys[0];
+  const terms = [baseParams.item.term, ...baseParams.item.termVariants];
+  const ineligible = findWordOrderIneligibility({
+    sentence,
+    translation: data.question,
+    terms,
+  });
+  if (ineligible || !sentence) {
+    return {
+      status: "fallback",
+      reason: `${ineligible ?? "missing_sentence"}: term="${baseParams.item.term}" sentence="${sentence ?? ""}"`,
+    };
+  }
+  const distractors = pickWordOrderDistractors({
+    sentence,
+    excluded: terms,
+    candidates: [...shuffle(materialTerms), ...generated.questionOptions],
+  });
+  if (distractors.length === 0) {
+    return {
+      status: "fallback",
+      reason: `no_distractors: sentence="${sentence}" model="${generated.questionOptions.join(", ")}"`,
+    };
+  }
+
+  const questionId = existingQuestionId ?? ulid();
+  if (typing) {
+    await typing.channel.notifyTyping(baseParams.userId, {
+      replyToMessageId: typing.replyToMessageId,
+    });
+  }
+  const audio = await storeQuestionAudio({
+    questionId,
+    text: sentence,
+    userId: baseParams.userId,
+    level: baseParams.level,
+  });
+  if (audio.status === "error") {
+    return { status: "fallback", reason: audio.reason };
+  }
+
+  return {
+    status: "success",
+    data: {
+      ...data,
+      id: questionId,
+      answerKeys: [sentence],
+      questionOptions: shuffleWordOrderPieces(
+        splitWordOrderPieces(sentence),
+        distractors,
+      ),
+      questionAudioMediaId: audio.mediaId,
+    },
+  };
+}
+
 function buildMediaQuestion(
   format: QuestionFormat,
   baseParams: QuestionGenBaseParams,
+  materialTerms: string[],
   typing?: TypingTarget,
   existingQuestionId?: string,
 ): Promise<MediaQuestionOutcome> | null {
@@ -498,11 +629,23 @@ function buildMediaQuestion(
   if (AUDIO_QUESTION_FORMATS.includes(format)) {
     return buildAudioQuestion(format, baseParams, typing, existingQuestionId);
   }
+  if (format === QuestionFormat.word_order) {
+    return buildWordOrderQuestion(baseParams, existingQuestionId);
+  }
+  if (format === QuestionFormat.audio_word_order) {
+    return buildAudioWordOrderQuestion(
+      baseParams,
+      materialTerms,
+      typing,
+      existingQuestionId,
+    );
+  }
   return null;
 }
 
 // Formato de midia que falha (nao imageable, erro de geracao, TTS, vendor ou
-// upload) cai em outro formato sem midia para o mesmo item, sem aviso ao usuario,
+// upload) ou montar a frase sem frase ou distratora elegivel cai em outro
+// formato sem midia nem montar a frase para o mesmo item, sem aviso ao usuario,
 // no mesmo tier ou abaixo (pickNextFormat nunca sobe).
 // A tentativa conta como aparicao (Activity.metadata.formatFallbacks), senao a
 // rotacao balanceada empurraria o mesmo formato de novo na proxima pergunta.
@@ -512,6 +655,7 @@ async function buildQuestionData(
   formatCounts: FormatCounts,
   currentTier: number,
   baseParams: QuestionGenBaseParams,
+  materialTerms: string[],
   typing?: TypingTarget,
   existingQuestionId?: string,
 ): Promise<CreateQuestionData | null> {
@@ -519,12 +663,14 @@ async function buildQuestionData(
     currentTier,
     canUseImage: Math.random() < IMAGE_QUESTION_ROLLOUT_FRACTION,
     canUseAudio: Math.random() < AUDIO_QUESTION_ROLLOUT_FRACTION,
+    canUseWordOrder: true,
     formatCounts,
   });
 
   const mediaOutcome = await buildMediaQuestion(
     format,
     baseParams,
+    materialTerms,
     typing,
     existingQuestionId,
   );
@@ -538,6 +684,7 @@ async function buildQuestionData(
       currentTier,
       canUseImage: false,
       canUseAudio: false,
+      canUseWordOrder: false,
       formatCounts,
     });
     if (typing) {
@@ -585,9 +732,8 @@ async function buildRegeneratedContent(
       replyToMessageId: typing.replyToMessageId,
     });
     const doc = await findDocById(activity.docId, activity.userId);
-    const item = doc
-      ? findContentItem(loadContentItems(doc), question.contentItemId)
-      : null;
+    const items = doc ? loadContentItems(doc) : [];
+    const item = findContentItem(items, question.contentItemId);
     if (!doc || !item) return null;
     const data = await buildQuestionData(
       activity,
@@ -601,6 +747,7 @@ async function buildRegeneratedContent(
         userId: activity.userId,
         docId: activity.docId,
       },
+      listOtherItemTerms(items, item.id),
       typing,
       question.id,
     );
@@ -663,8 +810,9 @@ export async function generateQuestionIfPoolNotFull(
 
   const doc = await findDocById(activity.docId, activity.userId);
   if (!doc) return { poolExhausted: true };
+  const items = loadContentItems(doc);
   const item = findNextUnusedContentItem(
-    loadContentItems(doc),
+    items,
     await findUsedContentItemIds(activity.id, activity.userId),
   );
   if (!item) return { poolExhausted: true };
@@ -689,6 +837,7 @@ export async function generateQuestionIfPoolNotFull(
       userId: activity.userId,
       docId: activity.docId,
     },
+    listOtherItemTerms(items, item.id),
     typing,
   );
 

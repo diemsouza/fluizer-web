@@ -881,7 +881,12 @@ export function formatFeedback(
   const opening = getFeedbackOpening(evalStatus, !!userUnknown, level);
   const { format } = options;
 
-  if (format && AUDIO_QUESTION_FORMATS.includes(format)) {
+  // audio_word_order: o PT aparece aqui pela primeira vez, junto da frase.
+  if (
+    format &&
+    (AUDIO_QUESTION_FORMATS.includes(format) ||
+      format === QuestionFormat.audio_word_order)
+  ) {
     return formatAudioFeedback(feedbackResult, format, [emoji, opening]);
   }
 
@@ -947,7 +952,8 @@ function cleanAudioFeedbackText(text: string): string {
 // Formatos de audio: abertura + resposta correta entre aspas + a outra lingua
 // em italico entre parenteses, montado aqui para nao depender da formatacao
 // do modelo. Na transcricao a resposta e a frase EN; na traducao, a traducao
-// PT. As duas saem limpas, sem marcacao de diff.
+// PT. No ouvir e escolher, a frase EN com o sentido certo, como na
+// transcricao. Todas saem limpas, sem marcacao de diff.
 function formatAudioFeedback(
   feedbackResult: AnswerEvaluationResult,
   format: QuestionFormat,
@@ -1122,6 +1128,12 @@ export function formatAnswerLanguageMismatch(
   };
 }
 
+export function formatWordOrderNeedsText(): FormattedMessage {
+  return {
+    text: "Nesta pergunta, a resposta precisa ser montada com as palavras ou digitada.",
+  };
+}
+
 export function formatAudioQuestionNeedsText(): FormattedMessage {
   return {
     text: "Nesta pergunta, a resposta precisa ser digitada. Ouça o áudio de novo e escreva o que entendeu.",
@@ -1137,6 +1149,21 @@ function buildOptionsInteractive(
     body,
     buttons: options.map((o, i) => ({ id: `${idPrefix}_${i + 1}`, label: o })),
     isOptionList: true,
+  };
+}
+
+// A frase do audio nunca entra na mensagem: com ela a escolha sairia pela
+// leitura, sem ouvir. A web desenha o player no lugar do enunciado e as opcoes
+// embaixo; o text leva a instrucao para WhatsApp e historico.
+function formatAudioChoiceQuestion(
+  options: string[],
+  audioMediaId: string | null | undefined,
+): FormattedMessage {
+  return {
+    text: "Ouça o áudio e escolha o sentido da frase.",
+    questionBody: "",
+    ...(audioMediaId ? { audioMediaId } : {}),
+    interactive: buildOptionsInteractive("", options, "audio_option"),
   };
 }
 
@@ -1175,6 +1202,54 @@ function formatImageTranscriptionQuestion(
   return { text, questionBody: trimmed, imageMediaId };
 }
 
+function buildWordOrderInteractive(
+  body: string,
+  pieces: string[],
+): NonNullable<FormattedMessage["interactive"]> {
+  return {
+    body,
+    buttons: pieces.map((piece, i) => ({
+      id: `word_piece_${i + 1}`,
+      label: piece,
+    })),
+    isWordOrder: true,
+  };
+}
+
+function formatWordOrderPieces(pieces: string[]): string {
+  return `Palavras: ${pieces.join(" / ")}`;
+}
+
+// O text leva instrucao e pecas para WhatsApp e historico, onde nao ha como
+// tocar nas palavras; a web desenha so a frase em PT e monta com as pecas.
+function formatWordOrderQuestion(
+  sentence: string,
+  pieces: string[],
+): FormattedMessage {
+  const body = sentence.trim();
+  return {
+    text: `Monte a frase em inglês: ${body}\n\n${formatWordOrderPieces(pieces)}`,
+    questionBody: body,
+    interactive: buildWordOrderInteractive(body, pieces),
+  };
+}
+
+// A frase em PT (Question.question) nunca entra na mensagem: com ela a pessoa
+// montaria pela traducao sem ouvir. O enunciado e o audio; distratoras vao
+// misturadas nas pecas, sem marca.
+function formatAudioWordOrderQuestion(
+  pieces: string[],
+  audioMediaId: string | null | undefined,
+): FormattedMessage {
+  const text = `Ouça o áudio e monte a frase em inglês.\n\n${formatWordOrderPieces(pieces)}`;
+  return {
+    text,
+    questionBody: "",
+    ...(audioMediaId ? { audioMediaId } : {}),
+    interactive: buildWordOrderInteractive("", pieces),
+  };
+}
+
 type QuestionToFormat = {
   question: string;
   questionFormat: QuestionFormat | null;
@@ -1197,6 +1272,13 @@ function buildQuestionMessage(
   question: QuestionToFormat,
   options: { level: Level },
 ): FormattedMessage {
+  if (question.questionFormat === QuestionFormat.audio_choice) {
+    return formatAudioChoiceQuestion(
+      question.questionOptions,
+      question.questionAudioMediaId,
+    );
+  }
+
   if (
     question.questionFormat &&
     AUDIO_QUESTION_FORMATS.includes(question.questionFormat)
@@ -1222,6 +1304,17 @@ function buildQuestionMessage(
       question.question,
       question.questionImageMediaId,
       options.level,
+    );
+  }
+
+  if (question.questionFormat === QuestionFormat.word_order) {
+    return formatWordOrderQuestion(question.question, question.questionOptions);
+  }
+
+  if (question.questionFormat === QuestionFormat.audio_word_order) {
+    return formatAudioWordOrderQuestion(
+      question.questionOptions,
+      question.questionAudioMediaId,
     );
   }
 

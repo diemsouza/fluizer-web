@@ -5,6 +5,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 // nao resolve conflito entre rounded-control e rounded-full.
 const RADIUS_TOKENS = ["control", "panel", "modal", "composer", "tray"];
 const CHAT_SIZE_TOKENS = ["chat-avatar", "chat-option-number"];
+const CHAT_HEIGHT_TOKENS = [...CHAT_SIZE_TOKENS, "chat-word-piece", "chat-word-field"];
 
 const twMerge = extendTailwindMerge({
   extend: {
@@ -12,7 +13,7 @@ const twMerge = extendTailwindMerge({
       "font-size": [{ text: ["caption", "chat", "chat-meta", "chat-question", "chat-label", "chat-hint"] }],
       rounded: [{ rounded: RADIUS_TOKENS }],
       "rounded-t": [{ "rounded-t": RADIUS_TOKENS }],
-      h: [{ h: ["control", "control-compact", "control-mini", "touch", "composer", "composer-icon", ...CHAT_SIZE_TOKENS] }],
+      h: [{ h: ["control", "control-compact", "control-mini", "touch", "composer", "composer-icon", ...CHAT_HEIGHT_TOKENS] }],
       w: [{ w: ["control-mini", "composer", "composer-icon", ...CHAT_SIZE_TOKENS] }],
       "min-h": [{ "min-h": ["touch", "composer-field"] }],
     },

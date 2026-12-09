@@ -37,12 +37,12 @@ Regras do JSON:
 - Resposta principal: por padrão, é o termo do item, ou o significado quando o formato pergunta o significado. O bloco de exemplos define quando não é (núcleo visual nos formatos de imagem, frase nos formatos de áudio), e nesse caso a regra do bloco prevalece.
 - As outras formas do termo e as outras traduções do item são somadas às answerKeys fora deste prompt. Não as repita e não invente outras variações, salvo quando o bloco de exemplos pedir. Elas também estão corretas: nunca viram distrator. answerKeys contém apenas o idioma do lado da resposta.
 - answerKeys nunca inclui a distinção do item nem qualquer parte dela. Contém apenas o termo, expressão ou frase, na forma exata usada para resposta, sem explicação, sem complemento entre parênteses ou qualquer outra marcação.
-- questionOptions: quando o formato é choice ou image_recognition, contém a opção correta (primeiro item de answerKeys) mais os distratores definidos no bloco de exemplos, nunca apenas os distratores. Nos demais formatos, array vazio.
+- questionOptions: quando o formato é choice, image_recognition ou audio_choice, contém a opção correta (primeiro item de answerKeys) mais os distratores definidos no bloco de exemplos, nunca apenas os distratores. Nos demais formatos, array vazio.
 - warning: string curta em português descrevendo a inconsistência. String vazia quando não houver inconsistência.
 - imageable: só nos formatos de imagem (image_recognition, image_transcription), true ou false conforme o critério do bloco de exemplos. Nos demais formatos, null.
 - imageableReason: só nos formatos de imagem, sempre preenchido (com imageable true ou false), uma frase curta em português dizendo qual é o núcleo visual e por que a cena leva ou não a ele. Nos demais formatos, null.
 - questionImageDescription: só nos formatos de imagem (image_recognition, image_transcription) com imageable true, descrição da cena em inglês conforme o bloco de exemplos. Nos demais casos, null.
-- questionAudioText: só nos formatos de áudio (audio_transcription, audio_translation), a frase em inglês que será lida em voz alta, conforme o bloco de exemplos. Nos demais formatos, null.
+- questionAudioText: só nos formatos de áudio (audio_transcription, audio_translation, audio_choice), a frase em inglês que será lida em voz alta, conforme o bloco de exemplos. Nos demais formatos, null.
 
 Formato desta pergunta: {format}
 Nível do inglês: {level}
