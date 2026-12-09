@@ -59,6 +59,7 @@ import {
   parseFormatFallbacks,
   pickNextFormat,
 } from "../core/question-format-picker";
+import { getInitialTier } from "../core/question-tier";
 import { generateNextQuestion } from "../vendors/llm.vendor";
 import { SectionQuestionResult } from "../lib/llm-schemas";
 import {
@@ -501,18 +502,21 @@ function buildMediaQuestion(
 }
 
 // Formato de midia que falha (nao imageable, erro de geracao, TTS, vendor ou
-// upload) cai em outro formato sem midia para o mesmo item, sem aviso ao usuario.
+// upload) cai em outro formato sem midia para o mesmo item, sem aviso ao usuario,
+// no mesmo tier ou abaixo (pickNextFormat nunca sobe).
 // A tentativa conta como aparicao (Activity.metadata.formatFallbacks), senao a
 // rotacao balanceada empurraria o mesmo formato de novo na proxima pergunta.
 async function buildQuestionData(
   activity: Pick<Activity, "id" | "userId">,
   lastFormat: QuestionFormat | null,
   formatCounts: FormatCounts,
+  currentTier: number,
   baseParams: QuestionGenBaseParams,
   typing?: TypingTarget,
   existingQuestionId?: string,
 ): Promise<CreateQuestionData | null> {
   let format = pickNextFormat(lastFormat, {
+    currentTier,
     canUseImage: Math.random() < IMAGE_QUESTION_ROLLOUT_FRACTION,
     canUseAudio: Math.random() < AUDIO_QUESTION_ROLLOUT_FRACTION,
     formatCounts,
@@ -531,6 +535,7 @@ async function buildQuestionData(
     );
     await incrementActivityFormatFallback(activity.id, activity.userId, format);
     format = pickNextFormat(lastFormat, {
+      currentTier,
       canUseImage: false,
       canUseAudio: false,
       formatCounts,
@@ -588,6 +593,7 @@ async function buildRegeneratedContent(
       activity,
       question.questionFormat,
       await loadFormatCounts(activity),
+      question.currentTier,
       {
         sectionTitle: doc.title ?? "",
         item,
@@ -670,10 +676,12 @@ export async function generateQuestionIfPoolNotFull(
   }
 
   const formatCounts = await loadFormatCounts(activity);
+  const currentTier = getInitialTier(activity.userLevel);
   const questionData = await buildQuestionData(
     activity,
     lastFormat,
     formatCounts,
+    currentTier,
     {
       sectionTitle: doc.title ?? "",
       item,
@@ -686,7 +694,7 @@ export async function generateQuestionIfPoolNotFull(
 
   if (!questionData) return { poolExhausted: false, question: null };
 
-  await createQuestions(activity, [questionData]);
+  await createQuestions(activity, [{ ...questionData, currentTier }]);
 
   await incrementActivityQuestionCount(activity.id, activity.userId);
 

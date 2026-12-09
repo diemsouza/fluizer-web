@@ -346,3 +346,61 @@ Possível substituto, só se a falta aparecer: dar o termo em inglês e pedir qu
  
 O substituto tem custo real: digitação longa no celular e avaliação semântica, que é mais cara e mais ruidosa que a avaliação de vocabulário de hoje. Com o desenvolvimento pausado e o foco em vender e reter, não há motivo para construir isso agora. Se nascer, que nasça junto do item 8, já no modelo de formato como módulo isolado, e não como mais um formato espalhado pelo código atual.
  
+---
+ 
+## 12) Prática por nível e tier de formato, com formatos novos
+ 
+**Contexto**
+ 
+Desenhado em 08/dez/2026, ao discutir como a trilha (item 10) atenderia iniciante. A conversa começou pelo público A1 e terminou num problema mais geral: o sorteio de formato (Product-Rules Seção 4) é balanceado entre todos os formatos permitidos, igual para qualquer usuário e qualquer termo, e a única diferença real entre básico e avançado hoje é o idioma do enunciado (Seção 5).
+ 
+**Problema**
+ 
+Os formatos centrais exigem produção fria em inglês: recall pede o termo de cabeça, gap fill pede completar a frase, transcrição de áudio avalia palavra a palavra. Quem está começando erra tudo e sai, e isso trava o maior público do produto. No outro extremo, a revisão espaçada traz o termo sempre no mesmo formato, ou gera pergunta nova, que custa LLM, em vez de variar a exigência.
+*Exemplo:* termo "waiting" aparece pela primeira vez para um usuário básico e sai como recall. Ele nunca viu a palavra escrita, erra, e o SM-2 reagenda para o dia seguinte, onde pode sair recall de novo.
+ 
+**Solução**
+ 
+Cada formato ganha um `tier` fixo por exigência, e cada termo guarda em que tier está. O nível do usuário define teto e piso. A revisão volta no mesmo termo, mas em formato diferente, sempre dentro da faixa que a pessoa consegue responder.
+ 
+**Como**
+ 
+`tier` do formato é constante no código, como o próprio `QuestionFormat`. Critério: quanto a pessoa precisa produzir em inglês de cabeça, ou reconstruir a partir do áudio.
+ 
+- **Tier 1, reconhecimento, zero produção:** múltipla escolha, reconhecimento por imagem, ouvir e escolher *(novo)*.
+- **Tier 2, responde sem produzir inglês livre:** recall invertido, tradução de áudio, montar a frase com peças *(novo)*.
+- **Tier 3, produção curta em inglês ou reconstrução a partir do áudio:** gap fill, recall, ouvir e montar a frase *(novo)*.
+- **Tier 4, produção livre ou exata:** transcrição de imagem, transcrição de áudio.
+ 
+`tier` do termo é um inteiro guardado junto do estado de SM-2 do item. Acerto sobe um, erro e parcial mantêm, independente de ser o mesmo dia ou não. Descer foi descartado: só sobe quem acerta, então quem não sabe para de subir sozinho, e descer prenderia a pessoa nos tiers baixos mesmo repetindo muito.
+ 
+Nível define teto e piso: iniciante começa no 1 e vai até o 3, intermediário começa no 2 e vai até o 4, avançado começa no 3 e vai até o 4.
+ 
+Sorteio: antes da rotação balanceada que já existe, filtra os formatos cujo tier é igual ao tier atual do termo. A rotação roda dentro do grupo filtrado, então a variação que tira a mesmice continua igual.
+*Exemplo:* "waiting" entra no tier 1 e sai como reconhecimento por imagem. Acerta, vai para o 2, e na volta sai como tradução de áudio. Acerta, vai para o 3, sai como recall e erra. Fica no 3, e na volta sai como gap fill, que é o outro formato do mesmo tier.
+ 
+Fallback desce, nunca sobe. Termo não ilustrável no tier 1 cai para múltipla escolha; se nenhum formato do tier funcionar, desce um tier. Subir entregaria pergunta que a pessoa ainda não tem condição de responder.
+ 
+`tier` é independente do SM-2. O SM-2 decide **quando** o termo volta, o tier decide **como** ele volta. O tier nunca mexe em `interval`, `easeFactor` ou `nextRevisionAt`.
+ 
+Formatos novos, nesta ordem:
+ 
+1. **Montar a frase com peças** (tier 2). As palavras da frase embaralhadas, o usuário ordena. Usa a frase de demonstração que já é gerada, sem chamada nova de LLM e sem mídia. É o único formato que trata ordem das palavras, que hoje nenhum formato cobre.
+2. **Ouvir e montar a frase** (tier 3). Mesma interface do anterior, mas o enunciado é o áudio em vez do texto. É o degrau que falta entre tradução de áudio (ouve e responde em português) e transcrição de áudio (ouve e escreve exato). Precisa de 1 ou 2 palavras distratoras fora da frase, senão a pessoa monta pela gramática sem ouvir.
+3. **Ouvir e escolher** (tier 1). Ouve a frase e escolhe entre 4 opções. Reaproveita o áudio de pergunta e o mecanismo de escolha que já existem. Tira o iniciante do silêncio, já que hoje os dois formatos de escuta são tier 2 e tier 4.
+ 
+Ordem de implementação: `tier` primeiro, sobre os formatos que já existem, depois os três formatos novos nessa ordem. Os dois primeiros compartilham a mesma interface.
+ 
+**Objeção**
+ 
+`tier` sozinho deixa o iniciante com 2 formatos no tier 1 e 2 no tier 2, e a regra de não repetir o formato anterior transforma isso em alternância previsível. Por isso os formatos novos vêm na sequência, não depois. Ainda assim, `tier` sozinho já é melhor que hoje para o iniciante, que hoje recebe recall e transcrição de áudio sem condição de responder, então dá para cortar escopo aí sem quebrar nada.
+ 
+Onde o `tier` do termo mora depende de onde o estado de SM-2 vive. O SM-2 é descrito por pergunta (`easeFactor`, `interval`, `nextRevisionAt`, `revisionCount`), mas o item 10 registra que a unidade real é o item de conteúdo. O tier é do termo, não da pergunta, então essa indefinição precisa ser resolvida antes de implementar, senão o tier reinicia a cada pergunta nova gerada para o mesmo termo.
+ 
+Três formatos novos é exatamente o gatilho do item 8 (formatos como módulos isolados), cuja própria objeção diz para fazer junto do próximo formato e não como projeto separado. Fazer os três no modelo atual é espalhar código por vários pontos três vezes seguidas.
+ 
+O iniciante fica pesado em imagem e áudio, que são os formatos caros, e é o público que menos paga. Não é motivo para não fazer, é motivo para o pool do iniciante ser menor, com mais repetição sobre os mesmos termos.
+ 
+**Ouvir e repetir ficou fora desta leva.** Seria TTS fala, usuário repete, Whisper transcreve e compara palavra a palavra. Não fecha buraco nenhum (o tier 2 já fica cheio sem ele), é o mais caro dos quatro (gravação, Whisper, comparação tolerante, falso negativo por sotaque) e é o menos confiável, porque o Whisper conserta pronúncia ruim em palavra certa. Se nascer, nunca pode ser apresentado como avaliação de pronúncia, e a avaliação tem que ser folgada e nunca travar a progressão.
+ 
+Nomenclatura: `tier` nos dois lados, formato e item, nunca `level`, que já existe no enum `Level` (basic, intermediate, advanced) e causaria confusão permanente.

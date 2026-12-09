@@ -113,6 +113,7 @@ import {
   type AnswerLanguage,
 } from "../core/answer-language";
 import { calcSm2 } from "../core/sm2";
+import { getNextTier } from "../core/question-tier";
 import {
   applyImageMismatch,
   applyQuestionMismatch,
@@ -1067,6 +1068,11 @@ export async function handleIncomingMessage(
               );
               const isRealRevision =
                 pendingQuestion.attemptCount > 0 && sm2 !== null;
+              const nextTier = getNextTier(
+                pendingQuestion.currentTier,
+                evalStatus,
+                activeActivity.userLevel,
+              );
               const eligibleBefore = await countSm2EligibleQuestionsByUser(
                 user.id,
               );
@@ -1117,8 +1123,13 @@ export async function handleIncomingMessage(
                 ),
                 metadata: clearLanguageBlockCount(scoreMetadata),
                 score: computeQuestionScore(scoreMetadata),
-                // Imagem ou enunciado que nao leva ao termo e descartado: o proximo envio regenera.
-                ...(isImageMismatch || isQuestionMismatch
+                currentTier: nextTier,
+                // Imagem ou enunciado que nao leva ao termo e descartado, e tier
+                // novo pede formato do tier: o proximo envio regenera. Erro e
+                // parcial mantem o tier e reenviam a mesma pergunta, sem LLM.
+                ...(isImageMismatch ||
+                isQuestionMismatch ||
+                nextTier !== pendingQuestion.currentTier
                   ? { regenerate: true }
                   : {}),
               });

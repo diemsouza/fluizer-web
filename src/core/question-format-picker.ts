@@ -3,6 +3,7 @@ import {
   AUDIO_QUESTION_FORMATS,
   IMAGE_QUESTION_FORMATS,
 } from "../lib/constants";
+import { FORMAT_TIER, MIN_TIER } from "./question-tier";
 
 // image_recognition fica longe de choice no array: os dois sao de escolha e
 // nao saem em sequencia. Os formatos de audio vao no fim, fora da familia de
@@ -32,22 +33,29 @@ const AUDIO_FAMILY: QuestionFormat[] = AUDIO_QUESTION_FORMATS;
 export type FormatCounts = Partial<Record<QuestionFormat, number>>;
 
 type PickOptions = {
+  currentTier: number;
   canUseImage: boolean;
   canUseAudio: boolean;
   formatCounts: FormatCounts;
 };
 
-function getExcludedFormats(
-  lastFormat: QuestionFormat,
-  options: Omit<PickOptions, "formatCounts">,
-): QuestionFormat[] {
+function getExcludedFormats(lastFormat: QuestionFormat): QuestionFormat[] {
   const family = [CHOICE_FAMILY, AUDIO_FAMILY].find((f) =>
     f.includes(lastFormat),
   );
-  const excluded = family ? [...family] : [lastFormat];
-  if (!options.canUseImage) excluded.push(...IMAGE_QUESTION_FORMATS);
-  if (!options.canUseAudio) excluded.push(...AUDIO_FAMILY);
-  return excluded;
+  return family ? [...family] : [lastFormat];
+}
+
+function getTierFormats(
+  tier: number,
+  options: Omit<PickOptions, "currentTier" | "formatCounts">,
+): QuestionFormat[] {
+  return VOCABULARY_FORMATS.filter(
+    (f) =>
+      FORMAT_TIER[f] === tier &&
+      (options.canUseImage || !IMAGE_QUESTION_FORMATS.includes(f)) &&
+      (options.canUseAudio || !AUDIO_FAMILY.includes(f)),
+  );
 }
 
 // Rotacao balanceada: sorteia so entre os formatos menos usados na atividade.
@@ -91,14 +99,32 @@ export function mergeFormatCounts(
   return merged;
 }
 
+function pickInTier(
+  tier: number,
+  lastFormat: QuestionFormat | null,
+  options: PickOptions,
+): QuestionFormat | null {
+  const tierFormats = getTierFormats(tier, options);
+  if (tierFormats.length === 0) return null;
+  const excluded = lastFormat ? getExcludedFormats(lastFormat) : [];
+  const remaining = tierFormats.filter((f) => !excluded.includes(f));
+  // Sem outro formato possivel no tier, repete dentro dele em vez de sair.
+  return pickLeastUsed(
+    remaining.length > 0 ? remaining : tierFormats,
+    options.formatCounts,
+  );
+}
+
+// Filtra pelo tier do termo antes da rotacao. Tier sem formato possivel
+// (ex: so midia, com midia desligada) desce um tier, nunca sobe.
 export function pickNextFormat(
   lastFormat: QuestionFormat | null,
   options: PickOptions,
 ): QuestionFormat {
-  if (lastFormat === null) return QuestionFormat.gap_fill;
-  const excluded = getExcludedFormats(lastFormat, options);
-  const remaining = VOCABULARY_FORMATS.filter((f) => !excluded.includes(f));
-  // Sem outro formato possivel, repete o anterior em vez de travar a pergunta.
-  if (remaining.length === 0) return lastFormat;
-  return pickLeastUsed(remaining, options.formatCounts);
+  for (let tier = options.currentTier; tier >= MIN_TIER; tier--) {
+    const format = pickInTier(tier, lastFormat, options);
+    if (format) return format;
+  }
+  // choice e tier 1 sem midia: o laco sempre termina antes daqui.
+  return QuestionFormat.choice;
 }

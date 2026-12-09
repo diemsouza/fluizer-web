@@ -21,6 +21,7 @@ export type CreateQuestionData = {
   question: string;
   answerKeys: string[];
   questionFormat?: QuestionFormat;
+  currentTier?: number;
   questionOptions?: string[];
   term?: string;
   meaning?: string;
@@ -57,6 +58,7 @@ export async function createQuestions(
       question: q.question,
       answerKeys: q.answerKeys,
       ...(q.questionFormat ? { questionFormat: q.questionFormat } : {}),
+      currentTier: q.currentTier,
       questionOptions: q.questionOptions ?? [],
       term: q.term,
       meaning: q.meaning,
@@ -402,6 +404,7 @@ export async function updateQuestion(
     metadata?: Record<string, unknown>;
     score?: number;
     regenerate?: boolean;
+    currentTier?: number;
   },
 ): Promise<void> {
   await prisma.question.update({
