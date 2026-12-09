@@ -26,6 +26,8 @@ import {
   FocusContentResult,
   activityRequestSchema,
   ActivityRequestResult,
+  listValidationSchema,
+  ListValidationResult,
   doubtAnswerSchema,
   DoubtAnswerResult,
 } from "../lib/llm-schemas";
@@ -44,6 +46,7 @@ import {
   GEN_CONTENT_PROMPT,
   TOPIC_VALIDATION_PROMPT,
   ACTIVITY_REQUEST_PROMPT,
+  LIST_VALIDATION_PROMPT,
   OCR_DOCUMENT_PROMPT,
   DOUBT_ANSWER_PROMPT,
 } from "../lib/prompts";
@@ -454,6 +457,94 @@ export async function generateActivityRequest(params: {
 
   await llmLogService.registerLog({
     stage: "activity-request",
+    provider: PROVIDER_STANDARD,
+    model: getStandardModel(),
+    input: { system: systemPrompt, prompt: userPrompt },
+    output: rawOutput,
+    parsedOutput: result,
+    success: result !== null,
+    error: logError,
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+    durationMs,
+    userId,
+  });
+
+  return result;
+}
+
+// ─── List validation (entrada "Minha lista") ─────────────────────────────────
+
+export async function generateListValidation(params: {
+  lines: string[];
+  userId: string;
+  docId?: string | null;
+}): Promise<ListValidationResult | null> {
+  const { lines, userId, docId = null } = params;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedTokens = 0;
+  let result: ListValidationResult | null = null;
+  let rawOutput: string | null = null;
+  let logError: string | null = null;
+  const startTime = Date.now();
+
+  // Replacer em funcao: o texto do usuario pode conter "$&" ou "$1".
+  const systemPrompt = LIST_VALIDATION_PROMPT.replace("{lines}", () =>
+    lines.join("\n"),
+  );
+  const userPrompt = "Valide as linhas da lista.";
+
+  try {
+    const llmResult = await generateText({
+      model: getStandardLanguageModel(),
+      output: Output.object({ schema: listValidationSchema }),
+      ...(isReasoningModel()
+        ? {
+            providerOptions: {
+              openai: { reasoningEffort: "low" },
+            },
+          }
+        : { temperature: 0.2 }),
+      system: systemPrompt,
+      prompt: userPrompt,
+    });
+    inputTokens += llmResult.usage?.inputTokens ?? 0;
+    outputTokens += llmResult.usage?.outputTokens ?? 0;
+    cachedTokens += llmResult.usage?.inputTokenDetails?.cacheReadTokens ?? 0;
+    rawOutput = llmResult.text ?? null;
+    result = llmResult.output;
+  } catch (err) {
+    if (NoObjectGeneratedError.isInstance(err) && err.text) {
+      rawOutput = err.text;
+      try {
+        result = listValidationSchema.parse(
+          parseJsonWithFallback(err.text.trim()),
+        );
+      } catch {
+        // structured parse failed after NoObjectGeneratedError
+      }
+    } else if (err instanceof Error) {
+      logError = err.message;
+    }
+  }
+
+  const durationMs = Date.now() - startTime;
+
+  await llmUsageService.registerUsage({
+    userId,
+    docId,
+    usageType: "list_validation",
+    provider: PROVIDER_STANDARD,
+    model: getStandardModel(),
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+  });
+
+  await llmLogService.registerLog({
+    stage: "list-validation",
     provider: PROVIDER_STANDARD,
     model: getStandardModel(),
     input: { system: systemPrompt, prompt: userPrompt },

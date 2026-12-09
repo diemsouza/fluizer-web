@@ -4,6 +4,7 @@ export type LlmUsageType =
   | "topic_extraction"
   | "topic_validation"
   | "activity_request"
+  | "list_validation"
   | "practice_generation"
   | "practice_feedback"
   | "question_extraction"

@@ -101,6 +101,22 @@ export const activityRequestSchema = z.object({
 
 export type ActivityRequestResult = z.infer<typeof activityRequestSchema>;
 
+export const listValidationSchema = z.object({
+  items: z.array(
+    contentItemOutputSchema.extend({
+      raw: z.string(),
+    }),
+  ),
+  discarded: z.array(
+    z.object({
+      raw: z.string(),
+      reason: z.string(),
+    }),
+  ),
+});
+
+export type ListValidationResult = z.infer<typeof listValidationSchema>;
+
 export const sectionQuestionSchema = z.object({
   question: z.string(),
   answerKeys: z.array(z.string()),

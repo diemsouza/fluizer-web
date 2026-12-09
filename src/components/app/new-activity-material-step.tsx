@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Check, FileText, X } from "lucide-react";
+import { Check, FileText, X } from "lucide-react";
 import { ulid } from "ulid";
 import type { Level } from "@/src/lib/prisma";
 import {
@@ -12,10 +12,8 @@ import {
 } from "@/src/lib/constants";
 import { postForm, postJson } from "@/src/lib/api-client";
 import { cn } from "@/src/lib/utils";
-import { Button } from "@/src/components/ui/button";
-import { DialogDescription, DialogTitle } from "@/src/components/ui/dialog";
 import { Spinner } from "@/src/components/ui/spinner";
-import { NewActivityLevelSelect } from "./new-activity-level-select";
+import { NewActivityFooter } from "./new-activity-footer";
 import { NewActivityFeedbackView } from "./new-activity-feedback";
 import {
   ActivityOutcomeBody,
@@ -77,12 +75,10 @@ async function extractFile(
 export function NewActivityMaterialStep({
   level,
   onLevelChange,
-  onBack,
   onCreated,
 }: {
   level: Level;
   onLevelChange: (level: Level) => void;
-  onBack: () => void;
   onCreated: () => void;
 }) {
   const t = useTranslations("app.new_activity");
@@ -152,16 +148,7 @@ export function NewActivityMaterialStep({
 
   return (
     <>
-      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-        <DialogTitle className="pr-8">
-          {t("material.title")}
-        </DialogTitle>
-        <DialogDescription className="mt-1">
-          {t("material.subtitle")}
-        </DialogDescription>
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-4 sm:px-6">
         <input
           ref={inputRef}
           type="file"
@@ -174,7 +161,7 @@ export function NewActivityMaterialStep({
           type="button"
           disabled={!canAddMore}
           onClick={() => inputRef.current?.click()}
-          className="flex w-full flex-col items-center gap-1 rounded-panel border border-dashed border-input bg-muted/40 px-4 py-6 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          className="flex w-full flex-col items-center gap-1 rounded-panel border border-dashed border-input bg-muted/40 px-4 py-12 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
         >
           <span className="font-semibold">{t("material.upload")}</span>
           <span className="text-sm text-muted-foreground">
@@ -196,17 +183,17 @@ export function NewActivityMaterialStep({
           </ul>
         )}
 
-        <ul className="list-disc space-y-1 rounded-panel bg-muted/40 px-8 py-4 text-sm text-muted-foreground">
+        <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
           <li>
-            <strong className="text-foreground">{t("material.tip_photo_label")}</strong>{" "}
+            <strong className="font-medium">{t("material.tip_photo_label")}</strong>{" "}
             {t("material.tip_photo")}
           </li>
           <li>
-            <strong className="text-foreground">{t("material.tip_pdf_label")}</strong>{" "}
+            <strong className="font-medium">{t("material.tip_pdf_label")}</strong>{" "}
             {t("material.tip_pdf")}
           </li>
           <li>
-            <strong className="text-foreground">{t("material.tip_text_label")}</strong>{" "}
+            <strong className="font-medium">{t("material.tip_text_label")}</strong>{" "}
             {t("material.tip_text")}
           </li>
         </ul>
@@ -214,29 +201,13 @@ export function NewActivityMaterialStep({
         {feedback && <NewActivityFeedbackView feedback={feedback} />}
       </div>
 
-      <div className="border-t border-border px-5 py-3 sm:px-6">
-        <NewActivityLevelSelect value={level} onChange={onLevelChange} />
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex min-h-touch items-center gap-1 text-sm font-medium hover:text-primary"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("material.back")}
-        </button>
-        <Button
-          type="button"
-          size="lg"
-          disabled={!canSubmit}
-          onClick={() => void handleSubmit()}
-        >
-          {isSubmitting && <Spinner size="sm" className="mr-2 border-primary-foreground" />}
-          {isSubmitting ? t("creating") : t("continue")}
-        </Button>
-      </div>
+      <NewActivityFooter
+        level={level}
+        onLevelChange={onLevelChange}
+        canSubmit={canSubmit}
+        isSubmitting={isSubmitting}
+        onSubmit={() => void handleSubmit()}
+      />
     </>
   );
 }

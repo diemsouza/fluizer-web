@@ -92,6 +92,11 @@ export const ANSWER_SIDE_BY_FORMAT: Record<
 
 export const MAX_ACTIVITY_QUESTIONS = 25;
 
+export const LIST_MIN_ITEMS = 5;
+export const LIST_MAX_ITEMS = 50;
+export const LIST_ADD_MAX_ITEMS = 20;
+export const LIST_TEXT_MAX_CHARS = 10_000;
+
 // Idioma esperado da resposta. choice, image_recognition e audio_choice sao
 // opcoes (botao, numero ou texto da opcao) e ficam fora da validacao de idioma.
 export const ANSWER_LANGUAGE_BY_FORMAT: Record<

@@ -10,6 +10,7 @@ import { findPracticePillState } from "@/src/services/practice-pill-service";
 import { requireAuth } from "@/src/lib/auth/current-user";
 import {
   findActivitiesForList,
+  findListActivityIdsByUser,
   findCurrentActivityByUser,
 } from "@/src/repo/activities.repo";
 import { PracticePillProvider } from "@/src/components/app/practice-pill-provider";
@@ -35,15 +36,23 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const user = await requireAuth();
-  const [activities, current, practicePillState, cookieStore, locale, messages] =
-    await Promise.all([
-      findActivitiesForList(user.id),
-      findCurrentActivityByUser(user.id),
-      findPracticePillState(user),
-      cookies(),
-      getLocale(),
-      getMessages(),
-    ]);
+  const [
+    activities,
+    listActivityIds,
+    current,
+    practicePillState,
+    cookieStore,
+    locale,
+    messages,
+  ] = await Promise.all([
+    findActivitiesForList(user.id),
+    findListActivityIdsByUser(user.id),
+    findCurrentActivityByUser(user.id),
+    findPracticePillState(user),
+    cookies(),
+    getLocale(),
+    getMessages(),
+  ]);
 
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   const supportReplyChannel: SupportReplyChannel =
@@ -74,6 +83,7 @@ export default async function AppLayout({
                     <AppSidebar
                       user={user}
                       activities={activities}
+                      listActivityIds={listActivityIds}
                     />
                     <div className="flex min-w-0 flex-1 flex-col">
                       <AppHeader />

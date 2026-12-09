@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildAppEntryUrl,
   parseDomainParam,
-  stripDomainParam,
+  parseLevelParam,
+  parseModeParam,
+  stripEntryParams,
 } from "./domain-param";
 
 describe("parseDomainParam", () => {
@@ -29,10 +31,42 @@ describe("buildAppEntryUrl", () => {
   });
 });
 
-describe("stripDomainParam", () => {
+describe("stripEntryParams", () => {
   it("remove so o domain", () => {
-    expect(stripDomainParam("?domain=work")).toBe("");
-    expect(stripDomainParam("?domain=work&utm_source=x")).toBe("?utm_source=x");
-    expect(stripDomainParam("")).toBe("");
+    expect(stripEntryParams("?domain=work")).toBe("");
+    expect(stripEntryParams("?domain=work&utm_source=x")).toBe("?utm_source=x");
+    expect(stripEntryParams("")).toBe("");
+  });
+});
+
+describe("parseModeParam e parseLevelParam", () => {
+  it("aceita so os valores conhecidos", () => {
+    expect(parseModeParam("list")).toBe("list");
+    expect(parseModeParam("doc")).toBe("doc");
+    expect(parseModeParam("domain")).toBe("domain");
+    expect(parseModeParam("material")).toBeNull();
+    expect(parseModeParam(null)).toBeNull();
+    expect(parseLevelParam("advanced")).toBe("advanced");
+    expect(parseLevelParam("Basic")).toBeNull();
+    expect(parseLevelParam(undefined)).toBeNull();
+  });
+});
+
+describe("buildAppEntryUrl com mode e level", () => {
+  it("combina os tres parametros", () => {
+    expect(buildAppEntryUrl(null, { mode: "list", level: "advanced" })).toBe(
+      "/app?mode=list&level=advanced",
+    );
+    expect(buildAppEntryUrl("travel", { mode: "domain" })).toBe(
+      "/app?mode=domain&domain=travel",
+    );
+  });
+});
+
+describe("stripEntryParams com mode e level", () => {
+  it("remove os tres e mantem o resto", () => {
+    expect(stripEntryParams("?mode=list&level=basic&domain=work&x=1")).toBe(
+      "?x=1",
+    );
   });
 });

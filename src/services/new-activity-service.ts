@@ -11,7 +11,7 @@ import { canStartActivity } from "../core/limits";
 import { findFocusLabel } from "../core/focus";
 import { pickSubtopic } from "../core/subtopic-picker";
 import { calculatePoolSize } from "../core/pool-size";
-import { buildContentData, parseContentData } from "../core/content-data";
+import { buildContentData } from "../core/content-data";
 import type { ContentItem } from "../types/content-item";
 import { ulid } from "ulid";
 import { validateContent } from "../core/validate-content";
@@ -240,27 +240,40 @@ async function generateAndCreateActivity(
     data,
     contentData,
   });
-  await startActivityForDoc(userId, doc, level, data, channel, today);
-  return true;
-}
-
-async function startActivityForDoc(
-  userId: string,
-  doc: Doc,
-  level: Level,
-  data: FocusContentResult,
-  channel: MessageChannel,
-  today: Date,
-): Promise<void> {
-  const currentActivity = await findCurrentActivityByUser(userId);
-  await archiveOpenActivities(userId);
-  const activity = await createActivityForDoc(
+  await startActivityForDoc({
     userId,
     doc,
     level,
-    data,
+    title: data.title ?? "",
+    questionLimit: calculatePoolSize(contentData.length),
+    channel,
     today,
-  );
+  });
+  return true;
+}
+
+export async function startActivityForDoc(params: {
+  userId: string;
+  doc: Doc;
+  level: Level;
+  title: string;
+  questionLimit: number;
+  channel: MessageChannel;
+  today: Date;
+  listItemCount?: number;
+}): Promise<void> {
+  const { userId, doc, level, title, questionLimit, channel, today, listItemCount } =
+    params;
+  const currentActivity = await findCurrentActivityByUser(userId);
+  await archiveOpenActivities(userId);
+  const activity = await createActivityForDoc({
+    userId,
+    docId: doc.id,
+    level,
+    title,
+    questionLimit,
+    date: today,
+  });
   await sendActivityCreatedConfirmation({
     userId,
     activity,
@@ -268,6 +281,7 @@ async function startActivityForDoc(
     channel,
     metadata: doc.metadata as GeneratedDocMetadata | null,
     previousActivityId: currentActivity?.id ?? null,
+    listItemCount,
   });
   await sendFirstQuestionNow(activity, activity.date, channel);
 }
@@ -331,31 +345,28 @@ async function createGeneratedDoc(params: {
   });
 }
 
-async function createActivityForDoc(
-  userId: string,
-  doc: Doc,
-  level: Level,
-  data: FocusContentResult,
-  date: Date,
-): Promise<Activity> {
-  const now = new Date();
+async function createActivityForDoc(params: {
+  userId: string;
+  docId: string;
+  level: Level;
+  title: string;
+  questionLimit: number;
+  date: Date;
+}): Promise<Activity> {
+  const { userId, docId, level, title, questionLimit, date } = params;
   const nextMessageAt = new Date(
-    now.getTime() + FIRST_MESSAGE_INTERVAL_MIN * 60 * 1000,
-  );
-
-  const questionLimit = calculatePoolSize(
-    parseContentData(doc.contentData)?.length ?? 0,
+    Date.now() + FIRST_MESSAGE_INTERVAL_MIN * 60 * 1000,
   );
 
   return createActivity({
     userId,
-    docId: doc.id,
+    docId,
     date,
     nextMessageAt,
     intervalMinutes: NEXT_MESSAGE_INTERVAL_MIN,
     status: "active",
     userLevel: level,
-    title: data.title ?? "",
+    title,
     questionLimit,
   });
 }
@@ -367,9 +378,17 @@ async function sendActivityCreatedConfirmation(params: {
   channel: MessageChannel;
   metadata: GeneratedDocMetadata | null;
   previousActivityId: string | null;
+  listItemCount?: number;
 }): Promise<void> {
-  const { userId, activity, level, channel, metadata, previousActivityId } =
-    params;
+  const {
+    userId,
+    activity,
+    level,
+    channel,
+    metadata,
+    previousActivityId,
+    listItemCount,
+  } = params;
   const activityCount = await incrementDailyActivityCount(userId, activity.date);
   await incrementDailyDocCount(userId, activity.date);
 
@@ -378,6 +397,7 @@ async function sendActivityCreatedConfirmation(params: {
     MAX_ACTIVITIES_PER_DAY - activityCount,
     level,
     metadata,
+    listItemCount,
   );
   const summary = previousActivityId
     ? await buildPreviousActivitySummary(userId, {

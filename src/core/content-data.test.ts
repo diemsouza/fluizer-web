@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { QuestionFormat } from "../lib/prisma";
 import type { ContentItem } from "../types/content-item";
 import {
+  appendContentData,
   buildContentData,
   findNextUnusedContentItem,
   mergeContentVariants,
@@ -112,5 +113,36 @@ describe("mergeContentVariants", () => {
     expect(
       mergeContentVariants(["plane"], item, QuestionFormat.image_recognition),
     ).toEqual(["plane"]);
+  });
+});
+
+describe("itens inativos e adicao", () => {
+  it("findNextUnusedContentItem pula item inativo", () => {
+    const items = [
+      buildItem({ id: "a", order: 0, isActive: false }),
+      buildItem({ id: "b", order: 1 }),
+    ];
+    expect(findNextUnusedContentItem(items, [])?.id).toBe("b");
+  });
+
+  it("appendContentData continua ids e order sem mexer nos existentes", () => {
+    const existing = [buildItem({ id: "a", order: 0 })];
+    const result = appendContentData(
+      existing,
+      [
+        {
+          term: "deadline",
+          meaning: "prazo",
+          termVariants: [],
+          meaningVariants: [],
+          hint: null,
+        },
+      ],
+      sequentialIds(),
+    );
+    expect(result.map((item) => [item.id, item.order])).toEqual([
+      ["a", 0],
+      ["id-0", 1],
+    ]);
   });
 });

@@ -16,6 +16,7 @@ const contentItemSchema = z.object({
   meaningVariants: z.array(z.string()),
   hint: z.string().nullable(),
   raw: z.string().nullable(),
+  isActive: z.boolean().optional(),
 });
 
 const contentDataSchema = z.array(contentItemSchema);
@@ -57,12 +58,38 @@ export function buildContentData(
     }));
 }
 
+export function isContentItemActive(item: ContentItem): boolean {
+  return item.isActive !== false;
+}
+
+export function countActiveContentItems(items: ContentItem[]): number {
+  return items.filter(isContentItemActive).length;
+}
+
 export function findNextUnusedContentItem(
   items: ContentItem[],
   usedIds: string[],
 ): ContentItem | null {
   const used = new Set(usedIds);
-  return items.find((item) => !used.has(item.id)) ?? null;
+  return (
+    items.find((item) => isContentItemActive(item) && !used.has(item.id)) ??
+    null
+  );
+}
+
+// Itens novos entram no fim, com ids e order que continuam os existentes.
+export function appendContentData(
+  existing: ContentItem[],
+  items: GeneratedContentItem[],
+  createId: () => string,
+): ContentItem[] {
+  const nextOrder =
+    existing.reduce((max, item) => Math.max(max, item.order), -1) + 1;
+  const added = buildContentData(items, createId).map((item) => ({
+    ...item,
+    order: item.order + nextOrder,
+  }));
+  return [...existing, ...added];
 }
 
 export function findContentItem(
@@ -78,7 +105,9 @@ export function listOtherItemTerms(
   items: ContentItem[],
   itemId: string,
 ): string[] {
-  return items.filter((item) => item.id !== itemId).map((item) => item.term);
+  return items
+    .filter((item) => item.id !== itemId && isContentItemActive(item))
+    .map((item) => item.term);
 }
 
 export function formatContentItemForPrompt(item: ContentItem): string {

@@ -11,6 +11,9 @@ export type ContentItem = {
   // Trecho de origem real: material enviado ou linha antiga do backfill.
   // Null em conteudo gerado, onde nao existe original.
   raw: string | null;
+  // Ausente conta como ativo. Item inativo sai da rotacao, mas segue no Doc
+  // para preservar o historico de revisao e de respostas.
+  isActive?: boolean;
 };
 
 export type GeneratedContentItem = Pick<

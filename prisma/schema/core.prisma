@@ -19,6 +19,7 @@ enum DocStatus {
 enum DocSource {
     upload
     generated
+    list
 }
 
 enum ActivityStatus {

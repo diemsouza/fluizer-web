@@ -3,11 +3,13 @@
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Plus } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
   useSidebar,
@@ -15,6 +17,7 @@ import {
 import type { Activity, User } from "@/src/lib/prisma";
 import { ActivityListItem } from "./activity-list-item";
 import { NewActivityButton } from "./new-activity-button";
+import { useNewActivity } from "./new-activity-provider";
 import { PracticePill } from "./practice-pill";
 import { usePracticePill } from "./practice-pill-provider";
 import { SidebarFooterMenu } from "./sidebar-footer";
@@ -22,14 +25,17 @@ import { SidebarFooterMenu } from "./sidebar-footer";
 type AppSidebarProps = {
   user: User;
   activities: Activity[];
+  listActivityIds: string[];
 };
 
 export function AppSidebar({
   user,
   activities,
+  listActivityIds,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { sendCommand } = usePracticePill();
+  const { openAddTerms } = useNewActivity();
   const t = useTranslations("app.sidebar");
   const { open, isMobile, setOpenMobile } = useSidebar();
   const showLabel = open || isMobile;
@@ -38,6 +44,7 @@ export function AppSidebar({
   const active = activities.filter(
     (a) => a.status === "active" || a.status === "paused",
   );
+  const listActivity = active.find((a) => listActivityIds.includes(a.id));
   const archived = [...activities]
     .filter((a) => a.status === "archived")
     .sort((a, b) => b.statusUpdatedAt.getTime() - a.statusUpdatedAt.getTime());
@@ -48,6 +55,11 @@ export function AppSidebar({
     setOpenMobile(false);
     await sendCommand("/nova atividade");
     setStarting(false);
+  }
+
+  function handleAddTerms(activityId: string) {
+    setOpenMobile(false);
+    openAddTerms(activityId);
   }
 
   function handleSelect() {
@@ -94,6 +106,13 @@ export function AppSidebar({
               ))}
             </SidebarMenu>
           )}
+          {listActivity && (
+            <AddTermsButton
+              showLabel={showLabel}
+              label={t("add_terms")}
+              onClick={() => handleAddTerms(listActivity.id)}
+            />
+          )}
           <PracticePill showLabel={showLabel} className="mt-1 w-full" />
         </div>
 
@@ -124,5 +143,27 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooterMenu user={user} showLabel={showLabel} />
     </Sidebar>
+  );
+}
+
+function AddTermsButton({
+  showLabel,
+  label,
+  onClick,
+}: {
+  showLabel: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <SidebarMenuButton
+      onClick={onClick}
+      tooltip={label}
+      aria-label={label}
+      className="mt-1"
+    >
+      <Plus className="h-5 w-5 shrink-0" />
+      {showLabel && <span>{label}</span>}
+    </SidebarMenuButton>
   );
 }

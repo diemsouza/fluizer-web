@@ -80,6 +80,14 @@ export function formatCreateActivityPrompt(
   };
 }
 
+// Sem botao de repetir: o retry reaproveita o ultimo pedido de texto, que nao
+// existe numa lista.
+export function formatListCreationFailed(): FormattedMessage {
+  return {
+    text: "Não foi possível criar a atividade com a lista. Abra Nova atividade e envie a lista de novo.",
+  };
+}
+
 export function formatActivityCreationFailed(): FormattedMessage {
   const text = "Não foi possível criar a atividade.";
   return {
@@ -301,6 +309,7 @@ export function formatDocProcessed(
   remaining: number,
   level: Level,
   metadata?: GeneratedDocMetadata | null,
+  listItemCount?: number,
 ): FormattedMessage {
   const domainKey = metadata?.domainKey ?? null;
   const activityReadyDomain = isDomainId(domainKey) ? domainKey : undefined;
@@ -313,7 +322,7 @@ export function formatDocProcessed(
           topic: sanitizeWhatsappContent(metadata.topic),
           focus: sanitizeWhatsappContent(metadata.focus.join(", ")),
         })
-      : `*${ACTIVITY_READY_COPY.headline}*\n\n*Nível:* ${findLevelLabel(level)}`,
+      : buildPlainReadyText(level, listItemCount),
   ];
   if (hasWarning)
     lines.push("\nAlguns termos pareceram inconsistentes e foram ignorados.");
@@ -321,6 +330,13 @@ export function formatDocProcessed(
     lines.push("\n_Você ainda pode criar mais 1 atividade hoje._");
   if (remaining === 0) lines.push("\n_Essa é sua última atividade do dia._");
   return { text: lines.join(""), activityReadyDomain };
+}
+
+function buildPlainReadyText(level: Level, listItemCount?: number): string {
+  const intro = listItemCount
+    ? `\n\nIniciando com lista de ${listItemCount} ${listItemCount === 1 ? "item" : "itens"}`
+    : "";
+  return `*${ACTIVITY_READY_COPY.headline}*${intro}\n\n*Nível:* ${findLevelLabel(level)}`;
 }
 
 function findLevelLabel(level: Level): string {

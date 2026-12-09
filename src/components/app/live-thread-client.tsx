@@ -858,7 +858,7 @@ export function LiveThreadClient({
       ref={composerRef}
       messages={displayedMessages}
       onSend={(text) => handleSend(text)}
-      onAttachClick={() => openNewActivity({ step: "material" })}
+      onAttachClick={() => openNewActivity({ mode: "doc" })}
       onSendAudio={handleSendAudio}
       onRetry={handleRetrySend}
       onAudioPlay={handleAudioPlay}

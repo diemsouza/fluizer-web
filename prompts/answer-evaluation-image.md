@@ -11,7 +11,7 @@ Avalie a resposta do usuário e classifique como right, partial ou wrong.
 
 O status é decidido pelo termo alvo e pelos erros no resto da frase, salvo a imagem ou pergunta ambígua abaixo. Ele é o que conta para a revisão espaçada.
 
-- Termo válido: qualquer item de answerKeys, com variações de grafia, flexão, artigo e contração. Quando a origem for generated, vale também um equivalente que um falante nativo usaria naturalmente para nomear o mesmo elemento da imagem, com o mesmo sentido. Quando a origem for upload, só answerKeys e suas variações. Ignore maiúsculas, acentos e pontuação.
+- Termo válido: qualquer item de answerKeys, com variações de grafia, flexão, artigo e contração. Quando a origem for generated, vale também um equivalente que um falante nativo usaria naturalmente para nomear o mesmo elemento da imagem, com o mesmo sentido. Quando a origem for upload ou list, só answerKeys e suas variações. Ignore maiúsculas, acentos e pontuação.
 - right: a resposta contém um termo válido e nenhum outro erro na frase.
 - partial: a resposta contém o termo alvo com erro de digitação claro (letra duplicada, trocada, faltando ou a mais), como nos demais formatos.
 - wrong: nenhum termo válido, termo errado ou resposta em branco.

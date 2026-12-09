@@ -910,27 +910,57 @@ Uma imagem enviada como material passa por três desfechos possíveis:
 
 ## 15. Nova atividade (modal)
 
-Toda atividade nasce numa modal única, por tema escrito ou escolhido, ou pelo material do usuário. A modal substitui o antigo fluxo de captura em etapas no chat: com as opções todas visíveis de uma vez, o usuário percebe que pode escrever o que quiser, e o início da prática deixa de ser uma sequência de mensagens.
+Toda atividade nasce numa modal única, com três entradas: objetivos (tema escrito ou escolhido), lista própria de termos ou material do usuário. A modal substitui o antigo fluxo de captura em etapas no chat: com as opções todas visíveis de uma vez, o usuário percebe que pode escrever o que quiser, e o início da prática deixa de ser uma sequência de mensagens.
 
 ### Abertura
 
 A modal abre pela resposta ao comando `nova atividade`, como qualquer comando do chat: digitado, pelo menu `/`, por qualquer alias, pelo botão "+ Nova atividade" do menu lateral, pelo botão "Criar atividade" do convite (Seção 10) ou pelo botão "Nova atividade" da sugestão de troca (Seção 6.3). O pedido fica no histórico como mensagem do usuário, e a resposta é uma mensagem de comando (Seção 19), que não aparece no chat e abre a modal direto. Assim o histórico sempre mostra quem pediu a atividade e como, sem balão repetido de resposta. A detecção é só pelo comando e seus aliases; texto livre ("quero praticar...") não abre a modal.
 
-A modal só abre quando a resposta chega em retorno a uma mensagem enviada nesta aba. Recarregar a página, outra aba ou outro dispositivo nunca abrem a modal. O clipe do composer abre a modal direto na tela de material, sem mensagem.
+A modal só abre quando a resposta chega em retorno a uma mensagem enviada nesta aba. Recarregar a página, outra aba ou outro dispositivo nunca abrem a modal. O clipe do composer abre a modal direto na entrada Meu material, sem mensagem.
 
 O card "Crie sua primeira atividade..." / "Crie uma atividade..." com o botão "Criar atividade" existe só nas mensagens que o sistema inicia: o fim do onboarding e a conversa aberta sem nenhuma atividade. O toque no botão envia "Criar atividade" como mensagem do usuário, que segue o caminho acima.
+
+**Entrada e nível pela URL.** O `/app` aceita `?mode=domain|list|doc`, que abre a modal sozinha, uma vez, na entrada correspondente (Objetivos, Minha lista, Meu material), e `?level=basic|intermediate|advanced`, que pré-seleciona o nível da modal em vez do nível do perfil. Os dois são opcionais, valor inválido é ignorado sem aviso e, sem `mode`, o `domain` e o `level` só pré-selecionam quando a modal abrir por outro caminho. Sem parâmetro, a modal abre em Objetivos. Como o `domain`, são de uso único: a primeira atividade criada descarta os três da URL e da memória da página.
 
 **Objetivo pela URL.** O `/app` aceita `?domain=` com o id de um dos 4 objetivos (`daily_life`, `travel`, `education`, `work`). Com um valor válido, a aba desse objetivo já abre selecionada na modal, por qualquer caminho de abertura (comando, botão do convite do onboarding, menu lateral), e o usuário continua podendo trocar. Valor inválido ou desconhecido é ignorado sem aviso. O parâmetro sobrevive ao login (telefone, link do WhatsApp e Google), porque vai inteiro no `redirect_to`. É de uso único: a primeira atividade criada, por tema ou material, descarta o parâmetro da URL e da memória da página, e as próximas aberturas voltam ao padrão. Na home, os botões de começar levam o objetivo da aba do simulador que o usuário tocou; sem toque, levam para `/app` puro. Os CTAs do blog levam o objetivo da matéria.
 
 Fechar ou cancelar a modal não gera nenhuma mensagem. A resposta visível ao pedido passa a ser o fluxo de criação ("Tudo pronto!", primeira pergunta), quando a atividade é criada. Não existe estado pendente de criação no chat.
 
-### Tela principal
+### Estrutura da modal
 
-- **Texto livre**, até 200 caracteres: o que o usuário quer praticar.
-- **Sugestões**, em abas pelos 4 objetivos (Dia a Dia e Lazer, Viagens Internacionais, Educação e Intercâmbio, Mercado de Trabalho), 20 por objetivo, ordenadas das que mais engajam para as mais específicas. Tocar numa sugestão preenche o campo, que continua editável, e marca o item como referência. A lista nunca é filtrada nem destacada pelo que se digita.
-- **Nível** (Básico, Intermediário, Avançado), vindo do perfil (Seção 5).
+Título "Nova atividade", uma linha com três botões (Objetivo, Minha lista, Meu material) e, abaixo, o corpo da entrada escolhida. Trocar de entrada troca o subtítulo e o corpo, sem perder o que foi digitado ou enviado nas outras. O botão "Criar atividade" vale para as três. O rodapé tem o **Nível** na mesma linha do botão (Básico, Intermediário, Avançado), vindo do perfil (Seção 5) e usado em avaliação, feedback e dica, em todas as entradas. O **Foco** só aparece em Objetivo, na linha do "Outro assunto" (alinhado à direita), fora do rodapé: em Minha lista e Meu material o conteúdo já vem pronto e não há geração para direcionar.
+
+### Entrada Objetivos
+
+- **Combo de objetivo** com os 4 grupos (Dia a Dia e Lazer, Viagens Internacionais, Educação e Intercâmbio, Mercado de Trabalho).
+- **Sugestões** do grupo escolhido, 20 por grupo, ordenadas das que mais engajam para as mais específicas, em área rolável. Tocar numa sugestão a marca; trocar de grupo limpa a marca. A lista nunca é filtrada nem destacada pelo que se digita.
+- **"Outro assunto"**, fixo abaixo da rolagem. Troca a lista pelo campo de texto livre, até 200 caracteres, com o link "Ver objetivos prontos" para voltar. Texto trazido por comando (prefill) abre direto no campo livre.
 - **Foco**, até 3, escolhido do catálogo de foco linguístico, agrupado por seção. Sem escolha, a prática usa o vocabulário e as estruturas naturais da situação (vocabulário geral).
-- Rodapé com "Usar meu material" e "Continuar", que só habilita com texto.
+- "Criar atividade" só habilita com uma sugestão marcada ou texto no campo livre.
+
+### Entrada Minha lista
+
+Campo de texto com um termo por linha, em inglês ou em português. O significado é opcional, no formato `invoice - cobrança`; só o hífen cercado de espaços separa termo e significado, então `check-in` continua sendo um termo. Linhas vazias e repetidas são ignoradas. Contador abaixo do campo: "N de 50 itens", com "(mínimo 5)" enquanto N for menor que 5.
+
+**Validação da lista.** A lista é digitada sem supervisão, então passa por uma chamada de LLM (`list-validation.md`) antes de virar conteúdo, por linha:
+
+- Linha toda em português: gera o termo em inglês.
+- Linha toda em inglês: gera o significado em português.
+- Significado informado pelo usuário: usado como veio, nunca substituído.
+- Texto corrido ou frase longa em vez de termo: não entra.
+- Linha sem sentido, fora de contexto de estudo de idioma ou com conteúdo proibido: descartada, com motivo curto.
+
+Ao tocar em "Criar atividade", a modal mostra o que entrou e o que não entrou (com o motivo), e só a confirmação cria a atividade. Nada é gravado antes disso. Se entrarem menos de 5 itens, a criação fica bloqueada e o usuário volta a editar. Itens repetidos pelo termo contam uma vez.
+
+**Atividade de lista.** Nasce com `Doc.source = list`, o texto digitado preservado em `raw` item a item, e `questionLimit` igual ao número de itens ativos (sem o teto de 25 das atividades geradas, até 50). Na avaliação, vale a regra do conteúdo enviado: só as chaves de resposta e suas variações de grafia, flexão, artigo e contração (Seção 6). Cada item tem `Question`, histórico de revisão e de respostas, então **não existe excluir item**; item fora da rotação fica marcado como inativo (`isActive: false` no item), preservando o histórico, e deixa de ser sorteado e de contar no limite. Hoje não há tela para desativar.
+
+### Adicionar termos durante a prática
+
+Só para atividade com `Doc.source = list`. O botão "Adicionar termos" fica na barra lateral, abaixo da atividade atual e acima do "Praticar". Abre a mesma caixa de texto da Minha lista, com os itens já cadastrados à vista, e passa pela mesma validação. Regras:
+
+- No máximo 20 termos por adição e 50 itens no total da atividade (inativos contam). Ao atingir o teto, a caixa orienta a criar outra atividade e oferece o atalho.
+- Termo que já está na lista é descartado com o motivo "Já está na lista".
+- O limite de perguntas da atividade sobe pelo número de termos adicionados, para a atividade não terminar antes de usá-los. Se a primeira rodada já tinha terminado, ela reabre e os termos novos são perguntados primeiro.
 
 ### Validação dentro da modal
 
@@ -955,9 +985,9 @@ A mensagem "Tudo pronto!" no chat traz a imagem fixa do objetivo, a frase fixa d
 
 A modal fecha e o chat segue com o fluxo de sempre: indicador de digitando durante a geração, "Tudo pronto!" com o que foi aplicado, resumo da atividade anterior (Seção 1) e primeira pergunta. Falha na geração aparece no chat com o botão "Tentar de novo". O toque vai pelo chat como mensagem do usuário e repete a geração com o mesmo pedido, sem reabrir a modal; sem pedido guardado, a resposta é a mesma do comando `nova atividade` (abre a modal). Com o cap diário atingido ou outra criação em andamento, a resposta avisa no chat.
 
-### Material
+### Entrada Meu material
 
-"Usar meu material" troca o conteúdo da modal: envio de até 3 arquivos (imagem, PDF, TXT ou MD), nível e rodapé com Voltar e Continuar. Não há campo de colar texto. Cada arquivo é lido ao ser adicionado e erros aparecem no próprio arquivo: imagem bloqueada ou ilegível (Seção 14.1), arquivo sem conteúdo, formato não aceito ou acima do tamanho máximo. Ao continuar, a modal checa o cap e o mínimo de conteúdo; validou, fecha, os arquivos aparecem no chat e o processamento é acompanhado ali (Seção 14), incluindo a recusa de conteúdo proibido pela extração, que roda depois.
+Envio de até 3 arquivos (imagem, PDF, TXT ou MD) e nível no rodapé. A copy não fala em arrastar arquivo, porque no celular isso não existe. Não há campo de colar texto. Cada arquivo é lido ao ser adicionado e erros aparecem no próprio arquivo: imagem bloqueada ou ilegível (Seção 14.1), arquivo sem conteúdo, formato não aceito ou acima do tamanho máximo. Ao continuar, a modal checa o cap e o mínimo de conteúdo; validou, fecha, os arquivos aparecem no chat e o processamento é acompanhado ali (Seção 14), incluindo a recusa de conteúdo proibido pela extração, que roda depois.
 
 ### Geração de conteúdo
 

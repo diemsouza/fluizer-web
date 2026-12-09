@@ -133,10 +133,10 @@
     --chat-hint-size: 13px;
     --chat-avatar: 32px;
     --chat-option-number: 26px;
-    --chat-word-piece: 40px;
+    --chat-word-piece: 34px;
     /* Duas linhas de pecas + gap + padding + borda: o card nao muda de
        tamanho enquanto a frase e montada. */
-    --chat-word-field: calc(var(--chat-word-piece) * 2 + 8px + 20px + 2px);
+    --chat-word-field: calc(var(--chat-word-piece) * 2 + 6px + 16px + 2px);
     --composer-control: 40px;
     --composer-field: 44px;
     --composer-field-padding: 12px;
@@ -153,8 +153,8 @@
     --chat-hint-size: 12px;
     --chat-avatar: 28px;
     --chat-option-number: 22px;
-    --chat-word-piece: 34px;
-    --chat-word-field: calc(var(--chat-word-piece) * 2 + 8px + 20px + 2px);
+    --chat-word-piece: 30px;
+    --chat-word-field: calc(var(--chat-word-piece) * 2 + 6px + 16px + 2px);
     --composer-control: 36px;
     --composer-field: 36px;
     --composer-field-padding: 8px;

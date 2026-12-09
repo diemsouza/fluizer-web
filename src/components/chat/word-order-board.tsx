@@ -9,7 +9,7 @@ import type { FormattedMessage } from "@/src/types/out-message";
 type Interactive = NonNullable<FormattedMessage["interactive"]>;
 
 const PIECE_CLASS =
-  "touch-target inline-flex h-chat-word-piece items-center rounded-control border px-3 text-chat transition-[transform,background-color] duration-100";
+  "touch-target inline-flex h-chat-word-piece items-center rounded-control border px-2.5 text-chat transition-[transform,background-color] duration-100";
 
 // Pecas embaralhadas em baixo, frase montada no campo. A peca usada deixa um
 // bloco liso do mesmo tamanho, para as outras nao mudarem de lugar.
@@ -46,11 +46,11 @@ export function WordOrderBoard({
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-3">
+    <div className="mt-2 flex flex-col gap-2.5">
       <div
         role="group"
         aria-label={t("field_label")}
-        className="flex h-chat-word-field flex-wrap content-start gap-2 overflow-y-auto rounded-panel border border-foreground/15 bg-foreground/[0.03] p-2.5"
+        className="flex h-chat-word-field flex-wrap content-start gap-1.5 overflow-y-auto rounded-panel border border-foreground/10 bg-foreground/[0.07] p-2"
       >
         {shownIds.map((id) => (
           <button
@@ -60,7 +60,7 @@ export function WordOrderBoard({
             onClick={() => remove(id)}
             className={cn(
               PIECE_CLASS,
-              "border-transparent bg-primary/10 text-primary",
+              "border-transparent bg-foreground text-background",
               !isLocked && "active:scale-95",
               isLocked && "cursor-default",
             )}
@@ -68,12 +68,21 @@ export function WordOrderBoard({
             {labelById.get(id)}
           </button>
         ))}
+        {!isLocked && placedIds.length < interactive.buttons.length && (
+          <span
+            aria-hidden
+            className={cn(
+              PIECE_CLASS,
+              "w-14 border-dashed border-foreground/30 bg-transparent",
+            )}
+          />
+        )}
       </div>
       {!isLocked && (
         <div
           role="group"
           aria-label={t("pieces_label")}
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-1.5"
         >
           {interactive.buttons.map((button) => {
             const isUsed = placedIds.includes(button.id);
@@ -109,7 +118,6 @@ export function WordOrderBoard({
         {!isLocked && (
           <Button
             type="button"
-            variant="outline"
             size="compact"
             disabled={!canSubmit}
             onClick={() => onSubmit?.(placedIds)}

@@ -17,7 +17,9 @@ import {
   prepareTextActivity,
   startMaterialActivity,
 } from "@/src/services/new-activity-service";
+import { createListActivity, prepareListActivity } from "@/src/services/list-service";
 import { toActivityOutcomeResponse } from "./outcome-status";
+import { ListItemsSchema } from "./list-schema";
 import { startOfUserDay } from "@/src/lib/datetime-utils";
 
 const LevelSchema = z.enum(["basic", "intermediate", "advanced"]);
@@ -37,6 +39,11 @@ const CreateActivitySchema = z.discriminatedUnion("source", [
     focusKeys: z
       .array(z.string().refine(isValidFocusKey))
       .max(MAX_ACTIVITY_FOCUS),
+  }),
+  z.object({
+    source: z.literal("list"),
+    level: LevelSchema,
+    items: ListItemsSchema,
   }),
   z.object({
     source: z.literal("material"),
@@ -74,6 +81,22 @@ export async function POST(request: Request): Promise<Response> {
       const today = startOfUserDay(new Date(), user.timezone);
       after(() =>
         createTextActivity(user.id, outcome.request, resolveChannel(), today),
+      );
+      return toActivityOutcomeResponse({ status: "created" });
+    }
+
+    if (body.source === "list") {
+      const outcome = await prepareListActivity(user, body.level, body.items);
+      if (outcome.status !== "created") return toActivityOutcomeResponse(outcome);
+      const today = startOfUserDay(new Date(), user.timezone);
+      after(() =>
+        createListActivity(
+          user.id,
+          body.level,
+          outcome.contentData,
+          resolveChannel(),
+          today,
+        ),
       );
       return toActivityOutcomeResponse({ status: "created" });
     }

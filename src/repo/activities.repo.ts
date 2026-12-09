@@ -38,6 +38,7 @@ type UpdateActivityData = {
   completedAt?: Date | null;
   intensiveUntil?: Date | null;
   questionCount?: number;
+  questionLimit?: number;
   roundCompleted?: boolean;
   activitySuggestedAt?: Date;
   lastQuestionId?: string | null;
@@ -98,6 +99,21 @@ export async function findRecentGeneratedDocMetadataByUser(
     select: { doc: { select: { metadata: true } } },
   });
   return activities.map((a) => a.doc.metadata);
+}
+
+export async function findListActivityIdsByUser(
+  userId: string,
+): Promise<string[]> {
+  const activities = await prisma.activity.findMany({
+    where: {
+      userId,
+      deletedAt: null,
+      status: { in: ["active", "paused"] },
+      doc: { source: "list" },
+    },
+    select: { id: true },
+  });
+  return activities.map((activity) => activity.id);
 }
 
 export async function findEligibleActivities(limit = 100): Promise<Activity[]> {

@@ -74,7 +74,8 @@
       "active_section": "Atividade atual",
       "history_section": "Histórico de atividades",
       "empty": "Nenhuma",
-      "new_activity": "Nova atividade"
+      "new_activity": "Nova atividade",
+      "add_terms": "Adicionar termos"
     },
     "practice_pill": {
       "label": "Praticar"
@@ -327,7 +328,6 @@
     },
     "new_activity": {
       "title": "Nova atividade",
-      "subtitle": "Escreva o que você quer praticar ou escolha uma sugestão.",
       "placeholder": "Ex: reunião com meu chefe sobre um atraso no projeto",
       "text_label": "O que você quer praticar",
       "suggestions_label": "Sugestões",
@@ -343,7 +343,6 @@
       "focus_description": "Escolha até {max}. Sem escolha, a prática usa o vocabulário e as estruturas naturais da situação.",
       "focus_count": "{count} de {max}",
       "focus_done": "Pronto",
-      "use_material": "Usar meu material",
       "continue": "Criar atividade",
       "creating": "Criando...",
       "close": "Fechar",
@@ -355,11 +354,11 @@
         "already_creating": "Uma atividade já está sendo criada. Acompanhe no chat.",
         "plan_expired": "Seu acesso terminou. Escolha um plano para continuar praticando.",
         "insufficient_content": "O material tem pouco conteúdo em inglês. Envie um material com mais texto.",
-        "generic": "Não foi possível continuar. Tente de novo."
+        "generic": "Não foi possível continuar. Tente de novo.",
+        "list_too_many": "A lista passou do limite de itens. Remova algumas linhas.",
+        "list_full": "A atividade chegou ao limite de itens. Crie outra atividade para continuar."
       },
       "material": {
-        "title": "Praticar com seu material",
-        "subtitle": "Envie o conteúdo da sua aula, apostila ou livro e as perguntas serão criadas a partir dele.",
         "upload": "Enviar arquivo",
         "upload_hint": "Imagem, PDF ou texto",
         "tip_photo_label": "Imagem:",
@@ -368,7 +367,6 @@
         "tip_pdf": "páginas de conteúdo em inglês, como histórias, artigos e apostilas de aula.",
         "tip_text_label": "TXT:",
         "tip_text": "lista de palavras, diálogo ou texto que você preparou pra praticar.",
-        "back": "Voltar",
         "remove": "Remover",
         "extracting": "Lendo arquivo...",
         "ready": "Pronto para usar",
@@ -382,6 +380,43 @@
           "plan_expired": "Seu acesso terminou. Escolha um plano para continuar praticando.",
           "failed": "Não foi possível ler o arquivo."
         }
+      },
+      "entries_label": "Tipo de entrada",
+      "entries": {
+        "domain": {
+          "label": "Objetivo",
+          "subtitle": "Escolha um objetivo e comece agora."
+        },
+        "list": {
+          "label": "Minha lista",
+          "subtitle": "Cole suas palavras. O Fluizer cria as formas de usar cada uma."
+        },
+        "doc": {
+          "label": "Meu material",
+          "subtitle": "Envie o material que você já estuda e pratique em cima dele."
+        }
+      },
+      "domain_label": "Objetivo",
+      "other_topic": "Outro assunto",
+      "back_to_suggestions": "Ver objetivos prontos",
+      "add_terms": {
+        "title": "Adicionar termos",
+        "subtitle": "Os termos novos entram na prática desta atividade. Máximo de {max} itens por atividade.",
+        "existing": "{count, plural, one {# item na lista} other {# itens na lista}}",
+        "placeholder": "Um termo por linha, em inglês ou português. O significado é opcional:\n\ninvoice - cobrança\nto catch up",
+        "submit": "Adicionar",
+        "added": "{count, plural, one {# termo adicionado.} other {# termos adicionados.}}",
+        "create_new": "Criar outra atividade"
+      },
+      "list": {
+        "placeholder": "Um termo por linha, em inglês ou português. O significado é opcional:\n\ndeadline\ninvoice - cobrança\nto catch up\nconfiável\nto follow up",
+        "field_label": "Lista de termos",
+        "counter": "{count} de {max} itens",
+        "counter_min": "(mínimo {min})",
+        "review_accepted": "{count, plural, one {# item entra na atividade} other {# itens entram na atividade}}",
+        "review_discarded": "{count, plural, one {# linha não entrou} other {# linhas não entraram}}",
+        "review_too_few": "{count, plural, one {Entrou só # item.} other {Entraram só # itens.}} São necessários pelo menos {min}. Edite a lista e tente de novo.",
+        "review_edit": "Editar lista"
       }
     }
   },

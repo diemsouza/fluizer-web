@@ -14,6 +14,8 @@ export type NewActivityErrorKey =
   | "already_creating"
   | "plan_expired"
   | "insufficient_content"
+  | "list_too_many"
+  | "list_full"
   | "generic";
 
 const ERROR_KEYS: NewActivityErrorKey[] = [
