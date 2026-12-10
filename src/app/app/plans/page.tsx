@@ -12,7 +12,7 @@ import {
 import { findLatestSubscriptionByUser } from "@/src/repo/subscriptions.repo";
 
 export const metadata: Metadata = {
-  title: "Fluizer | Planos",
+  title: "Planos",
   robots: "noindex",
 };
 
@@ -41,7 +41,7 @@ export default async function PlansPage() {
       : null;
 
   return (
-    <div className="h-full overflow-y-auto px-4 py-10">
+    <div className="h-full overflow-y-auto px-4 pb-10 pt-[calc(var(--app-header-h,0px)+2.5rem)]">
       <div className="mx-auto max-w-md text-center">
         <h1 className="text-[28px] font-normal leading-tight mb-2">
           {t("plans_title")}

@@ -8,7 +8,7 @@ export function AppHeader() {
   const t = useTranslations("common");
   return (
     <header
-      className="glass-effect flex min-h-[max(3.5rem,calc(44px_+_env(safe-area-inset-top)))] shrink-0 items-center gap-2 border-b border-border/40 px-3 md:hidden"
+      className="absolute inset-x-0 top-0 z-30 flex h-[var(--app-header-h)] items-center gap-2 border-b border-border/40 bg-background/70 px-3 backdrop-blur-xl backdrop-saturate-150 md:hidden"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <SidebarTrigger className="h-control-mini w-control-mini" />

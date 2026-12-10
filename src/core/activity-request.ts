@@ -4,8 +4,8 @@ import {
   DOMAINS,
   DomainId,
   MAX_ACTIVITY_FOCUS,
-  TOPIC_SUGGESTIONS,
 } from "../lib/constants";
+import { isSituationText } from "./activity-situations";
 import { isValidFocusKey } from "./focus";
 
 export const DEFAULT_FOCUS_KEY = "vocabulary";
@@ -39,7 +39,7 @@ export function isUnchangedSuggestion(
   text: string,
   domainKey: DomainId,
 ): boolean {
-  return TOPIC_SUGGESTIONS[domainKey].includes(text.trim());
+  return isSituationText(text, domainKey);
 }
 
 // Os focos marcados vem primeiro; os escritos no texto completam ate o limite.

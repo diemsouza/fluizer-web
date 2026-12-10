@@ -134,7 +134,7 @@
     },
     "level": {
       "title": "Nível de inglês",
-      "subtitle": "Define o idioma e o formato das perguntas.",
+      "subtitle": "Define as situações que aparecem e o nível das perguntas.",
       "rule": "A mudança vale a partir da próxima atividade.",
       "save": "Salvar",
       "saving": "Salvando...",
@@ -330,7 +330,7 @@
       "title": "Nova atividade",
       "placeholder": "Ex: reunião com meu chefe sobre um atraso no projeto",
       "text_label": "O que você quer praticar",
-      "suggestions_label": "Sugestões",
+      "situations_label": "Situações",
       "level_label": "Nível",
       "levels": {
         "basic": "Básico",
@@ -389,16 +389,23 @@
         },
         "list": {
           "label": "Minha lista",
-          "subtitle": "Cole suas palavras. O Fluizer cria as formas de usar cada uma."
+          "subtitle": "Cole suas palavras e pratique cada uma."
         },
         "doc": {
           "label": "Meu material",
-          "subtitle": "Envie o material que você já estuda e pratique em cima dele."
+          "subtitle": "Envie seu material e pratique em cima dele."
         }
       },
-      "domain_label": "Objetivo",
-      "other_topic": "Outro assunto",
-      "back_to_suggestions": "Ver objetivos prontos",
+      "domains_label": "Objetivos",
+      "other_subjects": "Outros assuntos",
+      "domain_subtitles": {
+        "daily_life": "Rotina, amigos, séries, esportes e hobbies",
+        "travel": "Aeroporto, hotel, restaurante e passeios",
+        "education": "Aulas, intercâmbio, moradia e bolsas",
+        "work": "Reuniões, entrevistas, clientes e e-mails",
+        "other": "Escreva o tema que quiser e escolha o foco"
+      },
+      "back_to_domains": "Voltar aos objetivos",
       "add_terms": {
         "title": "Adicionar termos",
         "subtitle": "Os termos novos entram na prática desta atividade. Máximo de {max} itens por atividade.",

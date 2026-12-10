@@ -81,6 +81,21 @@ Decisões:
 
 ---
 
+## Classe de dica `lookalike`
+
+Data: 2026-12-10
+
+- **Palavra real não é digitação.** "Hi" por "he" (uma letra) caía em `spelling`,
+  que cala a dica, e o usuário ficava sem entender o erro. Quando a forma escrita
+  é outra palavra do inglês com sentido diferente (form/from, then/than), a
+  classe é `lookalike` e a dica diz o que a palavra escrita significa e qual era a
+  certa. `spelling` fica só para forma que não existe em inglês; o exemplo
+  "bellow por below" saiu do prompt porque bellow existe.
+- **Fora dos formatos de áudio.** Na transcrição a troca por som já é `homophone`;
+  na tradução a resposta é em português.
+- **Migration antes do deploy.** Mesmo motivo do `word_form`: a classe é gravada em
+  `Question.evalTipClass`.
+
 ## Classe de dica `word_form`
 
 Data: 2026-11-05
@@ -260,7 +275,7 @@ Contexto: a criação em etapas no chat (nível, objetivo, assunto, ponto) escon
 - **Execução no front.** `buildMessage` (`map-messages.ts`) preenche `Message.command` com `parseClientCommand` (`src/core/client-command.ts`, zod por action; action desconhecida vira `null` e é ignorada). As mensagens de comando ficam no estado (a resposta encerra o digitando e o timeout) e saem de `displayedMessages`. `LiveThreadClient` executa quando `consumeSentInSession(replyTo)` (`src/lib/session-sent-messages.ts`, `Set` em módulo por aba, alimentado em `handleSend`, `handleSendAudio` e `PracticePillProvider.sendCommand`) devolve true: cada envio aceita um único comando, então remontar o chat não repete, e reload, outra aba ou outro dispositivo não executam. Ação nova: entrada em `ClientCommandPayloads` (`src/types/client-command.ts`), schema em `PAYLOAD_SCHEMAS` e handler no mapa do `LiveThreadClient`.
 - **API.** `POST /api/app/activities` (união por `source`): texto valida e responde `created`, `needs_more` (com `hint` e `examples`), `blocked`, `daily_limit`, `already_creating` ou `plan_expired`; a geração roda em `after()` (`createTextActivity`). Material chega como itens já extraídos.
 - **Material sem estado intermediário.** `POST /api/app/activities/material/extract` lê um arquivo por chamada (limite de corpo da Vercel) e devolve o texto e um `messageId` pré-gerado; a imagem já nasce como `Media` ligada a esse id, e o texto da imagem é lido da `Media` na criação, nunca do cliente. Na criação, o Doc `pending`, as `Message` de arquivo e os `DocItem` são gravados de uma vez e `mergeDoc` roda em `after()`, sem fila nem espera.
-- **LLM.** `generateActivityRequest` (`prompts/activity-request.md`, stage `activity-request`, `PROVIDER_STANDARD`) modera, checa suficiência e extrai objetivo, assunto, nível e focos; pulada para sugestão de `TOPIC_SUGGESTIONS` não editada. `generateTopicValidation` deixa de sugerir foco e fica só com revalidação e subtópicos. `generateFocusContent` recebe sempre as chaves resolvidas (até 3), sem classificar texto livre.
+- **LLM.** `generateActivityRequest` (`prompts/activity-request.md`, stage `activity-request`, `PROVIDER_STANDARD`) modera, checa suficiência e extrai objetivo, assunto, nível e focos; pulada para situação pronta não editada (`isSituationText`, seed em `src/content/activity-situations.json`). `generateTopicValidation` deixa de sugerir foco e fica só com revalidação e subtópicos. `generateFocusContent` recebe sempre as chaves resolvidas (até 3), sem classificar texto livre.
 - **Coerência em código puro.** `resolveActivityRequest` (`src/core/activity-request.ts`): focos marcados primeiro e completa com os do texto até 3, sem nenhum vira `vocabulary`; nível do texto vale só para a atividade (o perfil recebe o do controle).
 - **Trava e retry em `users.metadata`.** `lastActivityRequest` guarda o pedido resolvido para o botão "Tentar de novo", que vai pelo chat com `buttonId` `RETRY_NEW_ACTIVITY_BUTTON_ID` e é tratado em `handleIncomingMessage` (`retryActivityCreation`); `activityCreatingAt` (TTL `ACTIVITY_CREATING_TTL_MS`) e Doc `pending` recente barram uma segunda criação.
 - **Arquivar depois de gerar.** A atividade anterior só é arquivada quando o conteúdo novo existe; antes, conteúdo vazio arquivava a atual e devolvia erro.

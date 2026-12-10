@@ -285,6 +285,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
             className="relative z-10 flex h-full flex-col gap-1.5 overflow-y-auto p-4"
             style={{
               overflowAnchor: "none",
+              paddingTop: "calc(var(--app-header-h, 0px) + 1rem)",
               paddingBottom: bottomInset + JUMP_SPACE_PX,
             }}
           >

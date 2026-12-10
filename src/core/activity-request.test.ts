@@ -4,7 +4,9 @@ import {
   mergeFocusKeys,
   resolveActivityRequest,
 } from "./activity-request";
-import { TOPIC_SUGGESTIONS } from "../lib/constants";
+import { listSituations } from "./activity-situations";
+
+const [workSituation] = listSituations("work", "basic");
 
 const controls = {
   text: "reunião com meu chefe sobre um atraso",
@@ -70,12 +72,12 @@ describe("resolveActivityRequest", () => {
 
 describe("isUnchangedSuggestion", () => {
   it("reconhece a sugestão do próprio objetivo", () => {
-    expect(isUnchangedSuggestion(TOPIC_SUGGESTIONS.work[0], "work")).toBe(true);
+    expect(isUnchangedSuggestion(workSituation, "work")).toBe(true);
   });
 
   it("texto editado não é sugestão", () => {
     expect(
-      isUnchangedSuggestion(`${TOPIC_SUGGESTIONS.work[0]} amanhã`, "work"),
+      isUnchangedSuggestion(`${workSituation} amanhã`, "work"),
     ).toBe(false);
   });
 });

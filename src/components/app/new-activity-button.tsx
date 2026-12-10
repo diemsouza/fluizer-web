@@ -5,11 +5,9 @@ import { useTranslations } from "next-intl";
 import { SidebarMenuButton } from "@/src/components/ui/sidebar";
 
 export function NewActivityButton({
-  disabled,
   showLabel,
   onClick,
 }: {
-  disabled: boolean;
   showLabel: boolean;
   onClick: () => void;
 }) {
@@ -17,7 +15,6 @@ export function NewActivityButton({
   return (
     <SidebarMenuButton
       onClick={onClick}
-      disabled={disabled}
       tooltip={!showLabel ? t("new_activity") : undefined}
     >
       <Plus className="h-5 w-5 shrink-0" />

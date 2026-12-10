@@ -31,13 +31,16 @@ Em wrong ou partial, a causa do erro:
 - word_form: a ideia ou a raiz está certa, mas a palavra está na forma errada para a frase:
   tempo do verbo, -ing ou -ed, ou outra classe da mesma raiz. Diferente de structure, nada falta.
   (going to run no lugar de jogging, bored no lugar de boring, shelve no lugar de shelf)
+- lookalike: o usuário escreveu outra palavra que existe em inglês, de grafia parecida com a
+  correta (uma letra trocada, faltando ou sobrando), com sentido diferente.
+  (hi no lugar de he, form no lugar de from, then no lugar de than)
 - homophone: só em transcrição de áudio. O usuário trocou uma palavra por outra de mesmo
   som ou som quase igual, com grafia e sentido diferentes.
   (their no lugar de there, week no lugar de weak, mourning no lugar de morning)
 - connected_speech: só em transcrição de áudio. O usuário omitiu uma forma fraca que some
   na fala rápida (to, of, a, have, the) ou não separou palavras que se ligam na fala.
   (going run no lugar de going to run, should of no lugar de should have, alot no lugar de a lot)
-- spelling: erro de digitação, sem regra a aprender (recieve, bellow por below). Obriga eval_tip vazia.
+- spelling: erro de digitação, sem regra a aprender (recieve, untill por until). A forma escrita não existe em inglês; se ela for outra palavra do inglês, é lookalike. Obriga eval_tip vazia.
 - none: não é possível identificar o mecanismo do erro. Obriga eval_tip vazia.
 
 Em right:

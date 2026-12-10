@@ -33,7 +33,7 @@ export function NewActivityEntryTabs({
             className={cn(
               "touch-target h-9 min-w-0 truncate rounded-full border px-3 text-sm font-semibold transition-colors",
               isActive
-                ? "border-foreground bg-foreground text-background"
+                ? "border-transparent bg-foreground text-background"
                 : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >

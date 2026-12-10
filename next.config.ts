@@ -18,10 +18,27 @@ const withMDX = createMDX({
   },
 });
 
+// Links curtos das redes (/us-<slug>, "us" de utm source). O middleware grava
+// os UTMs no cookie de atribuicao quando o redirect chega na home.
+const socialShortLinks: Record<string, { source: string; content: string }> = {
+  ig: { source: "instagram", content: "bio" },
+  fb: { source: "facebook", content: "page" },
+  in: { source: "linkedin", content: "page" },
+  x: { source: "x", content: "profile" },
+  wa: { source: "whatsapp", content: "direct" },
+};
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
+  async redirects() {
+    return Object.entries(socialShortLinks).map(([slug, { source, content }]) => ({
+      source: `/us-${slug}`,
+      destination: `/?utm_source=${source}&utm_medium=social&utm_content=${content}`,
+      permanent: false,
+    }));
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

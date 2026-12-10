@@ -15,8 +15,11 @@ export const MODAL_CONTENT_CLASS =
 
 // Abaixo de sm a modal vira tela cheia: sem borda, raio nem margem lateral,
 // respeitando a area segura do topo. Para modais com lista longa.
+// Com o teclado aberto (data-keyboard-open no html, VisualViewportSync) a
+// modal rola inteira: os blocos voltam ao tamanho natural, em vez de o campo
+// encolher entre cabecalho e rodape fixos.
 const MODAL_FULLSCREEN_MOBILE_CLASS =
-  "max-sm:left-0 max-sm:top-[var(--vv-top)] max-sm:h-[var(--vv-height)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:data-[state=open]:slide-in-from-left-0 max-sm:data-[state=open]:slide-in-from-top-0 max-sm:data-[state=closed]:slide-out-to-left-0 max-sm:data-[state=closed]:slide-out-to-top-0";
+  "max-sm:[html[data-keyboard-open]_&]:overflow-y-auto max-sm:[html[data-keyboard-open]_&>*]:shrink-0 max-sm:[html[data-keyboard-open]_&>*]:basis-auto max-sm:[html[data-keyboard-open]_&>*]:overflow-visible max-sm:[html[data-keyboard-open]_&>*>*]:shrink-0 max-sm:[html[data-keyboard-open]_&>*>*]:basis-auto max-sm:[html[data-keyboard-open]_&>*>*]:overflow-visible max-sm:left-0 max-sm:top-[var(--vv-top)] max-sm:h-[var(--vv-height)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:data-[state=open]:slide-in-from-left-0 max-sm:data-[state=open]:slide-in-from-top-0 max-sm:data-[state=closed]:slide-out-to-left-0 max-sm:data-[state=closed]:slide-out-to-top-0";
 
 const MODAL_FULLSCREEN_MOBILE_CLOSE_CLASS =
   "max-sm:top-[calc(1.25rem+env(safe-area-inset-top))]";

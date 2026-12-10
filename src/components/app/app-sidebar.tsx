@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { Plus } from "lucide-react";
 import {
   Sidebar,
@@ -19,7 +18,6 @@ import { ActivityListItem } from "./activity-list-item";
 import { NewActivityButton } from "./new-activity-button";
 import { useNewActivity } from "./new-activity-provider";
 import { PracticePill } from "./practice-pill";
-import { usePracticePill } from "./practice-pill-provider";
 import { SidebarFooterMenu } from "./sidebar-footer";
 
 type AppSidebarProps = {
@@ -34,12 +32,10 @@ export function AppSidebar({
   listActivityIds,
 }: AppSidebarProps) {
   const pathname = usePathname();
-  const { sendCommand } = usePracticePill();
-  const { openAddTerms } = useNewActivity();
+  const { openNewActivity, openAddTerms } = useNewActivity();
   const t = useTranslations("app.sidebar");
   const { open, isMobile, setOpenMobile } = useSidebar();
   const showLabel = open || isMobile;
-  const [starting, setStarting] = useState(false);
 
   const active = activities.filter(
     (a) => a.status === "active" || a.status === "paused",
@@ -49,12 +45,9 @@ export function AppSidebar({
     .filter((a) => a.status === "archived")
     .sort((a, b) => b.statusUpdatedAt.getTime() - a.statusUpdatedAt.getTime());
 
-  async function handleNewActivity() {
-    if (starting) return;
-    setStarting(true);
+  function handleNewActivity() {
     setOpenMobile(false);
-    await sendCommand("/nova atividade");
-    setStarting(false);
+    openNewActivity();
   }
 
   function handleAddTerms(activityId: string) {
@@ -73,7 +66,6 @@ export function AppSidebar({
           <SidebarTrigger className={showLabel ? "self-end" : "self-center"} />
         )}
         <NewActivityButton
-          disabled={starting}
           showLabel={showLabel}
           onClick={handleNewActivity}
         />

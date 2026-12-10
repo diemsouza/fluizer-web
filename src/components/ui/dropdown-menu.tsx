@@ -8,7 +8,7 @@ import { cn } from "@/src/lib/utils";
 
 // Mesma superficie da bandeja e do toast. O raio dos itens (12px) somado ao
 // padding (8px) da o raio da caixa (20px), mantendo os cantos concentricos.
-const MENU_SURFACE_CLASS =
+export const MENU_SURFACE_CLASS =
   "z-50 min-w-[8rem] rounded-tray border border-border bg-popover/90 p-2 text-popover-foreground shadow-lg backdrop-blur-xl backdrop-saturate-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2";
 
 const DropdownMenu = DropdownMenuPrimitive.Root;

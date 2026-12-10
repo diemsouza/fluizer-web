@@ -148,15 +148,15 @@ export function NewActivityMaterialStep({
 
   return (
     <>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept={MATERIAL_ACCEPT}
+        onChange={handleFilesChange}
+        className="hidden"
+      />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-4 sm:px-6">
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept={MATERIAL_ACCEPT}
-          onChange={handleFilesChange}
-          className="hidden"
-        />
         <button
           type="button"
           disabled={!canAddMore}

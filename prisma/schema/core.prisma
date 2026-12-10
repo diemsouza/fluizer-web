@@ -104,6 +104,7 @@ enum EvalTipClass {
     homophone
     connected_speech
     word_form
+    lookalike
 }
 
 enum Level {

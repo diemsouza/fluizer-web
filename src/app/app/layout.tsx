@@ -85,7 +85,7 @@ export default async function AppLayout({
                       activities={activities}
                       listActivityIds={listActivityIds}
                     />
-                    <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="relative flex min-w-0 flex-1 flex-col">
                       <AppHeader />
                       <main className="min-h-0 flex-1">{children}</main>
                     </div>

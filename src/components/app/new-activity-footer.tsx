@@ -30,7 +30,7 @@ export function NewActivityFooter({
       <Button
         type="button"
         size="lg"
-        className="ml-auto"
+        className="ml-auto max-sm:px-5"
         disabled={!canSubmit}
         onClick={onSubmit}
       >

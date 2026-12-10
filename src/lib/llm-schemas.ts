@@ -160,6 +160,7 @@ export const answerEvaluationSchema = z.object({
     "homophone",
     "connected_speech",
     "word_form",
+    "lookalike",
     "spelling",
     "none",
   ]),

@@ -1,30 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import type { Level } from "@/src/lib/prisma";
-import {
-  ACTIVITY_TEXT_MAX_CHARS,
-  DOMAINS,
-  DomainId,
-  TOPIC_SUGGESTIONS,
-} from "@/src/lib/constants";
+import { ACTIVITY_TEXT_MAX_CHARS, DomainId } from "@/src/lib/constants";
+import { listSituations } from "@/src/core/activity-situations";
 import { postJson } from "@/src/lib/api-client";
-import { cn } from "@/src/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/src/components/ui/select";
 import {
   NewActivityFocusPanel,
   formatFocusSummary,
 } from "./new-activity-focus-panel";
 import { NewActivityFooter } from "./new-activity-footer";
 import { NewActivityFeedbackView } from "./new-activity-feedback";
+import { NewActivityBackHeader } from "./new-activity-back-header";
+import { NewActivityDomainList } from "./new-activity-domain-list";
+import { NewActivitySituationList } from "./new-activity-situation-list";
 import {
   ActivityOutcomeBody,
   NewActivityFeedback,
@@ -34,6 +25,30 @@ import { track } from "@/src/lib/analytics";
 
 // Ordem na modal; DOMAINS segue outra ordem (simulador da home).
 const DOMAIN_ORDER: DomainId[] = ["daily_life", "travel", "education", "work"];
+
+type DomainView = "domains" | "situations" | "custom";
+
+// Texto vindo de um comando (prefill) abre direto no campo livre; objetivo da
+// URL abre direto nas situacoes dele.
+function resolveInitialView(
+  initialText: string,
+  initialDomain: DomainId | null,
+): DomainView {
+  if (initialText.trim().length > 0) return "custom";
+  return initialDomain ? "situations" : "domains";
+}
+
+// Enter so fecha o teclado: o envio e so pelo botao, para o usuario ainda
+// poder mexer no resto da tela.
+function closeKeyboardOnEnter(
+  event: KeyboardEvent<HTMLTextAreaElement>,
+): void {
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+    return;
+  }
+  event.preventDefault();
+  event.currentTarget.blur();
+}
 
 export function NewActivityDomainStep({
   initialText,
@@ -49,12 +64,15 @@ export function NewActivityDomainStep({
   onCreated: () => void;
 }) {
   const t = useTranslations("app.new_activity");
-  const [activeDomain, setActiveDomain] = useState<DomainId>(
-    initialDomain ?? DOMAIN_ORDER[0],
+  const [view, setView] = useState<DomainView>(() =>
+    resolveInitialView(initialText, initialDomain),
   );
-  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
-  // Texto vindo de um comando (prefill) abre direto no campo livre.
-  const [isCustom, setIsCustom] = useState(initialText.trim().length > 0);
+  const [activeDomain, setActiveDomain] = useState<DomainId | null>(
+    initialDomain,
+  );
+  const [selectedSituation, setSelectedSituation] = useState<string | null>(
+    null,
+  );
   const [text, setText] = useState(() =>
     initialText.slice(0, ACTIVITY_TEXT_MAX_CHARS),
   );
@@ -63,19 +81,35 @@ export function NewActivityDomainStep({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<NewActivityFeedback | null>(null);
 
-  // Sugestao nao editada vai com o texto da sugestao: o servidor pula a
-  // extracao do pedido (isUnchangedSuggestion).
-  const requestText = isCustom ? text.trim() : (selectedLabel ?? "");
+  const situations = activeDomain ? listSituations(activeDomain, level) : [];
+  // Marca que sai do filtro ao trocar o nivel deixa de valer.
+  const situation =
+    selectedSituation && situations.includes(selectedSituation)
+      ? selectedSituation
+      : null;
+  const isCustom = view === "custom";
+  // Situacao nao editada vai com o texto dela: o servidor pula a extracao do
+  // pedido (isUnchangedSuggestion).
+  const requestText = isCustom
+    ? text.trim()
+    : view === "situations"
+      ? (situation ?? "")
+      : "";
   const canSubmit = requestText.length > 0 && !isSubmitting;
 
-  function updateText(next: string): void {
-    setText(next.slice(0, ACTIVITY_TEXT_MAX_CHARS));
+  function changeView(next: DomainView): void {
+    setView(next);
     setFeedback(null);
   }
 
-  function changeDomain(next: DomainId): void {
+  function selectDomain(next: DomainId): void {
+    if (next !== activeDomain) setSelectedSituation(null);
     setActiveDomain(next);
-    setSelectedLabel(null);
+    changeView("situations");
+  }
+
+  function updateText(next: string): void {
+    setText(next.slice(0, ACTIVITY_TEXT_MAX_CHARS));
     setFeedback(null);
   }
 
@@ -86,6 +120,9 @@ export function NewActivityDomainStep({
 
   async function handleSubmit(): Promise<void> {
     if (!canSubmit) return;
+    // Sem objetivo escolhido, o campo livre manda o primeiro como dica; o
+    // objetivo extraido do texto prevalece (resolveActivityRequest).
+    const domainKey = activeDomain ?? DOMAIN_ORDER[0];
     setIsSubmitting(true);
     setFeedback(null);
     const { ok, body } = await postJson<ActivityOutcomeBody>(
@@ -94,13 +131,13 @@ export function NewActivityDomainStep({
         source: "text",
         text: requestText,
         level,
-        domainKey: activeDomain,
-        focusKeys,
+        domainKey,
+        focusKeys: isCustom ? focusKeys : [],
       },
     );
     setIsSubmitting(false);
     if (ok) {
-      track("activity_created", { source: "text", domain: activeDomain });
+      track("activity_created", { source: "text", domain: domainKey });
       onCreated();
       return;
     }
@@ -109,35 +146,57 @@ export function NewActivityDomainStep({
 
   return (
     <>
-      <div className="shrink-0 px-5 pt-4 sm:px-6">
-        <Select
-          value={activeDomain}
-          onValueChange={(next) => changeDomain(next as DomainId)}
-        >
-          <SelectTrigger
-            aria-label={t("domain_label")}
-            className="h-control w-full rounded-control text-base"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {DOMAIN_ORDER.map((domainKey) => (
-              <SelectItem key={domainKey} value={domainKey}>
-                {DOMAINS.find((domain) => domain.id === domainKey)?.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {view === "domains" && (
+        <NewActivityDomainList
+          domains={DOMAIN_ORDER}
+          onSelectDomain={selectDomain}
+          onSelectOther={() => changeView("custom")}
+        />
+      )}
 
-      {isCustom ? (
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 sm:px-6">
+      {view === "situations" && activeDomain && (
+        <NewActivitySituationList
+          domain={activeDomain}
+          situations={situations}
+          selected={situation}
+          onSelect={(next) => {
+            setSelectedSituation(next);
+            setFeedback(null);
+          }}
+          onBack={() => changeView("domains")}
+        />
+      )}
+
+      {isCustom && (
+        <NewActivityBackHeader
+          label={t("other_subjects")}
+          onBack={() => changeView("domains")}
+          action={
+            <button
+              type="button"
+              onClick={() => setIsFocusOpen(true)}
+              className="flex h-touch min-w-0 items-center gap-2 whitespace-nowrap rounded-control border border-input bg-background px-3 text-sm"
+            >
+              <span className="text-muted-foreground">{t("focus_label")}</span>
+              <span className="truncate font-semibold">
+                {formatFocusSummary(focusKeys, t("focus_general"))}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+            </button>
+          }
+        />
+      )}
+
+      {isCustom && (
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 sm:px-6">
           <div className="relative">
             <textarea
               value={text}
               onChange={(e) => updateText(e.target.value)}
               maxLength={ACTIVITY_TEXT_MAX_CHARS}
               rows={4}
+              enterKeyHint="done"
+              onKeyDown={closeKeyboardOnEnter}
               aria-label={t("text_label")}
               placeholder={t("placeholder")}
               className="w-full resize-none rounded-panel border border-input bg-muted/40 px-4 py-3 pb-7 text-base placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
@@ -146,46 +205,6 @@ export function NewActivityDomainStep({
               {text.length}/{ACTIVITY_TEXT_MAX_CHARS}
             </span>
           </div>
-        </div>
-      ) : (
-        <div
-          role="radiogroup"
-          aria-label={t("suggestions_label")}
-          className="mt-2 min-h-0 flex-1 overflow-y-auto px-3 pb-2 sm:px-4"
-        >
-          {TOPIC_SUGGESTIONS[activeDomain].map((label) => {
-            const isSelected = selectedLabel === label;
-            return (
-              <button
-                key={label}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                onClick={() => {
-                  setSelectedLabel(label);
-                  setFeedback(null);
-                }}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-control px-2 py-2.5 text-left text-base transition-colors",
-                  isSelected
-                    ? "bg-primary/10 font-medium text-primary"
-                    : "hover:bg-accent",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                    isSelected ? "border-primary" : "border-muted-foreground/60",
-                  )}
-                >
-                  {isSelected && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-                  )}
-                </span>
-                {label}
-              </button>
-            );
-          })}
         </div>
       )}
 
@@ -197,30 +216,6 @@ export function NewActivityDomainStep({
           />
         </div>
       )}
-
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-2 sm:px-6">
-        <button
-          type="button"
-          onClick={() => {
-            setIsCustom((prev) => !prev);
-            setFeedback(null);
-          }}
-          className="flex min-h-touch items-center text-sm font-medium underline underline-offset-4 hover:text-primary"
-        >
-          {isCustom ? t("back_to_suggestions") : t("other_topic")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsFocusOpen(true)}
-          className="flex h-touch min-w-0 items-center gap-2 whitespace-nowrap rounded-control border border-input bg-background px-3 text-sm"
-        >
-          <span className="text-muted-foreground">{t("focus_label")}</span>
-          <span className="truncate font-semibold">
-            {formatFocusSummary(focusKeys, t("focus_general"))}
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
-        </button>
-      </div>
 
       <NewActivityFooter
         level={level}
