@@ -21,7 +21,6 @@ export type CreateQuestionData = {
   question: string;
   answerKeys: string[];
   questionFormat?: QuestionFormat;
-  currentTier?: number;
   questionOptions?: string[];
   term?: string;
   meaning?: string;
@@ -46,6 +45,18 @@ export type RegeneratedQuestionContent = Pick<
   | "questionAudioMediaId"
 > & { metadata: Record<string, unknown> };
 
+export async function findQuestionSnapshotFormats(
+  questionId: string,
+  userId: string,
+): Promise<QuestionFormat[]> {
+  const snapshots = await prisma.questionSnapshot.findMany({
+    where: { questionId, userId, questionFormat: { not: null } },
+    select: { questionFormat: true },
+    distinct: ["questionFormat"],
+  });
+  return snapshots.flatMap((s) => (s.questionFormat ? [s.questionFormat] : []));
+}
+
 export async function createQuestions(
   activity: { id: string; userId: string },
   questions: CreateQuestionData[],
@@ -58,7 +69,6 @@ export async function createQuestions(
       question: q.question,
       answerKeys: q.answerKeys,
       ...(q.questionFormat ? { questionFormat: q.questionFormat } : {}),
-      currentTier: q.currentTier,
       questionOptions: q.questionOptions ?? [],
       term: q.term,
       meaning: q.meaning,
@@ -404,7 +414,6 @@ export async function updateQuestion(
     metadata?: Record<string, unknown>;
     score?: number;
     regenerate?: boolean;
-    currentTier?: number;
   },
 ): Promise<void> {
   await prisma.question.update({

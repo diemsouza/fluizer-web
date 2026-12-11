@@ -25,6 +25,8 @@ import { markSentInSession } from "@/src/lib/session-sent-messages";
 
 type PracticeSender = (text: string) => Promise<void>;
 
+const FINISH_TURN_RETRY_MS = 3_000;
+
 type PracticePillContextValue = {
   isVisible: boolean;
   isActive: boolean;
@@ -39,7 +41,7 @@ type PracticePillContextValue = {
   markRated: (rating: boolean) => void;
   practice: () => Promise<void>;
   sendCommand: (text: string) => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   registerSender: (sender: PracticeSender | null) => void;
 };
 
@@ -67,6 +69,7 @@ export function PracticePillProvider({
   const [hasContinueFailed, setHasContinueFailed] = useState(false);
   const senderRef = useRef<PracticeSender | null>(null);
   const isContinuingRef = useRef(false);
+  const refreshSeqRef = useRef(0);
 
   const stopContinuing = useCallback(() => {
     isContinuingRef.current = false;
@@ -94,17 +97,28 @@ export function PracticePillProvider({
     return () => clearTimeout(timer);
   }, [isContinuing, stopContinuing]);
 
-  const refresh = useCallback(async () => {
+  // A consulta da mensagem do bot sai com o turno ainda aberto (sem Continuar)
+  // e a do typing:stop logo depois: se a primeira responder por ultimo, o
+  // estado velho cobriria o novo. So a ultima consulta emitida vale.
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const requestSeq = ++refreshSeqRef.current;
     const { ok, body } = await getJson<PracticePillState>(
       "/api/app/practice-state",
     );
-    if (ok) setState(body);
+    if (!ok) return false;
+    if (requestSeq === refreshSeqRef.current) setState(body);
+    return true;
   }, []);
 
   // typing:stop pode chegar antes da nova mensagem: soltar o Continuar antes
-  // do estado novo mostraria de novo o bloco da pergunta anterior.
+  // do estado novo mostraria de novo o bloco da pergunta anterior. Sem outra
+  // consulta depois do fim do turno, uma falha aqui deixaria o Continuar sumido.
   const finishTurn = useCallback(async () => {
-    await refresh();
+    const isRefreshed = await refresh();
+    if (!isRefreshed) {
+      await new Promise((resolve) => setTimeout(resolve, FINISH_TURN_RETRY_MS));
+      await refresh();
+    }
     stopContinuing();
   }, [refresh, stopContinuing]);
 

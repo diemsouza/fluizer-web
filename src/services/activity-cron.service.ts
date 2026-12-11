@@ -17,6 +17,7 @@ import {
   reopenQuestion,
   createQuestions,
   findQuestionById,
+  findQuestionSnapshotFormats,
   countQuestionFormatsByActivity,
   findLatestUnansweredQuestion,
   findNextGeneralQuestion,
@@ -60,7 +61,6 @@ import {
   parseFormatFallbacks,
   pickNextFormat,
 } from "../core/question-format-picker";
-import { getInitialTier } from "../core/question-tier";
 import { hasAudioChoiceOptions } from "../core/audio-choice";
 import { shuffle } from "lodash";
 import {
@@ -646,21 +646,22 @@ function buildMediaQuestion(
 // Formato de midia que falha (nao imageable, erro de geracao, TTS, vendor ou
 // upload) ou montar a frase sem frase ou distratora elegivel cai em outro
 // formato sem midia nem montar a frase para o mesmo item, sem aviso ao usuario,
-// no mesmo tier ou abaixo (pickNextFormat nunca sobe).
+// entre os formatos do nivel.
 // A tentativa conta como aparicao (Activity.metadata.formatFallbacks), senao a
 // rotacao balanceada empurraria o mesmo formato de novo na proxima pergunta.
 async function buildQuestionData(
   activity: Pick<Activity, "id" | "userId">,
   lastFormat: QuestionFormat | null,
   formatCounts: FormatCounts,
-  currentTier: number,
+  termFormats: QuestionFormat[],
   baseParams: QuestionGenBaseParams,
   materialTerms: string[],
   typing?: TypingTarget,
   existingQuestionId?: string,
 ): Promise<CreateQuestionData | null> {
   let format = pickNextFormat(lastFormat, {
-    currentTier,
+    level: baseParams.level,
+    termFormats,
     canUseImage: Math.random() < IMAGE_QUESTION_ROLLOUT_FRACTION,
     canUseAudio: Math.random() < AUDIO_QUESTION_ROLLOUT_FRACTION,
     canUseWordOrder: true,
@@ -681,7 +682,8 @@ async function buildQuestionData(
     );
     await incrementActivityFormatFallback(activity.id, activity.userId, format);
     format = pickNextFormat(lastFormat, {
-      currentTier,
+      level: baseParams.level,
+      termFormats,
       canUseImage: false,
       canUseAudio: false,
       canUseWordOrder: false,
@@ -719,8 +721,26 @@ async function loadFormatCounts(activity: Activity): Promise<FormatCounts> {
   );
 }
 
-// Mesmo item, formato diferente do anterior: com o mesmo formato a pergunta
-// sairia quase igual.
+async function loadLastFormat(
+  activity: Activity,
+): Promise<QuestionFormat | null> {
+  if (!activity.lastQuestionId) return null;
+  const lastQuestion = await findQuestionById(activity.lastQuestionId);
+  return lastQuestion?.questionFormat ?? null;
+}
+
+async function loadTermFormats(question: Question): Promise<QuestionFormat[]> {
+  const snapshotFormats = await findQuestionSnapshotFormats(
+    question.id,
+    question.userId,
+  );
+  return question.questionFormat
+    ? [question.questionFormat, ...snapshotFormats]
+    : snapshotFormats;
+}
+
+// Mesmo item, num formato que o termo ainda nao teve: com o mesmo formato a
+// pergunta sairia quase igual.
 async function buildRegeneratedContent(
   question: Question,
   activity: Activity,
@@ -737,9 +757,9 @@ async function buildRegeneratedContent(
     if (!doc || !item) return null;
     const data = await buildQuestionData(
       activity,
-      question.questionFormat,
+      await loadLastFormat(activity),
       await loadFormatCounts(activity),
-      question.currentTier,
+      await loadTermFormats(question),
       {
         sectionTitle: doc.title ?? "",
         item,
@@ -817,19 +837,11 @@ export async function generateQuestionIfPoolNotFull(
   );
   if (!item) return { poolExhausted: true };
 
-  let lastFormat: QuestionFormat | null = null;
-  if (activity.lastQuestionId) {
-    const lastQuestion = await findQuestionById(activity.lastQuestionId);
-    lastFormat = lastQuestion?.questionFormat ?? null;
-  }
-
-  const formatCounts = await loadFormatCounts(activity);
-  const currentTier = getInitialTier(activity.userLevel);
   const questionData = await buildQuestionData(
     activity,
-    lastFormat,
-    formatCounts,
-    currentTier,
+    await loadLastFormat(activity),
+    await loadFormatCounts(activity),
+    [],
     {
       sectionTitle: doc.title ?? "",
       item,
@@ -843,7 +855,7 @@ export async function generateQuestionIfPoolNotFull(
 
   if (!questionData) return { poolExhausted: false, question: null };
 
-  await createQuestions(activity, [{ ...questionData, currentTier }]);
+  await createQuestions(activity, [questionData]);
 
   await incrementActivityQuestionCount(activity.id, activity.userId);
 

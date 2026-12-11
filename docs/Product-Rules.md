@@ -218,20 +218,11 @@ Oito formatos em uso ativo, todos de vocabulário: hoje todo material vira uma l
 
 **Cenário desativado.** Desde 03/12/2026 o cenário está fora do sorteio e não saem perguntas novas nesse formato. As já geradas continuam funcionando em reexibição e revisão, com as regras desta seção; só a que for gerada de novo após avaliação do usuário volta em outro formato. A remoção definitiva está no item 11 do Product-Backlog.md.
 
-**Tier de formato e tier do termo.** Cada formato tem um tier fixo de exigência, de 1 a 4. O tier diz só qual formato sai; o nível (Seção 5) continua decidindo idioma do enunciado e dificuldade do conteúdo.
+**Formatos por nível.** O nível (Seção 5) só tira formatos do sorteio: o básico fica sem transcrição e tradução de áudio, porque ouvir uma frase para escrever ou traduzir ainda não cabe nele; intermediário e avançado usam todos. A dificuldade de cada formato vem do nível no prompt (idioma do enunciado, tamanho e vocabulário da frase), não da escolha do formato.
 
-| Tier | Formatos |
-| ---- | -------- |
-| 1 | múltipla escolha, reconhecimento por imagem |
-| 2 | recall invertido, tradução de áudio |
-| 3 | gap fill, recall |
-| 4 | transcrição de imagem, transcrição de áudio |
+**Troca de formato no acerto.** Quando o usuário acerta, inclusive acerto aceito por equivalência (Seção 6), a pergunta é gerada de novo no próximo envio, para o mesmo item, num formato que o termo ainda não teve, e substitui a anterior, como na avaliação negativa (Seção 2). Se o termo já passou por todos os formatos do nível, qualquer um serve. Erro e parcial reenviam a mesma pergunta, sem nova geração: tentar de novo não custa geração. A revisão espaçada (Seção 7) decide quando o termo volta; a troca decide como.
 
-Cada pergunta guarda o tier atual do termo, que é o progresso do usuário naquele termo. O termo nasce no piso do nível da atividade (Seção 5). Acerto sobe um tier, até o teto do nível, inclusive acerto aceito por equivalência (Seção 6) e no mesmo dia. Erro e parcial mantêm o tier, e ele nunca desce. O tier é independente da revisão espaçada (Seção 7): o SM-2 decide quando o termo volta, o tier decide como.
-
-**Regeneração por tier.** Quando o tier sobe, a pergunta é gerada de novo no próximo envio, para o mesmo item, num formato do novo tier, e substitui a anterior, como na avaliação negativa (Seção 2). Erro, parcial e acerto no teto reenviam a mesma pergunta, sem nova geração: revisão não custa geração.
-
-**Sorteio de formato.** Primeiro, os formatos ficam restritos aos do tier do termo. Dentro desse grupo vale a rotação balanceada: o formato sai só entre os permitidos que menos apareceram na atividade, todos com o mesmo peso. Uma tentativa de formato com mídia (imagem ou áudio) que não conseguiu gerar a pergunta conta como aparição, para o formato não ser tentado de novo logo em seguida só por estar atrasado. Nenhum formato sai duas vezes seguidas: a pergunta seguinte nunca tem o mesmo formato da anterior, inclusive quando a anterior foi uma revisão. Se o tier não tiver outro formato possível, repete dentro do tier em vez de travar ou pular a pergunta. Se nenhum formato do tier servir para o item (mídia fora da fração de rollout, item que não vira imagem), desce um tier, nunca sobe: subir entregaria pergunta que o usuário ainda não tem condição de responder. Perguntas anteriores ao tier começaram no tier do formato que tinham, para ninguém regredir.
+**Sorteio de formato.** O sorteio parte dos formatos do nível. Depois tira os que o termo já teve e a família do formato anterior (escolha: múltipla escolha e reconhecimento por imagem; áudio: todos os de escuta), cada restrição cedendo se não sobrar nenhum formato. Do que sobra, vale a rotação balanceada: o formato sai só entre os que menos apareceram na atividade, todos com o mesmo peso. Uma tentativa de formato com mídia (imagem ou áudio) que não conseguiu gerar a pergunta conta como aparição, para o formato não ser tentado de novo logo em seguida só por estar atrasado. A pergunta seguinte nunca tem o mesmo formato da anterior, inclusive quando a anterior foi uma revisão, salvo quando não sobra outro. Se o formato sorteado não servir para o item (item que não vira imagem, frase que não dá para montar), sai outro formato sem mídia nem montar a frase, sem aviso ao usuário.
 
 | Formato | O que faz |
 | ------- | --------- |
@@ -260,7 +251,7 @@ O prefixo "Complete:" do gap fill e a pergunta de fechamento do cenário não v�
 
 Existe para quebrar o ritmo textual de pergunta, resposta e feedback. A mecânica é de escolha, como a múltipla escolha, mas é um formato próprio.
 
-- **Sorteio:** entra no sorteio com o mesmo peso dos demais, sem prioridade própria, mas nunca sai imediatamente antes nem imediatamente depois da múltipla escolha, porque os dois são de escolha e não devem sair em sequência. Como os dois formam o tier 1 sozinhos, no tier 1 essa regra cede e o formato repete dentro do tier. Tentativa que não gerou imagem conta como aparição (ver "Sorteio de formato" acima). Fica atrás de uma fração configurável de rollout, no mesmo princípio do áudio de feedback (Seção 6.1), compartilhada com a transcrição de imagem: fora da fração, os dois formatos de imagem simplesmente não entram no sorteio daquela geração.
+- **Sorteio:** entra no sorteio com o mesmo peso dos demais, sem prioridade própria, mas nunca sai imediatamente antes nem imediatamente depois da múltipla escolha, porque os dois são de escolha e não devem sair em sequência. Tentativa que não gerou imagem conta como aparição (ver "Sorteio de formato" acima). Fica atrás de uma fração configurável de rollout, no mesmo princípio do áudio de feedback (Seção 6.1), compartilhada com a transcrição de imagem: fora da fração, os dois formatos de imagem simplesmente não entram no sorteio daquela geração.
 - **Critério de imagem (`imageable`):** decidido na própria geração da pergunta, sobre o núcleo visual do item (mesma regra da transcrição de imagem, abaixo), com motivo registrado. Vale para termos que uma cena sem texto mostra de forma que o sentido literal da imagem é o sentido real do termo: objeto, ação, estado, sentimento ou lugar. Expressões idiomáticas, phrasal verbs e termos abstratos ou gramaticais ficam de fora, porque a imagem literal de uma expressão reforça o erro de interpretar ao pé da letra (ex: "break the ice" mostraria gelo quebrando).
 - **Imagem:** gerada no momento em que a pergunta é gerada, a partir de uma descrição da cena em inglês produzida na mesma chamada, depois das opções: um sujeito em destaque, sem texto dentro da imagem e sem nada que represente os distratores, para servir a uma única opção. Quando o termo depende de lugar ou situação, a cena mostra o que o torna evidente ("waiting" vira uma pessoa no ponto de ônibus olhando o relógio, com o ônibus chegando); quando ele se mostra sozinho, o ambiente é simples. O lugar é escolhido para que seus objetos típicos, que o gerador de imagem acrescenta por conta própria, não sirvam a nenhuma opção. Cada distrator vem de uma situação distante da do termo, não só de um termo diferente.
 - **Fallback:** se o item não pode virar imagem, ou qualquer etapa falha (geração da pergunta, da imagem ou armazenamento), a pergunta é gerada em outro formato elegível para o mesmo item, sem nenhuma indicação ao usuário. O motivo fica registrado em log.
@@ -313,7 +304,7 @@ O nível do perfil também é trocado na modal de nível, aberta pelo comando `n
 
 Cada atividade guarda o nível que foi usado para gerar suas perguntas, então o histórico permanece consistente mesmo se o usuário trocar de nível depois.
 
-**Piso e teto de tier.** O nível da atividade define a faixa de tier de formato (Seção 4): básico do 1 ao 3, intermediário do 2 ao 4, avançado do 3 ao 4. O termo nasce no piso e sobe até o teto. Troca de nível depois não mexe em termo existente.
+**Formatos do nível.** O nível da atividade define quais formatos entram no sorteio (Seção 4): o básico fica sem transcrição e tradução de áudio; intermediário e avançado usam todos. Troca de nível depois não mexe em pergunta existente.
 
 | Nível | Idioma da pergunta |
 | ----- | ------------------- |
@@ -453,7 +444,7 @@ O fator de facilidade começa em 2.5, sobe com acertos (+0.1) e cai com erros (-
 
 **Acerto com alternativa:** quando a resposta foi aceita como certa por equivalência, com um termo fora das respostas esperadas (Seção 6), o fator de facilidade não muda (+0) e o intervalo avança normalmente. Motivo: a pergunta existe para fixar o termo esperado. Se a alternativa valesse como acerto pleno, o fator subiria e a pergunta se afastaria sem o usuário ter usado o termo-alvo. Assim ela continua avançando, só não acelera. Quem responde uma das respostas esperadas, mesmo havendo outra, conta como acerto pleno.
 
-**Tier do termo:** o tier (Seção 4) não mexe em intervalo, fator de facilidade, próxima revisão nem contagem de revisões, e o SM-2 não mexe no tier.
+**Troca de formato:** a troca no acerto (Seção 4) não mexe em intervalo, fator de facilidade, próxima revisão nem contagem de revisões, e o SM-2 não mexe no formato.
 
 **Quando o SM-2 recalcula:**
 

@@ -27,6 +27,14 @@ export const IMAGE_QUESTION_FORMATS: QuestionFormat[] = [
   "image_transcription",
 ];
 
+// O nivel so tira formatos; a dificuldade de cada formato vem do bloco do
+// nivel no prompt. Ouvir para transcrever ou traduzir nao cabe no basico.
+export const EXCLUDED_FORMATS_BY_LEVEL: Record<Level, QuestionFormat[]> = {
+  basic: ["audio_transcription", "audio_translation"],
+  intermediate: [],
+  advanced: [],
+};
+
 const TEXT_EVAL_TIP_CLASSES: EvalTipClass[] = [
   "calque",
   "near_synonym",

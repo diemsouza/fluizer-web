@@ -151,7 +151,7 @@ Começa no meio, no pré-intermediário, não no básico. Quem é básico desce 
 
 Perguntas de JSON seed versionado, com várias possibilidades por degrau, sorteadas na criação da atividade. Isso resolve a decoreba de quem refaz o teste e mantém a comparabilidade entre usuários, que é o que permite calibrar a lista de situações do item 13 depois. Enriquecer o JSON em lote, fora do fluxo, se faltar variedade. Banco só depois, se precisar.
 
-Formatos: reaproveita os de tier 1 e 2 já renderizados, que são os de reconhecimento e os que não exigem produção livre.
+Formatos: reaproveita os já renderizados de reconhecimento e os que não exigem produção livre (escolha, reconhecimento por imagem, recall invertido, montar a frase).
 
 Fechamento: uma linha dizendo o nível, com a próxima atividade já pronta ali e um link discreto para mudar o nível. O usuário pode refazer o teste quando quiser.
 
@@ -230,7 +230,7 @@ Escopo aberto só depois que o pipeline atual de geração e envio de áudio est
 
 Só faz sentido investir nisso depois de confirmar, com taxa de reprodução real (não só de entrega), que o rollout atual já gera percepção de valor. Segmentar por plano antes dessa validação é otimizar sobre um sinal ainda não comprovado (ver nota de revisão em Product-Brief Seção 10).
 
-Nomenclatura: aqui é **plano** de assinatura, nunca `tier`. A palavra `tier` ficou reservada para a faixa de exigência de formato, que já está em produção, e usar as duas no mesmo documento confunde prompt de Claude Code.
+Nomenclatura: aqui é **plano** de assinatura, nunca `tier`, para não confundir com o tier de formato que existiu até 10/dez (Technical-Decisions).
 
 ---
 
@@ -281,8 +281,8 @@ Cada item do material já sabe, desde o processamento, se pode virar pergunta co
 O doc-extraction marca imageabilidade por item com o mesmo critério do bloco de exemplos de `image_recognition`: objeto, ação, estado, sentimento ou lugar em que o sentido literal da cena é o sentido real do termo.
 *Exemplo:* "suitcase" é marcado ilustrável; "break the ice" não, porque gelo quebrando mostra outro sentido.
 
-O sorteio de formato só oferece imagem quando o item da vez é ilustrável. Isso entra depois do filtro de `tier`, que já está em produção, não antes.
-*Exemplo:* chegou a vez de "suitcase", o termo está em tier 1 e a imagem está atrasada na rotação: sai pergunta com imagem. Chegou a vez de "break the ice": a imagem nem entra no sorteio, e vale o fallback que desce, nunca sobe.
+O sorteio de formato só oferece imagem quando o item da vez é ilustrável. Isso entra depois do filtro de formatos do nível, que já está em produção, não antes.
+*Exemplo:* chegou a vez de "suitcase", a imagem está atrasada na rotação: sai pergunta com imagem. Chegou a vez de "break the ice": a imagem nem entra no sorteio.
 
 **Objeção**
 
@@ -344,10 +344,10 @@ Cada formato vive na própria pasta, com seus prompts e seu código seguindo o m
 Prompts: uma pasta por formato, com o prompt quebrado em partes menores (geração, exemplos, avaliação, feedback). O que é comum a todos fica num lugar compartilhado.
 *Exemplo:* `prompts/formats/image_transcription/` com `generate`, `examples` e `evaluate`, reaproveitando o tom de feedback da pasta compartilhada.
 
-Código: a mesma quebra por formato. Todo formato expõe o mesmo contrato: como gera a pergunta, como avalia a resposta, como é exibido, qual é o `tier` e do que depende (imagem, áudio, item ilustrável).
+Código: a mesma quebra por formato. Todo formato expõe o mesmo contrato: como gera a pergunta, como avalia a resposta, como é exibido, em quais níveis entra e do que depende (imagem, áudio, item ilustrável).
 
-Núcleo: um registro de formatos. Rotação, filtro de tier, SM-2, persistência e envio não conhecem detalhes de nenhum formato, só consultam o registro.
-*Exemplo:* a rotação pergunta ao registro quais formatos são elegíveis para o item da vez, considerando tier e, quando o item 5 existir, imageabilidade.
+Núcleo: um registro de formatos. Rotação, filtro por nível, SM-2, persistência e envio não conhecem detalhes de nenhum formato, só consultam o registro.
+*Exemplo:* a rotação pergunta ao registro quais formatos são elegíveis para o item da vez, considerando o nível e, quando o item 5 existir, imageabilidade.
 
 Migração: formato por formato, mantendo o comportamento idêntico, começando pelo mais simples.
 
@@ -379,4 +379,4 @@ Remoção depois de confirmar que a cobertura de vocabulário não piorou. O val
 
 Limpeza, não feature. Só vale a pena junto de outra mexida na mesma área, nunca como tarefa própria.
 
-A ideia de substituto (dar o termo em inglês e pedir uma frase usando ele numa situação dada) foi coberta pelos formatos de tier 3 e 4 entregues em 09/dez. Se voltar à mesa, que nasça junto do item 8 e já no modelo de módulo isolado.
+A ideia de substituto (dar o termo em inglês e pedir uma frase usando ele numa situação dada) foi coberta pelos formatos de produção entregues em 09/dez (recall, transcrição de imagem e de áudio). Se voltar à mesa, que nasça junto do item 8 e já no modelo de módulo isolado.

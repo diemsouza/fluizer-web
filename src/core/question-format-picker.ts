@@ -1,10 +1,10 @@
-import { QuestionFormat } from "../lib/prisma";
+import { Level, QuestionFormat } from "../lib/prisma";
 import {
   AUDIO_QUESTION_FORMATS,
+  EXCLUDED_FORMATS_BY_LEVEL,
   IMAGE_QUESTION_FORMATS,
   WORD_ORDER_FORMATS,
 } from "../lib/constants";
-import { FORMAT_TIER, MIN_TIER } from "./question-tier";
 
 // image_recognition fica longe de choice no array: os dois sao de escolha e
 // nao saem em sequencia. Os formatos de audio vao no fim, fora da familia de
@@ -42,7 +42,9 @@ const AUDIO_FAMILY: QuestionFormat[] = [
 export type FormatCounts = Partial<Record<QuestionFormat, number>>;
 
 type PickOptions = {
-  currentTier: number;
+  level: Level;
+  // Formatos que o termo ja teve: a volta do termo depois do acerto troca de formato.
+  termFormats: QuestionFormat[];
   canUseImage: boolean;
   canUseAudio: boolean;
   // Desligado depois que o montar a frase caiu em fallback no mesmo item.
@@ -57,17 +59,26 @@ function getExcludedFormats(lastFormat: QuestionFormat): QuestionFormat[] {
   return family ? [...family] : [lastFormat];
 }
 
-function getTierFormats(
-  tier: number,
-  options: Omit<PickOptions, "currentTier" | "formatCounts">,
+function getLevelFormats(
+  options: Omit<PickOptions, "termFormats" | "formatCounts">,
 ): QuestionFormat[] {
+  const excludedByLevel = EXCLUDED_FORMATS_BY_LEVEL[options.level];
   return VOCABULARY_FORMATS.filter(
     (f) =>
-      FORMAT_TIER[f] === tier &&
+      !excludedByLevel.includes(f) &&
       (options.canUseImage || !IMAGE_QUESTION_FORMATS.includes(f)) &&
       (options.canUseAudio || !AUDIO_FAMILY.includes(f)) &&
       (options.canUseWordOrder || !WORD_ORDER_FORMATS.includes(f)),
   );
+}
+
+// Restricao que esvaziaria o grupo deixa de valer, em vez de travar a pergunta.
+function withoutUnlessEmpty(
+  formats: QuestionFormat[],
+  excluded: QuestionFormat[],
+): QuestionFormat[] {
+  const remaining = formats.filter((f) => !excluded.includes(f));
+  return remaining.length > 0 ? remaining : formats;
 }
 
 // Rotacao balanceada: sorteia so entre os formatos menos usados na atividade.
@@ -111,32 +122,18 @@ export function mergeFormatCounts(
   return merged;
 }
 
-function pickInTier(
-  tier: number,
-  lastFormat: QuestionFormat | null,
-  options: PickOptions,
-): QuestionFormat | null {
-  const tierFormats = getTierFormats(tier, options);
-  if (tierFormats.length === 0) return null;
-  const excluded = lastFormat ? getExcludedFormats(lastFormat) : [];
-  const remaining = tierFormats.filter((f) => !excluded.includes(f));
-  // Sem outro formato possivel no tier, repete dentro dele em vez de sair.
-  return pickLeastUsed(
-    remaining.length > 0 ? remaining : tierFormats,
-    options.formatCounts,
-  );
-}
-
-// Filtra pelo tier do termo antes da rotacao. Tier sem formato possivel
-// (ex: so midia, com midia desligada) desce um tier, nunca sobe.
+// O termo evita os formatos que ja teve, depois a familia do formato anterior,
+// e sorteia entre os menos usados. Com midia e montar a frase desligados o
+// grupo ainda tem choice, recall, recall_inverted e gap_fill.
 export function pickNextFormat(
   lastFormat: QuestionFormat | null,
   options: PickOptions,
 ): QuestionFormat {
-  for (let tier = options.currentTier; tier >= MIN_TIER; tier--) {
-    const format = pickInTier(tier, lastFormat, options);
-    if (format) return format;
-  }
-  // choice e tier 1 sem midia: o laco sempre termina antes daqui.
-  return QuestionFormat.choice;
+  const levelFormats = getLevelFormats(options);
+  const termFiltered = withoutUnlessEmpty(levelFormats, options.termFormats);
+  const sequenceFiltered = withoutUnlessEmpty(
+    termFiltered,
+    lastFormat ? getExcludedFormats(lastFormat) : [],
+  );
+  return pickLeastUsed(sequenceFiltered, options.formatCounts);
 }

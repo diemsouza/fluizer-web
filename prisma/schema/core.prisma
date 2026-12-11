@@ -255,7 +255,6 @@ model Question {
     questionType    QuestionType    @default(text) @map("question_type")
     answerType      AnswerType?     @map("answer_type")
     questionFormat  QuestionFormat? @map("question_format")
-    currentTier     Int             @default(1) @map("current_tier")
     questionOptions String[]        @map("question_options")
     attemptCount    Int             @default(0) @map("attempt_count")
     revisionCount   Int             @default(0) @map("revision_count")

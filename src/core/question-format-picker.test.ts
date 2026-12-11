@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { QuestionFormat } from "../lib/prisma";
+import { Level, QuestionFormat } from "../lib/prisma";
 import {
   FormatCounts,
   mergeFormatCounts,
   pickNextFormat,
 } from "./question-format-picker";
-import { FORMAT_TIER } from "./question-tier";
 
 // lib/prisma instancia o PrismaClient no import; os testes so precisam dos enums
 vi.mock("../lib/prisma", async () => import("../../prisma/generated/enums"));
@@ -13,6 +12,8 @@ vi.mock("../lib/prisma", async () => import("../../prisma/generated/enums"));
 const RUNS = 500;
 
 type ManyOptions = {
+  level?: Level;
+  termFormats?: QuestionFormat[];
   canUseImage?: boolean;
   canUseAudio?: boolean;
   canUseWordOrder?: boolean;
@@ -21,14 +22,14 @@ type ManyOptions = {
 
 function pickMany(
   lastFormat: QuestionFormat | null,
-  currentTier: number,
   options: ManyOptions = {},
 ): Set<QuestionFormat> {
   const picked = new Set<QuestionFormat>();
   for (let i = 0; i < RUNS; i++) {
     picked.add(
       pickNextFormat(lastFormat, {
-        currentTier,
+        level: options.level ?? Level.intermediate,
+        termFormats: options.termFormats ?? [],
         canUseImage: options.canUseImage ?? true,
         canUseAudio: options.canUseAudio ?? true,
         canUseWordOrder: options.canUseWordOrder ?? true,
@@ -39,164 +40,135 @@ function pickMany(
   return picked;
 }
 
+const ALL_FORMATS = new Set([
+  QuestionFormat.gap_fill,
+  QuestionFormat.recall,
+  QuestionFormat.image_recognition,
+  QuestionFormat.recall_inverted,
+  QuestionFormat.image_transcription,
+  QuestionFormat.choice,
+  QuestionFormat.audio_choice,
+  QuestionFormat.audio_transcription,
+  QuestionFormat.audio_translation,
+  QuestionFormat.word_order,
+  QuestionFormat.audio_word_order,
+]);
+
+const NO_MEDIA = { canUseImage: false, canUseAudio: false };
+
 describe("pickNextFormat", () => {
-  it("primeira pergunta sai do tier do termo", () => {
-    expect(pickMany(null, 1)).toEqual(
-      new Set([
-        QuestionFormat.choice,
-        QuestionFormat.image_recognition,
-        QuestionFormat.audio_choice,
-      ]),
+  it("intermediario e avancado sorteiam qualquer formato ja na primeira pergunta", () => {
+    expect(pickMany(null, { level: Level.intermediate })).toEqual(ALL_FORMATS);
+    expect(pickMany(null, { level: Level.advanced })).toEqual(ALL_FORMATS);
+  });
+
+  it("basico sorteia tudo menos transcricao e traducao de audio", () => {
+    const picked = pickMany(null, { level: Level.basic });
+    expect(picked.has(QuestionFormat.audio_transcription)).toBe(false);
+    expect(picked.has(QuestionFormat.audio_translation)).toBe(false);
+    expect(picked.size).toBe(ALL_FORMATS.size - 2);
+  });
+
+  it("termo evita os formatos que ja teve enquanto houver outro", () => {
+    const termFormats = Array.from(ALL_FORMATS).filter(
+      (f) => f !== QuestionFormat.recall && f !== QuestionFormat.gap_fill,
     );
-    expect(pickMany(null, 3)).toEqual(
-      new Set([
-        QuestionFormat.gap_fill,
-        QuestionFormat.recall,
-        QuestionFormat.audio_word_order,
-      ]),
+    expect(pickMany(null, { termFormats })).toEqual(
+      new Set([QuestionFormat.recall, QuestionFormat.gap_fill]),
     );
   });
 
-  it("nunca sai do tier quando ele tem formato possivel", () => {
-    for (const tier of [1, 2, 3, 4]) {
-      for (const last of Object.values(QuestionFormat)) {
-        for (const format of Array.from(pickMany(last, tier))) {
-          expect(FORMAT_TIER[format]).toBe(tier);
-        }
-      }
+  it("termo que ja teve todos os formatos repete entre eles", () => {
+    expect(
+      pickMany(null, { termFormats: Array.from(ALL_FORMATS) }),
+    ).toEqual(ALL_FORMATS);
+  });
+
+  it("nao repete o formato anterior", () => {
+    expect(pickMany(QuestionFormat.gap_fill).has(QuestionFormat.gap_fill)).toBe(
+      false,
+    );
+  });
+
+  it("choice e image_recognition nunca saem em sequencia", () => {
+    const afterChoice = pickMany(QuestionFormat.choice);
+    expect(afterChoice.has(QuestionFormat.image_recognition)).toBe(false);
+    const afterImage = pickMany(QuestionFormat.image_recognition);
+    expect(afterImage.has(QuestionFormat.choice)).toBe(false);
+  });
+
+  it("dois formatos de audio nunca saem em sequencia", () => {
+    const audio = [
+      QuestionFormat.audio_choice,
+      QuestionFormat.audio_transcription,
+      QuestionFormat.audio_translation,
+      QuestionFormat.audio_word_order,
+    ];
+    for (const last of audio) {
+      const picked = pickMany(last);
+      for (const format of audio) expect(picked.has(format)).toBe(false);
     }
   });
 
-  it("nao repete o formato anterior quando o tier tem outro", () => {
-    expect(pickMany(QuestionFormat.gap_fill, 3)).toEqual(
-      new Set([QuestionFormat.recall, QuestionFormat.audio_word_order]),
+  it("restricao de sequencia cede quando o termo so tem formatos da familia", () => {
+    const termFormats = Array.from(ALL_FORMATS).filter(
+      (f) => f !== QuestionFormat.choice,
     );
-    expect(pickMany(QuestionFormat.recall_inverted, 2)).toEqual(
-      new Set([QuestionFormat.audio_translation, QuestionFormat.word_order]),
-    );
-  });
-
-  it("sem outro formato no tier, repete dentro dele", () => {
-    expect(
-      pickMany(QuestionFormat.choice, 1, {
-        canUseImage: false,
-        canUseAudio: false,
-      }),
-    ).toEqual(new Set([QuestionFormat.choice]));
-  });
-
-  it("depois de choice, tier 1 (familia de escolha inteira) repete dentro dele", () => {
-    const picked = pickMany(QuestionFormat.choice, 1);
-    for (const format of Array.from(picked)) expect(FORMAT_TIER[format]).toBe(1);
-  });
-
-  it("dois formatos de audio nunca saem em sequencia quando sobra outro", () => {
-    expect(pickMany(QuestionFormat.audio_transcription, 2)).toEqual(
-      new Set([QuestionFormat.recall_inverted, QuestionFormat.word_order]),
-    );
-  });
-
-  it("sem midia, tier 1 e so choice e tier 2 e recall_inverted e word_order", () => {
-    const noMedia = { canUseImage: false, canUseAudio: false };
-    expect(pickMany(QuestionFormat.gap_fill, 1, noMedia)).toEqual(
+    expect(pickMany(QuestionFormat.image_recognition, { termFormats })).toEqual(
       new Set([QuestionFormat.choice]),
     );
-    expect(pickMany(QuestionFormat.gap_fill, 2, noMedia)).toEqual(
-      new Set([QuestionFormat.recall_inverted, QuestionFormat.word_order]),
-    );
   });
 
-  it("word_order desligado depois do fallback cai no outro formato do tier 2", () => {
-    const fallback = {
-      canUseImage: false,
-      canUseAudio: false,
-      canUseWordOrder: false,
-    };
-    expect(pickMany(QuestionFormat.gap_fill, 2, fallback)).toEqual(
-      new Set([QuestionFormat.recall_inverted]),
-    );
-  });
-
-  it("tier sem formato possivel desce um tier, nunca sobe", () => {
-    const noMedia = { canUseImage: false, canUseAudio: false };
-    expect(pickMany(QuestionFormat.choice, 4, noMedia)).toEqual(
-      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
-    );
-  });
-
-  it("formato anterior de outro tier nao restringe o grupo", () => {
-    expect(pickMany(QuestionFormat.choice, 3)).toEqual(
+  it("sem midia nem montar a frase, sobram os formatos de texto", () => {
+    const fallback = { ...NO_MEDIA, canUseWordOrder: false };
+    expect(pickMany(null, { level: Level.basic, ...fallback })).toEqual(
       new Set([
         QuestionFormat.gap_fill,
         QuestionFormat.recall,
-        QuestionFormat.audio_word_order,
+        QuestionFormat.recall_inverted,
+        QuestionFormat.choice,
       ]),
     );
   });
 
-  it("audio_word_order e da familia de audio: nunca depois de outro audio", () => {
-    expect(pickMany(QuestionFormat.audio_translation, 3)).toEqual(
-      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
-    );
-    expect(pickMany(QuestionFormat.audio_word_order, 2)).toEqual(
-      new Set([QuestionFormat.recall_inverted, QuestionFormat.word_order]),
-    );
+  it("audio_word_order some com audio desligado ou depois do fallback", () => {
+    expect(
+      pickMany(null, { canUseAudio: false }).has(QuestionFormat.audio_word_order),
+    ).toBe(false);
+    expect(
+      pickMany(null, { canUseWordOrder: false }).has(
+        QuestionFormat.audio_word_order,
+      ),
+    ).toBe(false);
   });
 
-  it("audio_choice e o audio do tier 1, fora da familia de escolha", () => {
-    expect(pickMany(QuestionFormat.choice, 1)).toEqual(
-      new Set([QuestionFormat.audio_choice]),
+  it("sorteia so entre os menos usados", () => {
+    const formatCounts: FormatCounts = Object.fromEntries(
+      Array.from(ALL_FORMATS).map((f) => [f, f === QuestionFormat.recall ? 0 : 1]),
     );
-    expect(pickMany(QuestionFormat.image_recognition, 1)).toEqual(
-      new Set([QuestionFormat.audio_choice]),
+    expect(pickMany(null, { formatCounts })).toEqual(
+      new Set([QuestionFormat.recall]),
     );
-    expect(pickMany(QuestionFormat.audio_choice, 1)).toEqual(
-      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
-    );
-  });
-
-  it("audio_choice nunca sai depois de outro audio nem com audio desligado", () => {
-    expect(pickMany(QuestionFormat.audio_translation, 1)).toEqual(
-      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
-    );
-    expect(pickMany(null, 1, { canUseAudio: false })).toEqual(
-      new Set([QuestionFormat.choice, QuestionFormat.image_recognition]),
-    );
-  });
-
-  it("audio_word_order sai com audio desligado ou depois do fallback", () => {
-    const noAudio = { canUseAudio: false };
-    expect(pickMany(null, 3, noAudio)).toEqual(
-      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
-    );
-    const fallback = { canUseAudio: true, canUseWordOrder: false };
-    expect(pickMany(null, 3, fallback)).toEqual(
-      new Set([QuestionFormat.gap_fill, QuestionFormat.recall]),
-    );
-  });
-
-  it("sorteia so entre os menos usados do tier", () => {
-    const picked = pickMany(QuestionFormat.choice, 3, {
-      formatCounts: { gap_fill: 2, recall: 0, audio_word_order: 1 },
-    });
-    expect(picked).toEqual(new Set([QuestionFormat.recall]));
   });
 
   it("tentativa de midia que caiu em fallback conta como aparicao", () => {
-    const counts = mergeFormatCounts(
-      { recall_inverted: 1, word_order: 1 },
-      { audio_translation: 2, word_order: 1 },
+    const formatCounts = mergeFormatCounts(
+      { recall_inverted: 1, choice: 1 },
+      { recall: 1 },
     );
-    expect(pickMany(null, 2, { formatCounts: counts })).toEqual(
-      new Set([QuestionFormat.recall_inverted]),
-    );
+    expect(
+      pickMany(null, {
+        level: Level.basic,
+        ...NO_MEDIA,
+        canUseWordOrder: false,
+        formatCounts,
+      }),
+    ).toEqual(new Set([QuestionFormat.gap_fill]));
   });
 
   it("nunca sorteia scenario, desativado no sorteio", () => {
-    for (const tier of [1, 2, 3, 4]) {
-      for (const last of Object.values(QuestionFormat)) {
-        expect(pickMany(last, tier).has(QuestionFormat.scenario)).toBe(false);
-      }
+    for (const last of Object.values(QuestionFormat)) {
+      expect(pickMany(last).has(QuestionFormat.scenario)).toBe(false);
     }
   });
 });

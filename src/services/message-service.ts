@@ -120,7 +120,6 @@ import {
   resolveWordOrderIds,
 } from "../core/word-order";
 import { evaluateAudioChoice } from "../core/audio-choice";
-import { getNextTier } from "../core/question-tier";
 import {
   applyImageMismatch,
   applyQuestionMismatch,
@@ -1104,11 +1103,6 @@ export async function handleIncomingMessage(
               );
               const isRealRevision =
                 pendingQuestion.attemptCount > 0 && sm2 !== null;
-              const nextTier = getNextTier(
-                pendingQuestion.currentTier,
-                evalStatus,
-                activeActivity.userLevel,
-              );
               const eligibleBefore = await countSm2EligibleQuestionsByUser(
                 user.id,
               );
@@ -1161,13 +1155,12 @@ export async function handleIncomingMessage(
                 ),
                 metadata: clearLanguageBlockCount(scoreMetadata),
                 score: computeQuestionScore(scoreMetadata),
-                currentTier: nextTier,
-                // Imagem ou enunciado que nao leva ao termo e descartado, e tier
-                // novo pede formato do tier: o proximo envio regenera. Erro e
-                // parcial mantem o tier e reenviam a mesma pergunta, sem LLM.
+                // Imagem ou enunciado que nao leva ao termo e descartado, e o
+                // acerto troca o formato na volta do termo: o proximo envio
+                // regenera. Erro e parcial reenviam a mesma pergunta, sem LLM.
                 ...(isImageMismatch ||
                 isQuestionMismatch ||
-                nextTier !== pendingQuestion.currentTier
+                evalStatus === "right"
                   ? { regenerate: true }
                   : {}),
               });

@@ -1074,3 +1074,14 @@ Data: 2026-12-08
 - **Opções validadas antes do TTS.** Sem 4 opções distintas com a correta entre elas, fallback (`invalid_options`) sem gerar áudio.
 - **Player sem mudança.** Mesmo card de áudio dos outros formatos (horário no player, ícone de fone no cabeçalho); as opções vêm embaixo, sem horário repetido.
 - **WhatsApp.** Mensagem com áudio sai só como áudio, sem texto nem opções, como já acontece no `audio_word_order`. Pendente para quando a prática voltar ao WhatsApp.
+
+## Formatos por nível, troca de formato no acerto (fim do tier)
+
+Data: 2026-12-10
+
+- **Caso.** Com o tier por termo, todo termo novo nascia no piso do nível e só via os formatos daquele tier. No básico a primeira rodada inteira saía em choice, reconhecimento por imagem e ouvir e escolher, e os outros formatos só apareciam quando o termo voltava depois de um acerto. Repetitivo e limitado.
+- **Nível só tira formato.** `EXCLUDED_FORMATS_BY_LEVEL` (`constants.ts`): o básico fica sem `audio_transcription` e `audio_translation`; intermediário e avançado usam todos. A dificuldade vem do bloco do nível em cada `prompts/examples/<format>.md`, não do formato.
+- **Variedade pelo termo.** `pickNextFormat` recebe `termFormats` (formato atual + `QuestionSnapshot` da pergunta, `findQuestionSnapshotFormats`) e evita os que o termo já teve. Cada restrição (formatos do termo, família do anterior) cede se esvaziar o grupo, em vez de travar.
+- **Acerto regenera, erro repete.** `regenerate` liga em todo `right`. Erro e parcial seguem reenviando a mesma pergunta sem LLM: tentar de novo a mesma é o que fixa, e não custa geração. Custo novo: uma geração por acerto que volta pelo SM-2.
+- **Sequência pela atividade.** Na regeneração, o formato anterior passa a ser o da última pergunta enviada (`loadLastFormat`), não o da própria pergunta, que já entra em `termFormats`.
+- **Coluna removida.** `Question.currentTier` e `src/core/question-tier.ts` saíram. `QuestionSnapshot.snapshotData` antigo ainda traz o campo, sem leitura.
