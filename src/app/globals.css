@@ -247,6 +247,45 @@
     }
   }
 
+  /* O preflight so da a mao para button e [role=button]; itens de select,
+     menu, abas e afins ficavam com a seta. Classe cursor-* no componente vence. */
+  :is(
+      [role="option"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="tab"],
+      [role="switch"],
+      [role="checkbox"],
+      [role="radio"],
+      summary,
+      select,
+      label[for]
+    ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+
+  @media (hover: none) {
+    /* Segurar o dedo no botao seleciona o texto e abre o menu de copiar.
+       Link fica fora do user-select para nao quebrar a copia de texto corrido. */
+    :is(
+        button,
+        [role="button"],
+        [role="menuitem"],
+        [role="tab"],
+        [role="option"],
+        label[for]
+      ) {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    a[href] {
+      -webkit-touch-callout: none;
+    }
+  }
+
   .glass-effect {
     @apply bg-white/30 backdrop-blur-md dark:bg-black/30;
   }

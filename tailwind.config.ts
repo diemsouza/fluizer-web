@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 export default {
   darkMode: ["class"],
@@ -9,9 +10,6 @@ export default {
     "./src/**/*.{ts,tsx}",
   ],
   prefix: "",
-  future: {
-    hoverOnlyWhenSupported: true,
-  },
   theme: {
     container: {
       center: true,
@@ -177,5 +175,13 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
+  plugins: [
+    require("tailwindcss-animate"),
+    require("@tailwindcss/typography"),
+    // Hover real so com mouse (evita o hover grudado do iOS) e o mesmo estilo
+    // no :active, que e o retorno visual do toque no celular.
+    plugin(({ addVariant }) => {
+      addVariant("hover", ["@media (hover: hover) { &:hover }", "&:active"]);
+    }),
+  ],
 } satisfies Config;

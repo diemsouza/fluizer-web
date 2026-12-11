@@ -27,13 +27,13 @@ export function NewActivityLevelSelect({
       disabled={disabled}
     >
       <SelectTrigger
-        className="h-control w-auto shrink-0 gap-2 rounded-control max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:content-center max-sm:gap-x-3 max-sm:gap-y-0 max-sm:py-1 sm:min-w-[10rem] max-sm:[&>svg]:col-start-2 max-sm:[&>svg]:row-span-2 max-sm:[&>svg]:row-start-1"
+        className="grid h-control w-auto shrink-0 grid-cols-[1fr_auto] content-center gap-x-3 gap-y-0 rounded-control py-1 [&>svg]:col-start-2 [&>svg]:row-span-2 [&>svg]:row-start-1"
         aria-label={t("level_label")}
       >
-        <span className="text-left text-muted-foreground max-sm:col-start-1 max-sm:text-caption max-sm:leading-tight">
+        <span className="col-start-1 text-left text-caption leading-tight text-muted-foreground">
           {t("level_label")}
         </span>
-        <span className="flex-1 text-left font-semibold max-sm:col-start-1 max-sm:leading-tight">
+        <span className="col-start-1 text-left font-semibold leading-tight">
           {t(`levels.${value}`)}
         </span>
       </SelectTrigger>

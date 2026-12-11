@@ -175,13 +175,15 @@ export function NewActivityDomainStep({
             <button
               type="button"
               onClick={() => setIsFocusOpen(true)}
-              className="flex h-touch min-w-0 items-center gap-2 whitespace-nowrap rounded-control border border-input bg-background px-3 text-sm"
+              className="grid h-control min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center gap-x-3 whitespace-nowrap rounded-control border border-input bg-background px-3 py-1 text-base transition-colors hover:bg-accent"
             >
-              <span className="text-muted-foreground">{t("focus_label")}</span>
-              <span className="truncate font-semibold">
+              <span className="col-start-1 text-left text-caption leading-tight text-muted-foreground">
+                {t("focus_label")}
+              </span>
+              <span className="col-start-1 truncate text-left font-semibold leading-tight">
                 {formatFocusSummary(focusKeys, t("focus_general"))}
               </span>
-              <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+              <ChevronDown className="col-start-2 row-span-2 row-start-1 h-4 w-4 opacity-50" />
             </button>
           }
         />
