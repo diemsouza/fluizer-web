@@ -5,6 +5,12 @@ import { parseClientCommand } from "@/src/core/client-command";
 import { readQuestionRating } from "@/src/core/question-rating";
 import { DOUBT_LAST_INTENT } from "@/src/core/doubt";
 import {
+  PROGRESS_IMAGE_HEIGHT,
+  PROGRESS_IMAGE_WIDTH,
+  progressImageUrl,
+  readProgressMilestone,
+} from "@/src/core/activity-progress";
+import {
   ACTIVITY_READY_IMAGE_HEIGHT,
   ACTIVITY_READY_IMAGE_WIDTH,
   activityReadyImageUrl,
@@ -53,6 +59,26 @@ function formatTime(date: Date): string {
 function parsePgTimestamp(value: string): Date {
   const hasTimezone = /[Zz]|[+-]\d\d:?\d\d$/.test(value);
   return new Date(hasTimezone ? value : `${value}Z`);
+}
+
+type StaticImage = { url: string; width: number; height: number };
+
+function readStaticImage(metadata: unknown): StaticImage | null {
+  const activityReadyDomain = readActivityReadyDomain(metadata);
+  if (activityReadyDomain) {
+    return {
+      url: activityReadyImageUrl(activityReadyDomain),
+      width: ACTIVITY_READY_IMAGE_WIDTH,
+      height: ACTIVITY_READY_IMAGE_HEIGHT,
+    };
+  }
+  const progressMilestone = readProgressMilestone(metadata);
+  if (!progressMilestone) return null;
+  return {
+    url: progressImageUrl(progressMilestone),
+    width: PROGRESS_IMAGE_WIDTH,
+    height: PROGRESS_IMAGE_HEIGHT,
+  };
 }
 
 export function buildMediaUrl(
@@ -163,17 +189,17 @@ function buildMessage(
     };
   }
 
-  const activityReadyDomain = readActivityReadyDomain(row.metadata);
-  if (from === "bot" && activityReadyDomain) {
+  const staticImage = readStaticImage(row.metadata);
+  if (from === "bot" && staticImage) {
     return {
       id: row.id,
       from,
       time,
       date,
       type: "image",
-      imageUrl: activityReadyImageUrl(activityReadyDomain),
-      imageWidth: ACTIVITY_READY_IMAGE_WIDTH,
-      imageHeight: ACTIVITY_READY_IMAGE_HEIGHT,
+      imageUrl: staticImage.url,
+      imageWidth: staticImage.width,
+      imageHeight: staticImage.height,
       caption: row.content,
       externalId: row.externalId ?? undefined,
     };

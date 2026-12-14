@@ -36,6 +36,7 @@ import {
   formatActivityStart,
   formatFirstQuestionFailed,
   formatDocProcessingTimedOut,
+  formatFirstRoundEnd,
 } from "../core/formatters";
 import { canPractice } from "../core/access";
 import {
@@ -332,13 +333,7 @@ async function trySendFirstQuestion(
 //       return null;
 //     }
 //
-//     await completeRoundZero(
-//       activity.id,
-//       activity.userId,
-//       today,
-//       activity.intervalMinutes,
-//       channel,
-//     );
+//     await completeRoundZero(activity, today, channel);
 //   }
 //
 //   return findNextGeneralQuestion(activity.id, lastId);
@@ -894,18 +889,24 @@ export async function isRoundPoolExhausted(
 }
 
 export async function completeRoundZero(
-  activityId: string,
-  userId: string,
+  activity: Pick<
+    Activity,
+    "id" | "userId" | "intervalMinutes" | "completedAt"
+  >,
   today: Date,
-  intervalMinutes: number,
   channel: MessageChannel,
   replyToMessageId?: string,
 ): Promise<void> {
+  const { id: activityId, userId, intervalMinutes } = activity;
+  // completedAt marca o primeiro fechamento da rodada; lista que ganha termos
+  // reabre e fecha de novo, sem repetir o aviso de fim (Product-Rules Secao 2).
+  const isFirstCompletion = activity.completedAt === null;
   await updateActivity(activityId, userId, {
     roundCompleted: true,
     waitingUser: false,
     nextMessageAt: new Date(Date.now() + intervalMinutes * 60 * 1000),
     lastQuestionId: null,
+    ...(isFirstCompletion ? { completedAt: new Date() } : {}),
   });
 
   await channel.notifyTyping(userId, { replyToMessageId });
@@ -917,6 +918,19 @@ export async function completeRoundZero(
     activityId,
     message: msg,
     intent: "practice_complete",
+    today,
+  });
+  if (!isFirstCompletion) return;
+
+  await waitBeforeSend(channel, userId, DEFAULT_MESSAGE_INTERVAL_SEC * 1000, {
+    replyToMessageId,
+  });
+  await sendAndSaveMessage({
+    channel,
+    userId,
+    activityId,
+    message: formatFirstRoundEnd(),
+    intent: "progress_milestone",
     today,
   });
 }

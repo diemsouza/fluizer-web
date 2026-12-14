@@ -122,7 +122,7 @@ Quando todas as perguntas forem respondidas ao menos uma vez, o sistema avisa e 
 1. Perguntas elegíveis pelo SM-2
 2. Erradas e parciais primeiro, depois certas
 
-Sem critério de encerramento, loop infinito natural.
+Sem critério de encerramento, loop infinito natural. Para os marcos de progresso, a primeira passada por cada item dentro da revisão conta como a segunda rodada (ver "Marcos de progresso").
 
 ### Conclusão da primeira rodada
 
@@ -137,6 +137,20 @@ Com score abaixo da aprovação (`ACTIVITY_ELIGIBLE_SCORE`), a última linha gan
 **Camada de imagem (gauge de score):** junto do texto vai uma imagem, um mostrador circular (anel que fecha conforme a nota, sem ponteiro) com o score da atividade nesse momento (escala 0 a 10, Seção 6.3, só o número, sem percentual, para não competir com o percentual de acerto do texto) e uma marca no anel na nota de aprovação (`ACTIVITY_ELIGIBLE_SCORE`). Sem comparação: a revisão contínua não tem marco de encerramento, só a primeira rodada tem esse ponto. Gerado por template, sem IA.
 
 O score aparece também no texto do resumo, como número solto, não só dentro da imagem. A imagem é suprimida (resumo vai só como texto) quando o pool da atividade tem menos de 5 perguntas geradas: pouco dado, o gauge não tem valor de leitura. Falha na geração também degrada para texto puro, nunca atrasa nem bloqueia o texto.
+
+### Marcos de progresso
+
+O usuário responde ao longo de vários dias sem noção de quanto falta, e a volta dos mesmos termos depois da primeira rodada parece erro em vez de método. Três avisos fixos, sem IA, marcam o percurso. A atividade tem duas rodadas sobre o mesmo conjunto de itens: a primeira rodada e a revisão (a primeira passada por cada item depois que a primeira rodada fecha). O total de cada rodada é o tamanho do pool, conhecido na criação da atividade.
+
+- **Metade da primeira rodada:** "Metade do caminho. Você respondeu {x} de {total}, nessa primeira rodada." Com imagem.
+- **Fim da primeira rodada:** "🔁 Primeira rodada fechada. Agora os mesmos termos voltam em outros formatos, porque reconhecer é fácil, mas usar é o que fixa." Sem imagem, logo depois do resumo da conclusão da primeira rodada.
+- **Metade da revisão:** "Reta final. Você já revisou {x} de {total}, falta pouco para completar." Com imagem.
+- **Contador só de ocorrência base:** na primeira rodada conta a primeira resposta de cada item; na revisão, a primeira resposta de cada item depois do fechamento da primeira rodada. Repetição espaçada (SM-2) e reenvio depois de erro ou parcial não entram na conta: são o mesmo item voltando, e contar cada volta faria o número andar sem o usuário avançar no conjunto.
+- **Metade** é o primeiro inteiro igual ou acima de total / 2 (13 de 25). O aviso sai na resposta que leva o contador exatamente a esse número.
+- **Mínimo:** os dois avisos de metade só aparecem quando a rodada tem mais de 10 itens (`PROGRESS_HALF_MIN_TOTAL`). Numa lista curta a metade chega logo e o aviso não informa nada. O aviso de fim da primeira rodada aparece sempre.
+- **Uma vez por atividade:** cada aviso dispara uma vez. Reabrir o chat não repete. Se uma lista ganha termos e a primeira rodada reabre e fecha de novo, o aviso de fim não volta.
+- **Entrega:** sai na mesma leva do feedback da resposta que cruzou o marco, sem parar o fluxo nem pedir clique: depois do bloco completo de feedback (avaliação, áudio de feedback, dica, "Revisão em dia") e antes da próxima mensagem da sequência. O aviso de fim acompanha o resumo da conclusão, que sai no Continuar ou junto do feedback quando o limite diário encerra a sessão (Seção 8.2).
+- **Imagem:** ilustração fixa, mesmo personagem nas duas, sem texto dentro (o número fica na mensagem). Só na web; no WhatsApp vai só o texto.
 
 ### Revisão em dia
 

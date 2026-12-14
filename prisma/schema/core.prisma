@@ -283,6 +283,7 @@ model Question {
     metadata        Json?           @map("metadata")
     answeredAt      DateTime?       @map("answered_at")
     ratedAt         DateTime?       @map("rated_at")
+    reviewedAt      DateTime?       @map("reviewed_at")
     rating          Boolean?        @map("rating")
     ratingKind      QuestionRatingKind? @map("rating_kind")
     ratingNote      String?         @map("rating_note") @db.Text

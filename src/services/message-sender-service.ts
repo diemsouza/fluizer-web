@@ -42,13 +42,27 @@ function resolveMessageMedia(
 function buildMessageMetadata(
   message: FormattedMessage,
 ):
-  | { activityReadyDomain?: string; questionFormat?: string; questionBody?: string }
+  | {
+      activityReadyDomain?: string;
+      progressMilestone?: string;
+      questionFormat?: string;
+      questionBody?: string;
+    }
   | undefined {
-  const { activityReadyDomain, questionFormat, questionBody } = message;
+  const { activityReadyDomain, progressMilestone, questionFormat, questionBody } =
+    message;
   const hasQuestionBody = questionBody !== undefined;
-  if (!activityReadyDomain && !questionFormat && !hasQuestionBody) return undefined;
+  if (
+    !activityReadyDomain &&
+    !progressMilestone &&
+    !questionFormat &&
+    !hasQuestionBody
+  ) {
+    return undefined;
+  }
   return {
     ...(activityReadyDomain && { activityReadyDomain }),
+    ...(progressMilestone && { progressMilestone }),
     ...(questionFormat && { questionFormat }),
     ...(hasQuestionBody && { questionBody }),
   };

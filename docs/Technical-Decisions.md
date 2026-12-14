@@ -1085,3 +1085,13 @@ Data: 2026-12-10
 - **Acerto regenera, erro repete.** `regenerate` liga em todo `right`. Erro e parcial seguem reenviando a mesma pergunta sem LLM: tentar de novo a mesma é o que fixa, e não custa geração. Custo novo: uma geração por acerto que volta pelo SM-2.
 - **Sequência pela atividade.** Na regeneração, o formato anterior passa a ser o da última pergunta enviada (`loadLastFormat`), não o da própria pergunta, que já entra em `termFormats`.
 - **Coluna removida.** `Question.currentTier` e `src/core/question-tier.ts` saíram. `QuestionSnapshot.snapshotData` antigo ainda traz o campo, sem leitura.
+
+## Marcos de progresso na atividade
+
+Data: 2026-12-14
+
+- **Contador por count, sem flag de envio.** A metade dispara na resposta em que o count chega a `Math.ceil(total / 2)`. O count só sobe de 1 em 1 e só na ocorrência base, então a igualdade acontece uma vez por rodada e reabrir o chat não repete nada. Total é `Activity.questionLimit`.
+- **Rodada 1 sem coluna nova.** Existe uma `Question` por item e todo reenvio (SM-2, erro, regeneração) cai na mesma linha. A resposta com `attemptCount === 0` é a base, e o count é das perguntas com `attemptCount > 0`.
+- **Revisão com `Question.reviewedAt`.** Gravado na primeira resposta do item com `roundCompleted`, e o count é das perguntas com o campo preenchido. `revision_count` não serve: sobe só quando o item volta pelo SM-2, o que já acontece dentro da rodada 1 se ela passar de um dia, e não sobe no reenvio comum da revisão. Um corte por data com snapshots também foi descartado, porque deixava a regra difícil de ler. Sem backfill: atividade que já estava em revisão começa a contar do zero.
+- **Fim da rodada travado por `Activity.completedAt`.** A coluna existia sem uso e passa a marcar o primeiro fechamento da rodada. Lista que ganha termos reabre e fecha a rodada de novo, e o aviso não se repete. O resumo 📊 continua saindo a cada fechamento, como antes.
+- **Imagem estática, mesmo caminho do "Tudo pronto!".** `Message.metadata.progressMilestone`, URL resolvida em `map-messages.ts`, `public/images/progress/<marco>.webp` (1280x640, 2:1, larga sem virar tira na bolha). WhatsApp só o texto. As imagens saem de `scripts/generate-progress-images.ts`, que chama `requestImage` direto porque `buildImagePrompt` anexa o estilo de foto realista; o personagem e a paleta vão em um bloco fixo igual nas duas cenas, já que a API de geração não recebe imagem de referência.

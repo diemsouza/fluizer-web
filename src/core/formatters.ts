@@ -28,14 +28,21 @@ import type {
 import type { GeneratedDocMetadata } from "../types/domain";
 import type { EngagementReminder } from "./engagement-reminder";
 import { buildActivityReadyText } from "./activity-ready";
+import type { ProgressImageMilestone } from "./activity-progress";
 import type { AnswerLanguage } from "./answer-language";
 import { isDomainId } from "./activity-request";
 import { isTermInAnswer } from "./eval-tip";
 import { ACTIVITY_ELIGIBLE_SCORE } from "../lib/activity-score";
+import { createTranslator } from "next-intl";
 import ptMessages from "../locales/pt.json";
 
 // Envio roda fora do contexto de request (after, fila), sem next-intl.
 const ACTIVITY_READY_COPY = ptMessages.app.activity_ready;
+const tProgressMilestone = createTranslator({
+  locale: "pt",
+  messages: ptMessages,
+  namespace: "app.progress_milestone",
+});
 const ACTIVITY_UNTITLED = ptMessages.app.common.activity_untitled;
 
 export function formatOnboardingMsg1(): FormattedMessage {
@@ -384,6 +391,22 @@ export function formatDailyPracticeLimitReached(): FormattedMessage {
 
 export function formatReviewUpToDate(): FormattedMessage {
   return { text: "✅ Revisão em dia. Continue praticando." };
+}
+
+export function formatProgressMilestone(params: {
+  milestone: ProgressImageMilestone;
+  answered: number;
+  total: number;
+}): FormattedMessage {
+  const { milestone, answered, total } = params;
+  return {
+    text: tProgressMilestone(milestone, { x: answered, total }),
+    progressMilestone: milestone,
+  };
+}
+
+export function formatFirstRoundEnd(): FormattedMessage {
+  return { text: tProgressMilestone("first_round_end") };
 }
 
 export function formatPauseSuccess(title: string): FormattedMessage {

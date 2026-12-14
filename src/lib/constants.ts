@@ -100,6 +100,9 @@ export const ANSWER_SIDE_BY_FORMAT: Record<
 };
 
 export const MAX_ACTIVITY_QUESTIONS = 25;
+// Avisos de metade da rodada so com mais itens que isso: numa lista curta
+// a metade chega logo e o aviso nao informa nada (Product-Rules Secao 2).
+export const PROGRESS_HALF_MIN_TOTAL = 10;
 
 export const LIST_MIN_ITEMS = 5;
 export const LIST_MAX_ITEMS = 50;

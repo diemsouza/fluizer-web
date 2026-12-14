@@ -136,6 +136,24 @@ export async function countSm2EligibleQuestions(
   });
 }
 
+export async function countAnsweredQuestions(
+  activityId: string,
+  userId: string,
+): Promise<number> {
+  return prisma.question.count({
+    where: { activityId, userId, deletedAt: null, attemptCount: { gt: 0 } },
+  });
+}
+
+export async function countReviewedQuestions(
+  activityId: string,
+  userId: string,
+): Promise<number> {
+  return prisma.question.count({
+    where: { activityId, userId, deletedAt: null, reviewedAt: { not: null } },
+  });
+}
+
 export async function countSm2EligibleQuestionsByUser(
   userId: string,
 ): Promise<number> {
@@ -393,6 +411,7 @@ export async function updateQuestion(
     status?: Exclude<QuestionStatus, "pending">;
     answer?: string;
     answeredAt?: Date;
+    reviewedAt?: Date;
     attemptCount?: number;
     revisionCount?: number;
     wrongCount?: number;

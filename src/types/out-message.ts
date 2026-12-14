@@ -1,5 +1,6 @@
 import type { DomainId } from "../lib/constants";
 import type { QuestionFormat } from "../lib/prisma";
+import type { ProgressImageMilestone } from "../core/activity-progress";
 
 export type FormattedMessageButton = {
   id: string;
@@ -19,6 +20,8 @@ export type FormattedMessage = {
   imageMediaId?: string;
   // Imagem fixa do objetivo: asset estatico, sem Media. So a web mostra.
   activityReadyDomain?: DomainId;
+  // Imagem fixa do marco de progresso: asset estatico, sem Media. So a web mostra.
+  progressMilestone?: ProgressImageMilestone;
   // Formato da pergunta: so a web le, para o cabecalho do card.
   questionFormat?: QuestionFormat;
   // Pergunta sem o trecho deterministico que o cabecalho ja diz (enunciado

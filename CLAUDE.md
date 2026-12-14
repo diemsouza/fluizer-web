@@ -115,6 +115,8 @@ Upload -> `POST /api/queue/process-doc` -> `process-doc-service` -> `llm.vendor.
 
 **Comandos:** todo comando comeca com `/` (`resolveCommand`); sem barra e texto comum e voz nunca e comando. Botoes do chat enviam `/` + rotulo.
 
+**Marcos de progresso:** tres avisos fixos sem LLM (`app.progress_milestone` no pt.json). Metades por `resolveHalfMilestone` (`src/core/activity-progress.ts`): o count chega exatamente a `Math.ceil(questionLimit / 2)` e `questionLimit > PROGRESS_HALF_MIN_TOTAL`, sem flag de envio. Rodada 1 conta `attemptCount > 0` (`countAnsweredQuestions`); revisao conta `Question.reviewedAt`, gravado na primeira resposta do item com `roundCompleted` (`countReviewedQuestions`); `resolveProgressRound` decide se a resposta e base. `resolveAnswerMilestone` (`activity-progress-service.ts`) roda depois do `updateQuestion` da avaliacao e a mensagem sai em `message-service.ts` logo depois do "Revisao em dia", nos quatro ramos. Fim da rodada: `completeRoundZero` manda `formatFirstRoundEnd` depois do resumo so quando `Activity.completedAt` e nulo, e grava ele. Imagem estatica como no "Tudo pronto!": `FormattedMessage.progressMilestone` -> `Message.metadata.progressMilestone` -> `readStaticImage` em `map-messages.ts`, arquivo em `public/images/progress/<marco>.webp` (1280x640); candidatas por `npx tsx scripts/generate-progress-images.ts`, depois `--pick first_round_half=2 review_half=1`. Ver Product-Rules Secao 2.
+
 **Cadencia de pratica:**
 Vercel Cron bate em `/api/cron/activity` a cada intervalo; `activity-cron.service` envia a proxima pergunta pendente via WhatsApp.
 
@@ -135,9 +137,9 @@ Vercel Cron bate em `/api/cron/activity` a cada intervalo; `activity-cron.servic
 | `User`         | Conta e identidade; `phone` (unico, formato `normalizePhoneToWaId`), `email` (unico, minusculas), pelo menos um dos dois (CHECK no banco), `planCode`, `planStatus`, `planExpiresAt` |
 | `Subscription` | Pagamento (1:N com User, mais recente = atual); nunca lido para liberar acesso, que fica no `User` |
 | `Doc`          | Material enviado; `rawContent`, `contentData` (lista de `ContentItem`, `src/core/content-data.ts`; `content` e texto legado sem leitura, sai no proximo deploy), `docType`, `level`, `status` |
-| `Question`     | Pergunta gerada, so o estado atual; `contentItemId` (item de `Doc.contentData`, sem FK), `questionFormat`, `answerKeys`, `questionOptions`, `status`, `revisionCount`, `answeredAt`, `ratedAt`, `rating` (true like, false dislike, null sem avaliacao), `ratingKind`, `ratingNote`, `regenerate` |
+| `Question`     | Pergunta gerada, so o estado atual; `contentItemId` (item de `Doc.contentData`, sem FK), `questionFormat`, `answerKeys`, `questionOptions`, `status`, `revisionCount`, `answeredAt`, `reviewedAt` (primeira resposta do item na revisao, marcos de progresso), `ratedAt`, `rating` (true like, false dislike, null sem avaliacao), `ratingKind`, `ratingNote`, `regenerate` |
 | `QuestionSnapshot` | Tentativa encerrada de uma `Question`, gravada por `reopenQuestion` no reenvio; `questionId`, `userId`, `activityId`, `answeredAt`, `questionFormat`, `status`, `rating`, `snapshotData` (linha inteira da epoca, com `ratedAt`, `ratingKind` e `ratingNote`) |
-| `Activity`     | Sessao de pratica por `[userId, docId, date]`; `nextMessageAt`, cadencia              |
+| `Activity`     | Sessao de pratica por `[userId, docId, date]`; `nextMessageAt`, cadencia; `completedAt` = primeiro fechamento da primeira rodada |
 | `WeeklyReport` | Relatorio semanal enviado aos domingos                                                |
 | `Message`      | Historico de mensagens WhatsApp; ligado a `Activity`; `parentId` liga mensagem de thread (duvida) a mensagem de origem |
 | `LlmUsage`     | Contabilidade de tokens por chamada (provider, model, tipo de uso)                    |

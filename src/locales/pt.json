@@ -47,6 +47,11 @@
     }
   },
   "app": {
+    "progress_milestone": {
+      "first_round_half": "Metade do caminho. Você já respondeu {x} de {total} nessa primeira rodada.",
+      "first_round_end": "🔁 Primeira rodada fechada. Agora os mesmos termos voltam em outros formatos, porque reconhecer é fácil, mas usar é o que fixa.",
+      "review_half": "Reta final. Você já revisou {x} de {total}, falta pouco para completar."
+    },
     "activity_ready": {
       "headline": "Tudo pronto!",
       "phrases": {

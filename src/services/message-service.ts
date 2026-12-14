@@ -179,6 +179,8 @@ import {
   reopenForSending,
 } from "./activity-cron.service";
 import { findPracticeActions } from "./practice-pill-service";
+import { resolveAnswerMilestone } from "./activity-progress-service";
+import { resolveProgressRound } from "../core/activity-progress";
 import {
   handleAdminCommand,
   handleAdminPendingSendMessage,
@@ -1106,6 +1108,11 @@ export async function handleIncomingMessage(
               const eligibleBefore = await countSm2EligibleQuestionsByUser(
                 user.id,
               );
+              const progressRound = resolveProgressRound({
+                isRoundCompleted: activeActivity.roundCompleted,
+                attemptCount: pendingQuestion.attemptCount,
+                reviewedAt: pendingQuestion.reviewedAt,
+              });
               const isImageMismatch =
                 !!evalImage && evaluation.image_mismatch === true;
               const isQuestionMismatch =
@@ -1127,6 +1134,9 @@ export async function handleIncomingMessage(
               await updateQuestion(pendingQuestion.id, {
                 answer: text,
                 answeredAt: new Date(),
+                ...(progressRound === "review"
+                  ? { reviewedAt: new Date() }
+                  : {}),
                 status: evalStatus,
                 attemptCount: pendingQuestion.attemptCount + 1,
                 answerType,
@@ -1174,6 +1184,15 @@ export async function handleIncomingMessage(
                 message: formatReviewUpToDate(),
                 intent: "review_up_to_date",
                 today,
+              };
+              const progressMessage = await resolveAnswerMilestone({
+                activity: activeActivity,
+                round: progressRound,
+              });
+              const progressParams = progressMessage && {
+                ...reviewUpToDateParams,
+                message: progressMessage,
+                intent: "progress_milestone",
               };
               // Precisa rodar antes do saveUserMsg: o cliente web reconcilia a
               // selecao otimista quando a mensagem do usuario chega.
@@ -1296,15 +1315,30 @@ export async function handleIncomingMessage(
                     { replyToMessageId: messageId },
                   );
                 }
+                if (progressParams) {
+                  if (tipMsg && !hasClearedReviewQueue) {
+                    await waitBeforeSend(
+                      channel,
+                      user.id,
+                      DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
+                      { replyToMessageId: messageId },
+                    );
+                  }
+                  await sendAndSaveMessage(progressParams);
+                  await waitBeforeSend(
+                    channel,
+                    user.id,
+                    DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
+                    { replyToMessageId: messageId },
+                  );
+                }
                 if (
                   !activeActivity.roundCompleted &&
                   (await isRoundPoolExhausted(activeActivity))
                 ) {
                   await completeRoundZero(
-                    activeActivity.id,
-                    user.id,
+                    activeActivity,
                     today,
-                    activeActivity.intervalMinutes,
                     channel,
                     messageId,
                   );
@@ -1369,6 +1403,15 @@ export async function handleIncomingMessage(
                     { replyToMessageId: messageId },
                   );
                 }
+                if (progressParams) {
+                  await sendAndSaveMessage(progressParams);
+                  await waitBeforeSend(
+                    channel,
+                    user.id,
+                    DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
+                    { replyToMessageId: messageId },
+                  );
+                }
                 const sent = await handleIntensiveNextQuestion(
                   activeActivity,
                   user.id,
@@ -1414,6 +1457,15 @@ export async function handleIncomingMessage(
                     { replyToMessageId: messageId },
                   );
                 }
+                if (progressParams) {
+                  await sendAndSaveMessage(progressParams);
+                  await waitBeforeSend(
+                    channel,
+                    user.id,
+                    AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
+                    { replyToMessageId: messageId },
+                  );
+                }
                 await sendAndSaveMessage({
                   channel,
                   userId: user.id,
@@ -1451,6 +1503,16 @@ export async function handleIncomingMessage(
                   { replyToMessageId: messageId },
                 );
                 await sendAndSaveMessage(reviewUpToDateParams);
+              }
+
+              if (progressParams) {
+                await waitBeforeSend(
+                  channel,
+                  user.id,
+                  AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
+                  { replyToMessageId: messageId },
+                );
+                await sendAndSaveMessage(progressParams);
               }
 
               if (!isIntensiveMode || !AUTO_QUESTION_ENABLED) {
@@ -1686,14 +1748,7 @@ async function handleIntensiveNextQuestion(
     }
 
     if (!skipRoundComplete) {
-      await completeRoundZero(
-        activityId,
-        userId,
-        today,
-        intervalMinutes,
-        channel,
-        replyToMessageId,
-      );
+      await completeRoundZero(activity, today, channel, replyToMessageId);
     }
     const next = await findNextGeneralQuestion(activityId, lastId);
     if (next) {

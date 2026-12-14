@@ -430,6 +430,7 @@ O professor cadastra a grade dele no lugar da trilha oficial e leva os alunos. E
 - Taxas reais da Stripe medidas em produção e registradas na Seção 10
 - Extração de material simplificada para lista única de vocabulário, sem seções tipadas, reduzindo a complexidade do pipeline de geração e de formatos de pergunta
 - Conteúdo da atividade como lista estruturada de itens (termo, significado, variantes aceitas e distinção), no lugar de texto por linha: respostas aceitas estáveis entre rodadas, um item por pergunta sem repetir na rodada, e a pergunta gerada de novo após avaliação parte do item original
+- Janela de dúvida (05/12/2026, Product-Rules Seção 8.7): depois do feedback, o usuário tira dúvida sobre a pergunta que acabou de responder, digitando ou pelo botão "Tirar dúvida", com a explicação presa ao feedback, sem nova tentativa avaliada e com teto por pergunta e por dia
 - OCR de imagem gera conteúdo de prática a partir de descrição da cena quando não há texto legível (antes era descartada), com tratamento dedicado para conteúdo impróprio (bloqueado) e imagem ilegível
 - Formatação de gap fill e cenário aplicada em código, independente do modelo reproduzir a formatação certa; cenário com variação de fechamento
 - Classificação de dica de erro ou complemento de acerto (evalTip) expandida para 8 ou mais categorias, com contrato de formatação de texto; em acerto, dica de alternativa válida (outra resposta esperada com uso em inglês) nos formatos de resposta digitada, filtrada em código
