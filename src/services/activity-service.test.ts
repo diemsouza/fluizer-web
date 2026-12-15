@@ -7,23 +7,27 @@ vi.mock("../repo/activities.repo", () => ({
   findCurrentActivityByUser: vi.fn(),
   findLatestArchivedActivityForSummary: vi.fn(),
   updateActivity: vi.fn(),
+  updateActivityScore: vi.fn(),
 }));
 vi.mock("../repo/questions.repo", () => ({
-  findQuestionRevisionStatsByActivity: vi.fn(),
+  findQuestionScoresByActivity: vi.fn(),
+  updateQuestionMetadata: vi.fn(),
 }));
 vi.mock("./message-sender-service", () => ({
   sendAndSaveMessage: vi.fn(),
-}));
-vi.mock("../lib/utils", () => ({
-  delay: vi.fn().mockResolvedValue(undefined),
+  waitBeforeSend: vi.fn(),
 }));
 
-import { updateActivity } from "../repo/activities.repo";
-import { findQuestionRevisionStatsByActivity } from "../repo/questions.repo";
+import { updateActivity, updateActivityScore } from "../repo/activities.repo";
+import {
+  findQuestionScoresByActivity,
+  updateQuestionMetadata,
+} from "../repo/questions.repo";
 import { sendAndSaveMessage } from "./message-sender-service";
 import {
   isActivitySuggestionEligible,
   maybeSendActivitySuggestion,
+  recordQuestionAudioPlayed,
 } from "./activity-service";
 
 function buildActivity(overrides: Partial<Activity> = {}): Activity {
@@ -61,49 +65,43 @@ function buildActivity(overrides: Partial<Activity> = {}): Activity {
 
 const fakeChannel = {} as MessageChannel;
 
+function mockScores(...scores: number[]): void {
+  vi.mocked(findQuestionScoresByActivity).mockResolvedValue(
+    scores.map((score) => ({ score })),
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
 describe("isActivitySuggestionEligible", () => {
-  it("sem perguntas, nao elegivel", async () => {
-    vi.mocked(findQuestionRevisionStatsByActivity).mockResolvedValue([]);
+  it("sem perguntas, nao elegivel e sem gravar nota", async () => {
+    mockScores();
     expect(await isActivitySuggestionEligible("activity_1")).toBe(false);
+    expect(updateActivityScore).not.toHaveBeenCalled();
   });
 
-  it("cobertura abaixo do threshold, nao elegivel", async () => {
-    vi.mocked(findQuestionRevisionStatsByActivity).mockResolvedValue([
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 0, status: null },
-      { revisionCount: 0, status: null },
-      { revisionCount: 0, status: null },
-    ]);
+  it("media abaixo de 7, nao elegivel, mas grava a nota", async () => {
+    mockScores(7, 7, 7, 6);
     expect(await isActivitySuggestionEligible("activity_1")).toBe(false);
+    expect(updateActivityScore).toHaveBeenCalledWith("activity_1", 6.7);
   });
 
-  it("acerto abaixo do threshold, nao elegivel", async () => {
-    vi.mocked(findQuestionRevisionStatsByActivity).mockResolvedValue([
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "wrong" },
-      { revisionCount: 1, status: "wrong" },
-      { revisionCount: 1, status: "right" },
-    ]);
-    expect(await isActivitySuggestionEligible("activity_1")).toBe(false);
-  });
-
-  it("cobertura e acerto acima do threshold, elegivel", async () => {
-    vi.mocked(findQuestionRevisionStatsByActivity).mockResolvedValue([
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 0, status: null },
-    ]);
+  it("media 7, elegivel", async () => {
+    mockScores(6, 8, 7);
     expect(await isActivitySuggestionEligible("activity_1")).toBe(true);
+    expect(updateActivityScore).toHaveBeenCalledWith("activity_1", 7);
+  });
+
+  it("pergunta sem resposta entra na media com 0", async () => {
+    mockScores(10, 10, 0, 0);
+    expect(await isActivitySuggestionEligible("activity_1")).toBe(false);
   });
 });
 
 describe("maybeSendActivitySuggestion", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it("nao dispara quando a ultima resposta nao foi correta", async () => {
     await maybeSendActivitySuggestion({
       activity: buildActivity(),
@@ -141,9 +139,7 @@ describe("maybeSendActivitySuggestion", () => {
   });
 
   it("nao dispara quando nao elegivel", async () => {
-    vi.mocked(findQuestionRevisionStatsByActivity).mockResolvedValue([
-      { revisionCount: 0, status: null },
-    ]);
+    mockScores(6);
     await maybeSendActivitySuggestion({
       activity: buildActivity(),
       userId: "user_1",
@@ -157,13 +153,7 @@ describe("maybeSendActivitySuggestion", () => {
   });
 
   it("dispara e marca activitySuggestedAt quando elegivel", async () => {
-    vi.mocked(findQuestionRevisionStatsByActivity).mockResolvedValue([
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 1, status: "right" },
-      { revisionCount: 0, status: null },
-    ]);
+    mockScores(7, 8);
     const activity = buildActivity();
     await maybeSendActivitySuggestion({
       activity,
@@ -181,7 +171,7 @@ describe("maybeSendActivitySuggestion", () => {
           interactive: expect.objectContaining({
             buttons: [
               { id: "new_activity_suggestion", label: "Nova atividade" },
-              { id: "practice_now", label: "Praticar", type: "reply" },
+              { id: "practice_now", label: "Continuar", type: "reply" },
             ],
           }),
         }),
@@ -192,5 +182,56 @@ describe("maybeSendActivitySuggestion", () => {
       "user_1",
       expect.objectContaining({ activitySuggestedAt: expect.any(Date) }),
     );
+  });
+});
+
+describe("recordQuestionAudioPlayed", () => {
+  type Change = Parameters<typeof updateQuestionMetadata>[1];
+  type State = Parameters<Change>[0];
+
+  async function play(
+    mediaId: string,
+    state: Partial<State>,
+  ): Promise<ReturnType<Change>> {
+    await recordQuestionAudioPlayed("question_1", mediaId);
+    const change = vi.mocked(updateQuestionMetadata).mock.calls[0][1];
+    return change({
+      metadata: null,
+      status: "right",
+      answerType: "text",
+      questionAudioMediaId: null,
+      feedbackAudioMediaId: "feedback_1",
+      ...state,
+    });
+  }
+
+  it("ouvir o audio de feedback soma o ponto de escuta", async () => {
+    expect(await play("feedback_1", {})).toEqual({
+      metadata: { audioPlayedCount: 1 },
+      score: 6,
+    });
+  });
+
+  it("ouvir de novo conta, mas nao soma outro ponto", async () => {
+    expect(
+      await play("feedback_1", { metadata: { audioPlayedCount: 1 } }),
+    ).toEqual({ metadata: { audioPlayedCount: 2 }, score: 6 });
+  });
+
+  it("com audio na pergunta, so ele pontua", async () => {
+    const state = { questionAudioMediaId: "question_audio" };
+    expect(await play("feedback_1", state)).toBeNull();
+    vi.clearAllMocks();
+    expect((await play("question_audio", state))?.score).toBe(6);
+  });
+
+  it("audio de versao antiga nao muda nada", async () => {
+    expect(await play("feedback_old", {})).toBeNull();
+  });
+
+  it("pergunta reaberta so conta, sem mexer na nota", async () => {
+    expect(await play("feedback_1", { status: "pending" })).toEqual({
+      metadata: { audioPlayedCount: 1 },
+    });
   });
 });

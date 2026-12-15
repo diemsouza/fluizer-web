@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { normalizePhoneToWaId } from "../core/phone";
+import { isFakeCode, resolveFakePhone } from "../core/fake-phone";
+import { getFakePhoneConfig } from "../lib/fake-phone-config";
 import {
   isOtpExhausted,
   isOtpExpired,
@@ -40,6 +42,9 @@ function generateOtpCode(): string {
 export async function requestOtp(
   rawPhone: string,
 ): Promise<{ cooldownSec: number }> {
+  if (resolveFakePhone(rawPhone, getFakePhoneConfig())) {
+    return { cooldownSec: 0 };
+  }
   const phone = normalizePhoneToWaId(rawPhone);
   if (!phone) throw new InvalidPhoneError();
 
@@ -64,6 +69,12 @@ export async function requestOtp(
 // Valida e consome o código; devolve o número normalizado. Usado pelo login
 // e pelo cadastro de número na conta logada.
 export async function consumeOtp(rawPhone: string, code: string): Promise<string> {
+  const fakeConfig = getFakePhoneConfig();
+  const fakePhone = resolveFakePhone(rawPhone, fakeConfig);
+  if (fakePhone) {
+    if (!isFakeCode(code, fakeConfig)) throw new OtpInvalidError();
+    return fakePhone;
+  }
   const phone = normalizePhoneToWaId(rawPhone);
   if (!phone) throw new InvalidPhoneError();
 

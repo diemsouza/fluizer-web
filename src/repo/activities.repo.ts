@@ -258,6 +258,7 @@ const SUMMARY_SELECT = {
   statusUpdatedAt: true,
   createdAt: true,
   lastInteractionAt: true,
+  user: { select: { timezone: true } },
   questions: {
     where: {
       deletedAt: null,
@@ -308,5 +309,50 @@ export async function findActivityForSummary(
       ? { id: activityId, userId, deletedAt: null }
       : { id: activityId },
     select: SUMMARY_SELECT,
+  });
+}
+
+const ACTIVITY_DUMP_INCLUDE = {
+    doc: { select: { id: true, source: true, level: true, contentData: true } },
+    questions: {
+      where: { deletedAt: null },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        contentItemId: true,
+        questionFormat: true,
+        question: true,
+        answerKeys: true,
+        answer: true,
+        status: true,
+        evalTipClass: true,
+        metadata: true,
+        regenerate: true,
+        rating: true,
+        ratingKind: true,
+        score: true,
+        attemptCount: true,
+        revisionCount: true,
+        wrongCount: true,
+        easeFactor: true,
+        interval: true,
+        nextRevisionAt: true,
+        answeredAt: true,
+        reviewedAt: true,
+      },
+    },
+} satisfies Prisma.ActivityInclude;
+
+export type ActivityDump = Prisma.ActivityGetPayload<{
+  include: typeof ACTIVITY_DUMP_INCLUDE;
+}>;
+
+export async function findLastActivityDump(
+  userId: string,
+): Promise<ActivityDump | null> {
+  return prisma.activity.findFirst({
+    where: { userId, deletedAt: null },
+    orderBy: { createdAt: "desc" },
+    include: ACTIVITY_DUMP_INCLUDE,
   });
 }

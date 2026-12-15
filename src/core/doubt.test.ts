@@ -135,6 +135,8 @@ describe("textos fixos da thread", () => {
   });
 
   it("abertura e so o convite", () => {
-    expect(formatDoubtIntro().text).toBe("Escreva sua dúvida");
+    expect(formatDoubtIntro().text).toBe(
+      "Escreva sua dúvida sobre essa pergunta.",
+    );
   });
 });

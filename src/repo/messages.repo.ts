@@ -255,3 +255,27 @@ export async function updateMessageInteractive(
     data: { interactive: interactive as Prisma.InputJsonObject },
   });
 }
+
+export type ActivityMessageRow = Pick<
+  Message,
+  "id" | "role" | "intent" | "content" | "questionId" | "parentId" | "createdAt"
+>;
+
+export async function findActivityMessageRows(
+  activityId: string,
+  userId: string,
+): Promise<ActivityMessageRow[]> {
+  return prisma.message.findMany({
+    where: { activityId, userId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      role: true,
+      intent: true,
+      content: true,
+      questionId: true,
+      parentId: true,
+      createdAt: true,
+    },
+  });
+}

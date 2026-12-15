@@ -94,3 +94,13 @@ export async function incrementDailyDoubtCount(
     create: { userId, date, doubtCount: 1 },
   });
 }
+
+export async function resetDailyUsageCounters(
+  userId: string,
+  date: Date,
+): Promise<void> {
+  await prisma.dailyUsage.updateMany({
+    where: { userId, date },
+    data: { practiceCount: 0, intensiveCount: 0, activityCount: 0, doubtCount: 0 },
+  });
+}

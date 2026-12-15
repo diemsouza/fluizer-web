@@ -119,3 +119,77 @@ npx supabase db push
 ```bash
 npx supabase stop
 ```
+
+## Testes antes do push
+
+O `git push` roda `npm test` (só os testes unitários) pelo hook `.husky/pre-push`. Se algum falhar, o push é bloqueado. O hook é ativado sozinho no `npm install`.
+
+O teste usa os arquivos como estão na pasta, incluindo o que ainda não foi commitado.
+
+Para pular numa emergência: `git push --no-verify`.
+
+## Agente de teste end to end
+
+O agente `e2e-practice-tester` usa o app pelo navegador como um usuário: cria conta, faz login, cria atividade, responde, revisa e escreve um relatório. Só observa e relata, nunca corrige código. Roda apenas quando pedido.
+
+### Preparar (uma vez)
+
+1. `jq` instalado (`brew install jq`). A guarda do agente usa.
+2. No `.env`, a faixa de telefones falsos, só dígitos, com código do país e um DDD que não existe:
+
+```ini
+AUTH_FAKE_PHONE_PREFIX=5590
+```
+
+3. `DATABASE_URL` apontando para o banco local. Com outro host, ou em produção, as rotas `/api/dev/*` respondem 404.
+4. Abrir o Claude Code na raiz do projeto e aprovar o servidor MCP `playwright` (vem do `.mcp.json`). Confira com `/mcp`. Se ele foi aprovado com a sessão já aberta, reinicie a sessão, senão o agente fica sem navegador.
+
+### Executar
+
+1. Suba o banco local e o app (`npm run dev`) em `http://localhost:3000`.
+2. No Claude Code, rode o comando com a parte desejada:
+
+| Comando | O que executa |
+| --- | --- |
+| `/e2e-practice` | Roteiro completo |
+| `/e2e-practice conta` | Cria a conta de teste, com plano Pro e limite do dia zerado |
+| `/e2e-practice login` | Conta e login |
+| `/e2e-practice atividade` | Até a primeira pergunta da atividade |
+| `/e2e-practice rodada` | Até o fim da primeira rodada |
+| `/e2e-practice revisao` | Primeira rodada, liberação da revisão e revisão |
+| `/e2e-practice dump <roundId ou userId>` | Só os dados de uma conta de teste que já existe |
+
+Para outra porta, informe a URL junto do pedido. A rodada usa LLM de verdade, então tem custo.
+
+### Resultado
+
+Um arquivo por rodada em `docs/agent-runs/AAAA-MM-DD_HH-mm-ss_e2e.md`, com capturas só dos casos marcados:
+- **Casos marcados:** quebram uma regra objetiva do Product-Rules, com evidência.
+- **Casos suspeitos:** dependem de julgamento humano.
+- **Etapas:** o que rodou, o que não rodou e os bloqueios.
+
+### Se algo falhar
+
+| Sintoma | Causa provável |
+| --- | --- |
+| Rota `/api/dev/*` responde 404 | `NODE_ENV` de produção, banco que não é local ou conta fora da faixa falsa |
+| `POST /api/dev/account` responde 500 | `AUTH_FAKE_PHONE_PREFIX` ausente |
+| Login recusa o código `123456` | Prefixo ausente, com caractere que não é dígito ou diferente do usado ao criar a conta |
+| Relatório diz que o Playwright não existe | MCP não aprovado, ou aprovado sem reiniciar a sessão |
+| "e2e-guard" bloqueou um comando | Proteção esperada: o agente só usa `curl` em `/api/dev/*`, `date` e escrita em `docs/agent-runs/` |
+
+Roteiro e critérios: `.claude/agents/e2e-practice-tester.md`. Comando: `.claude/commands/e2e-practice.md`. Guarda: `.claude/hooks/e2e-guard.sh`.
+
+## Nota da pergunta: pesos e recálculo
+
+Regra em `docs/Product-Rules.md`, Seção 6.3. Os pesos têm padrão no código e podem ser trocados por ambiente. Aceita só os campos que mudam; valor inválido volta ao padrão, com aviso no log:
+
+```ini
+QUESTION_SCORE_WEIGHTS={"right":5,"partial":2,"wrong":0,"voiceAnswer":1,"revision":1,"revisionMax":3,"listening":1,"passiveCap":4}
+```
+
+Mudar um peso não refaz notas já gravadas. Depois do deploy:
+
+1. Se os pesos não forem os padrão, ajuste os valores em `weights` no `scripts/recalculate-question-scores.sql`.
+2. Rode o script no banco. Ele termina em `ROLLBACK`, então nada é gravado.
+3. Confira os dois SELECT, troque `ROLLBACK` por `COMMIT` e rode de novo.

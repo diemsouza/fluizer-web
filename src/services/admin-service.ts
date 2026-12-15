@@ -9,6 +9,7 @@ import {
   findLastActiveActivityByUser,
 } from "../repo/activities.repo";
 import { saveMessage } from "../repo/messages.repo";
+import { getTestPhonePrefix } from "../lib/fake-phone-config";
 import {
   findUserByPhone,
   fetchUserStats,
@@ -225,7 +226,7 @@ async function buildUserInfo(
 }
 
 async function fetchUsersReport(): Promise<string> {
-  const stats = await fetchUserStats();
+  const stats = await fetchUserStats(getTestPhonePrefix());
   const pad = (n: number) => String(n).padStart(2, "0");
   const lines = [
     "*Usuários*",

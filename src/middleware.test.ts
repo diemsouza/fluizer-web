@@ -2,7 +2,10 @@ import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { middleware } from "./middleware";
 import { parseAttributionCookie } from "./core/attribution";
-import { ATTRIBUTION_COOKIE_NAME } from "./lib/constants";
+import {
+  ATTRIBUTION_COOKIE_MAX_AGE_DAYS,
+  ATTRIBUTION_COOKIE_NAME,
+} from "./lib/constants";
 
 const BASE = "http://localhost:3000";
 const GOOGLE_QUERY =
@@ -38,7 +41,9 @@ describe("middleware attribution", () => {
     });
     expect(cookie?.raw).toMatch(/HttpOnly/i);
     expect(cookie?.raw).toMatch(/SameSite=lax/i);
-    expect(cookie?.raw).toMatch(/Max-Age=7776000/);
+    expect(cookie?.raw).toContain(
+      `Max-Age=${ATTRIBUTION_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60};`,
+    );
   });
 
   it("captures on /login", async () => {

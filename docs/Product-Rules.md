@@ -72,7 +72,9 @@ Sem emoji na linha de leitura (o 📊 fica só no cabeçalho). Sem elogio. Leitu
 | Acerto | acertos / respondidas | 100% das respondidas |
 | Revisadas | revisadas / respondidas | 100% das respondidas |
 | Escuta | áudios reproduzidos / áudios enviados | áudios enviados no ciclo |
-| Consistência | dias ativos / dias do período | dias corridos do período (piso 1) |
+| Consistência | dias ativos / dias do período | dias do período (piso 1) |
+
+Na Consistência, dia é o de calendário no fuso do usuário, como nos limites diários (Seção 8.2), e o período conta o primeiro e o último dia. Praticar às 20h e às 22h do mesmo dia é 1 dia de 1.
 
 O gráfico compara a atividade encerrada (linha cheia) com a atividade arquivada imediatamente anterior (linha tracejada), quando ela existir. Se a atividade encerrada é a primeira arquivada do usuário, o gráfico renderiza só a camada dela, com legenda única.
 
@@ -132,7 +134,7 @@ Mensagem enviada ao usuário:
 >
 > Continue praticando no seu ritmo.
 
-Com score abaixo da aprovação (`ACTIVITY_ELIGIBLE_SCORE`), a última linha ganha uma frase curta e discreta: "Revisar em outro dia sobe o score, e responder por áudio também ajuda." Motivo: acerto numa passada vale no máximo 4 (Seção 6.3), então acerto alto com score baixo parece erro sem essa explicação.
+Com score abaixo da aprovação (`ACTIVITY_ELIGIBLE_SCORE`), a última linha ganha uma frase curta e discreta: "Revisar em outro dia sobe o score, e responder por áudio também ajuda." Motivo: acerto por texto numa passada vale no máximo 6 (Seção 6.3), então acerto alto com score baixo parece erro sem essa explicação.
 
 **Camada de imagem (gauge de score):** junto do texto vai uma imagem, um mostrador circular (anel que fecha conforme a nota, sem ponteiro) com o score da atividade nesse momento (escala 0 a 10, Seção 6.3, só o número, sem percentual, para não competir com o percentual de acerto do texto) e uma marca no anel na nota de aprovação (`ACTIVITY_ELIGIBLE_SCORE`). Sem comparação: a revisão contínua não tem marco de encerramento, só a primeira rodada tem esse ponto. Gerado por template, sem IA.
 
@@ -176,7 +178,7 @@ Vale para qualquer canal, não só WhatsApp. A avaliação da resposta dispara s
 O dislike por um motivo do grupo Problema na pergunta (Seção 8.6) marca a pergunta para voltar nova. Na próxima vez que ela for enviada, em vez de voltar igual, sai uma pergunta nova sobre o mesmo termo, em formato diferente do anterior.
 
 - O enunciado, as respostas esperadas, as opções, o formato e as mídias são trocados. A resposta, o feedback, a dica e a avaliação da tentativa anterior saem da pergunta e ficam só no histórico da tentativa.
-- O progresso no SM-2, os contadores e a nota continuam, porque medem o domínio do termo, que não mudou.
+- O progresso no SM-2 e os contadores continuam, porque medem o domínio do termo, que não mudou. A nota é refeita na próxima resposta, com o ponto de escuta medido pelo áudio da pergunta nova (Seção 6.3).
 - Se a geração falhar, nada é trocado e a marcação continua. O usuário recebe outra pergunta elegível ou, sem outra, a mesma pergunta como está. Não há nova tentativa em sequência: ela volta a tentar só na próxima vez que a pergunta for escolhida. O usuário nunca fica sem como seguir.
 
 ### Resposta por voz
@@ -234,7 +236,7 @@ Oito formatos em uso ativo, todos de vocabulário: hoje todo material vira uma l
 
 **Formatos por nível.** O nível (Seção 5) só tira formatos do sorteio: o básico fica sem transcrição e tradução de áudio, porque ouvir uma frase para escrever ou traduzir ainda não cabe nele; intermediário e avançado usam todos. A dificuldade de cada formato vem do nível no prompt (idioma do enunciado, tamanho e vocabulário da frase), não da escolha do formato.
 
-**Troca de formato no acerto.** Quando o usuário acerta, inclusive acerto aceito por equivalência (Seção 6), a pergunta é gerada de novo no próximo envio, para o mesmo item, num formato que o termo ainda não teve, e substitui a anterior, como na avaliação negativa (Seção 2). Se o termo já passou por todos os formatos do nível, qualquer um serve. Erro e parcial reenviam a mesma pergunta, sem nova geração: tentar de novo não custa geração. A revisão espaçada (Seção 7) decide quando o termo volta; a troca decide como.
+**Troca de formato no acerto.** Quando o usuário acerta, inclusive acerto aceito por equivalência (Seção 6), a pergunta é gerada de novo no próximo envio, para o mesmo item, num formato que o termo ainda não teve, e substitui a anterior, como na avaliação negativa (Seção 2). Se o termo já passou por todos os formatos do nível, qualquer um serve. Erro e parcial reenviam a mesma pergunta, sem nova geração: tentar de novo não custa geração. A troca no acerto é parte normal do ciclo e não marca a pergunta como problemática: essa marca é só para problema real (imagem ou enunciado que não leva ao termo, ou voto com motivo do grupo Problema na pergunta). A revisão espaçada (Seção 7) decide quando o termo volta; a troca decide como.
 
 **Sorteio de formato.** O sorteio parte dos formatos do nível. Depois tira os que o termo já teve e a família do formato anterior (escolha: múltipla escolha e reconhecimento por imagem; áudio: todos os de escuta), cada restrição cedendo se não sobrar nenhum formato. Do que sobra, vale a rotação balanceada: o formato sai só entre os que menos apareceram na atividade, todos com o mesmo peso. Uma tentativa de formato com mídia (imagem ou áudio) que não conseguiu gerar a pergunta conta como aparição, para o formato não ser tentado de novo logo em seguida só por estar atrasado. A pergunta seguinte nunca tem o mesmo formato da anterior, inclusive quando a anterior foi uma revisão, salvo quando não sobra outro. Se o formato sorteado não servir para o item (item que não vira imagem, frase que não dá para montar), sai outro formato sem mídia nem montar a frase, sem aviso ao usuário.
 
@@ -345,10 +347,14 @@ Avaliado contra as respostas esperadas da pergunta. Tom direto, sem rodeios.
 
 **Falha na avaliação:** se a avaliação não sai (erro do provedor ou resposta inválida), o usuário recebe "Não foi possível avaliar essa resposta. Envie de novo." e nada é gravado como tentativa: a pergunta segue pendente, sem status, revisão espaçada, pontuação ou contador do dia, e as opções da lista continuam livres. Motivo: a falha é do sistema, não do usuário.
 
-**Abertura por resultado:**
-- Certo: "Boa!", "Correto!", "Exato!" ou "Perfeito!"
-- Errado: "Errado!", "Infelizmente não!", "Ops, errado!" ou "Hmm, errou!"
-- Parcial: "Quase!", "Por pouco!" ou "Quase lá!"
+**Abertura por resultado:** sorteada pelo código, nunca escrita pelo modelo. A fonte de verdade é o código (`STATUS_OPENINGS` e as listas vizinhas em `src/core/formatters.ts`); as listas abaixo são um espelho ilustrativo. Se divergirem, vale o código, e o documento é que se corrige.
+
+| Resultado | Básico e intermediário | Avançado |
+| --- | --- | --- |
+| Certo | "Exato!", "Correto!", "Perfeito!", "Boa!", "Isso!" | "Nice!", "Correct!", "Perfect!", "That's it!", "Exactly!" |
+| Errado | "Errado!", "Infelizmente não!", "Ops, errado!", "Ops, não é isso!", "Hmm, errou!", "Hmm, não!" | "Wrong!", "Nope!", "That's not it!", "Hmm, wrong!" |
+| Parcial | "Quase!", "Quase lá!", "Por pouco!" | "Almost!", "So close!", "Not quite there!" |
+| Não sabe ("não sei") | "Tudo bem!", "Acontece!", "Sem problema!", "Tranquilo!", "Não se preocupe!" | "No worries!", "It happens!", "No problem!", "That's okay!", "Don't worry!" |
 
 **Nível da frase:** no básico, a frase do feedback é curta, com até 8 palavras, vocabulário elementar e um só detalhe, inclusive no áudio. No cenário, ela resume a situação da pergunta em vez de traduzir todos os detalhes. No gap fill e nos formatos de áudio, a frase é a própria da pergunta ou do áudio, então o nível vem da geração. Nos formatos com imagem, a descrição da cena diz o que aparece, mas a frase não repete as palavras dela.
 
@@ -378,7 +384,7 @@ Reprodução do áudio pelo usuário é rastreada, mas a origem do evento depend
 
 O feedback pode ser acompanhado de uma dica curta, enviada como mensagem separada logo após o feedback (e depois do áudio, quando houver). A dica nunca reformula a resposta certa como explicação nem funciona como definição de dicionário. É a única exceção deliberada às proibições desta seção, restrita ao próprio campo da dica, sem afetar o texto do feedback em si.
 
-**Em erro ou parcial**, a dica pode apontar a causa específica do erro. A causa é classificada em uma de dez categorias: calque (tradução literal de estrutura), sinônimo próximo incorreto, estrutura (padrão gramatical confundido), colocação (combinação de palavras que não se usa junto em inglês), expressão interpretada ao pé da letra, registro (formal/informal fora de lugar), forma da palavra (ideia ou raiz certa na forma errada para a frase, como "bored" no lugar de "boring"), palavra parecida (outra palavra do inglês com grafia parecida e sentido diferente, como "hi" no lugar de "he" ou "form" no lugar de "from"), ortografia, ou sem classificação. Ortografia aqui é só erro de digitação que não forma outra palavra do inglês, sem regra a aprender; a troca por uma palavra que existe é palavra parecida e gera dica, porque o erro de uma letra é sutil e, sem explicação, parece falha do sistema; forma escrita que segue regra fixa do inglês ("can not" no lugar de "cannot", junto ou separado, forma curta) conta como estrutura e gera dica, podendo citar as outras formas válidas da mesma regra ("cannot" e "can't"). Ortografia e sem classificação não geram dica, o campo fica vazio nesses casos, não só no caso de chute sem padrão identificável.
+**Em erro ou parcial**, a dica pode apontar a causa específica do erro. A causa é classificada em uma de dez categorias: calque (tradução literal de estrutura), sinônimo próximo incorreto, estrutura (padrão gramatical confundido, ou resposta que traz só parte do termo, como "name" no lugar de "full name"), colocação (combinação de palavras que não se usa junto em inglês), expressão interpretada ao pé da letra, registro (formal/informal fora de lugar), forma da palavra (ideia ou raiz certa na forma errada para a frase, como "bored" no lugar de "boring"), palavra parecida (outra palavra do inglês com grafia parecida e sentido diferente, como "hi" no lugar de "he" ou "form" no lugar de "from"), ortografia, ou sem classificação. Ortografia aqui é só erro de digitação que não forma outra palavra do inglês, sem regra a aprender; a troca por uma palavra que existe é palavra parecida e gera dica, porque o erro de uma letra é sutil e, sem explicação, parece falha do sistema; forma escrita que segue regra fixa do inglês ("can not" no lugar de "cannot", junto ou separado, forma curta) conta como estrutura e gera dica, podendo citar as outras formas válidas da mesma regra ("cannot" e "can't"). Ortografia e sem classificação não geram dica, o campo fica vazio nesses casos, não só no caso de chute sem padrão identificável.
 
 **Em acerto**, a frase de uso do feedback usa a forma que o usuário escreveu, nunca a troca pela forma esperada. Quando existe uma resposta esperada diferente dessa forma, a dica a apresenta: em inglês, com um uso diferente da frase do feedback; em português, sozinha ("Você também poderia usar **voltar**"). Isso cobre dois casos: o usuário respondeu uma das respostas esperadas e a pergunta tem outra, ou a resposta foi aceita por equivalência e a esperada é outra forma. É complemento, nunca ressalva sobre a resposta dada. Só vale quando:
 
@@ -408,38 +414,49 @@ Quando a atividade ativa já atingiu uma nota alta o suficiente, o feedback de u
 
 Cada pergunta tem uma nota de 0 a 10, calculada a partir de dois eixos independentes.
 
-Qualidade (único eixo que move a elegibilidade de forma significativa):
-- Acerto: 4 pontos
-- Parcial: 2 pontos
-- Erro: 0 pontos
-- Acerto respondido por áudio: +1 ponto adicional sobre o acerto
+A nota reflete só a situação atual da pergunta mais os bônus, nunca a soma das tentativas. Errar e depois acertar não vale mais que acertar de primeira, e acertar antes e errar depois derruba a nota.
 
-Prática passiva (bônus limitado a 2 pontos por pergunta, independente do volume):
-- Revisão espaçada real (dia distinto, mesmo gatilho da Seção 7): +1
-- Áudio de feedback ouvido (evento de reprodução confirmado, ver Seção 18): +1. O áudio da pergunta de escuta (Seção 4) não conta: ouvir é parte de responder. Ele também fica fora do eixo Escuta do pentágono.
+Qualidade (status atual, único eixo que move a elegibilidade de forma significativa):
+- Certa: 5 pontos
+- Parcial: 2 pontos
+- Errada: 0 pontos
+- Resposta atual certa e por voz: +1 ponto
+
+Prática passiva (bônus limitado a 4 pontos por pergunta):
+- Revisão espaçada real (dia distinto, mesmo gatilho da Seção 7): +1 cada, até 3
+- Ponto de escuta: +1, uma vez
+
+**Ponto de escuta.** Conta o áudio que existe naquela pergunta: o dela mesma, quando o formato tem áudio, ou o do feedback, quando não tem (evento de reprodução confirmado, ver Seção 18). Pergunta sem áudio nenhum, porque o áudio de feedback não saiu naquela resposta (Seção 6.1), recebe o ponto. Motivo: ninguém perde ponto pelo formato que caiu. Quando a pergunta é trocada por uma nova (Seção 2), o áudio é outro e o ponto é medido de novo. O eixo Escuta do pentágono (Seção 1) continua só com o áudio de feedback.
+
+**Bônus de voz sem compensação.** Nos formatos que se respondem por toque, e nos que só aceitam texto (transcrição de áudio e os dois de montar a frase), o máximo fica em 9. Como a nota da atividade é média e o rodízio mistura formatos, o máximo da atividade fica um pouco abaixo de 10.
 
 A nota de cada pergunta é a soma dos dois eixos, com teto de 10.
 A nota da atividade é a média das notas de todas as perguntas, com aprovação em 7.
 
 Propriedades importantes do modelo:
 - Erro nunca contribui para elegibilidade. Volume de tentativas erradas não empurra a sugestão.
-- Passada única, mesmo gabaritada, não elege (nota máxima sem revisão é 4 de 10).
-- Prática passiva sozinha nunca elege. O bônus máximo de 2 não alcança 7 sem acertos.
+- Passada única por texto, mesmo gabaritada, não elege (máximo de 6). Por voz uma pergunta chega a 7, mas a atividade só elegeria com quase todas por voz, e parte dos formatos não aceita voz.
+- Prática passiva sozinha nunca elege. O bônus máximo de 4 não alcança 7 sem acertos.
 
-Exemplos:
-- Acertou tudo numa passada: média 4. Não elegível.
-- Acertou tudo, revisão espaçada, ouviu áudio: média 7+. Elegível.
-- Errou tudo várias vezes, nunca acertou: média 0. Nunca elegível por volume.
-- Acertou maioria + revisão espaçada + respondeu por áudio em algumas: elegível.
-- Acertou tudo + respondeu tudo por áudio: média 5 (sem revisão ainda). Não elegível.
+Exemplos (com o ponto de escuta):
+- Certa de primeira: 6.
+- Errada ou parcial, depois certa na revisão: 7, igual a certa duas vezes.
+- Certa, depois errada na revisão: 2.
+- Certa por voz, com três revisões: 10.
+- Acertou tudo numa passada, por texto: média 6. Não elegível.
+- Acertou tudo e revisou tudo em outro dia: média 7. Elegível.
+- Errou tudo várias vezes, nunca acertou: média máxima 4. Nunca elegível por volume.
 
 Comportamento esperado: a contagem de áudio ouvido da última pergunta antes do check pode não refletir a reprodução daquele turno, pois o evento de reprodução é assíncrono. Sem impacto relevante, o check seguinte já terá o dado atualizado.
 
 Parâmetros atuais (sujeitos a calibração com dado real de produção):
-- Acerto 4 | Parcial 2 | Erro 0 | Bônus áudio respondido 1
-- Teto bônus passivo por pergunta: 2
+- Certa 5 | Parcial 2 | Errada 0 | Resposta certa por voz 1
+- Revisão em outro dia 1, até 3 | Ponto de escuta 1
+- Teto bônus passivo por pergunta: 4
 - Teto de nota por pergunta: 10
 - Nota de aprovação da atividade (média): 7
+
+Os pesos (os três primeiros itens) ficam em configuração, para calibrar sem mexer em código. Mudar um peso não refaz as notas já gravadas: é preciso rodar o recálculo.
 
 ---
 
@@ -572,7 +589,7 @@ Dois ícones discretos, like e dislike, porque o foco é seguir a prática. Vale
 
 O like só registra. Ao enviar, like ou dislike, um toast agradece pelo feedback e o ícone fica preenchido.
 
-Depois de enviar, o ícone escolhido fica preenchido e os dois ficam desabilitados, sem nova avaliação, e o Continuar segue disponível. Ao tocar em Continuar, os ícones somem de uma vez, sem mudar a altura do chat (o espaço fica reservado até a próxima pergunta chegar), e aquela pergunta não pode mais ser avaliada. Se houve voto, quando a próxima pergunta chega a mensagem avaliada, a última do feedback, passa a mostrar só o ícone escolhido, menor e em cinza, com "Feedback enviado" ao lado, colado à mensagem e só para leitura. Sem voto, nada aparece. O voto fica gravado na própria mensagem, então recarregar ou reconectar mostra o mesmo resultado, e ele continua ali quando a pergunta volta na revisão. O servidor valida que é a última respondida, que ainda não foi avaliada e que a próxima não foi enviada. A avaliação não muda status, nota, contadores nem SM-2 da tentativa.
+Depois de enviar, o ícone escolhido fica preenchido e os dois ficam desabilitados, sem nova avaliação, e o Continuar segue disponível. Ao tocar em Continuar, os ícones somem de uma vez, sem mudar a altura do chat (o espaço fica reservado até a próxima pergunta chegar), e aquela pergunta não pode mais ser avaliada. Se houve voto, quando a próxima pergunta chega a mensagem avaliada, a última do feedback, passa a mostrar só o ícone escolhido, menor e em cinza, com "Feedback enviado" ao lado, colado à mensagem e só para leitura. Sem voto, nada aparece. O voto fica gravado na própria mensagem, então recarregar ou reconectar mostra o mesmo resultado, e ele continua ali quando a pergunta volta na revisão. O servidor valida que é a última respondida, que ainda não foi avaliada e que a próxima não foi enviada. A avaliação não muda status, nota, contadores nem SM-2 da tentativa. Like e motivos de dificuldade também não desfazem a marca de pergunta com problema nem a troca de formato no acerto (Seção 4).
 
 ### 8.7 Dúvida sobre a pergunta
 
@@ -1075,7 +1092,7 @@ Mensagens enviadas pelo sistema guardam o identificador que o canal de envio atr
 
 Cada canal (hoje: WhatsApp e a superfície web) traduz seu próprio formato de evento de status para um conjunto de valores canônico antes de persistir, para que a lógica de negócio nunca dependa do formato específico de um canal. Isso vale igualmente para qualquer canal adicionado no futuro (ver Seção 7 do Product-Brief, arquitetura multicanal).
 
-Reprodução de mídia (ex: áudio de feedback) é um evento à parte, diferente do status de entrega geral da mensagem. A reprodução é registrada para qualquer áudio, mas só a do áudio de feedback alimenta o bônus e o eixo Escuta; a do áudio da pergunta de escuta não. Uma mensagem pode estar entregue ou lida sem nunca ter sido reproduzida, são duas informações independentes.
+Reprodução de mídia (ex: áudio de feedback) é um evento à parte, diferente do status de entrega geral da mensagem. A reprodução é registrada para qualquer áudio, e o ponto de escuta (Seção 6.3) usa a do áudio atual da pergunta: o dela ou, sem ele, o do feedback. O eixo Escuta usa só a do áudio de feedback. Uma mensagem pode estar entregue ou lida sem nunca ter sido reproduzida, são duas informações independentes.
 
 A origem do evento de reprodução é responsabilidade de cada canal, pelo meio que ele tiver: o WhatsApp reporta pelo webhook de status da mensagem, a superfície web reporta por um evento do player no client enviado a um endpoint próprio autenticado. Todos convergem para o mesmo registro de reproduzido por mensagem e pergunta, que é o que a Seção 6.3 consome. O registro é idempotente: a primeira notificação de reprodução marca o evento e dispara o efeito no bônus de prática passiva, notificações seguintes para a mesma pergunta são ignoradas.
 

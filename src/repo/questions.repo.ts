@@ -316,13 +316,18 @@ export async function saveQuestionRating(params: {
   rating: boolean;
   ratingKind: QuestionRatingKind | null;
   ratingNote: string | null;
-  regenerate: boolean;
+  hasProblem: boolean;
 }): Promise<boolean> {
-  const { id, userId, messageId, ...data } = params;
+  const { id, userId, messageId, hasProblem, ...data } = params;
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.question.updateMany({
       where: { id, userId, ratedAt: null, deletedAt: null },
-      data: { ...data, ratedAt: new Date() },
+      // O voto so liga a marca: false apagaria a que a avaliacao gravou.
+      data: {
+        ...data,
+        ratedAt: new Date(),
+        ...(hasProblem ? { regenerate: true } : {}),
+      },
     });
     if (count === 0) return false;
     const message = await tx.message.findFirst({
@@ -388,20 +393,36 @@ export async function findQuestionsEligibleForAudioCleanup(
   });
 }
 
+export type QuestionScoreState = Pick<
+  Question,
+  | "metadata"
+  | "status"
+  | "answerType"
+  | "questionAudioMediaId"
+  | "feedbackAudioMediaId"
+>;
+
 // Le e grava na mesma transacao: dois incrementos ao mesmo tempo nao se perdem.
 export async function updateQuestionMetadata(
   id: string,
   change: (
-    current: Prisma.JsonValue | null,
-  ) => { metadata: Prisma.InputJsonObject; score: number },
+    current: QuestionScoreState,
+  ) => { metadata: Prisma.InputJsonObject; score?: number } | null,
 ): Promise<void> {
   await runSerializable(async (tx) => {
     const question = await tx.question.findFirst({
       where: { id, deletedAt: null },
-      select: { metadata: true },
+      select: {
+        metadata: true,
+        status: true,
+        answerType: true,
+        questionAudioMediaId: true,
+        feedbackAudioMediaId: true,
+      },
     });
-    if (!question) return;
-    await tx.question.update({ where: { id }, data: change(question.metadata) });
+    const data = question && change(question);
+    if (!data) return;
+    await tx.question.update({ where: { id }, data });
   });
 }
 
@@ -565,4 +586,36 @@ export async function reopenQuestion(params: {
       },
     });
   });
+}
+
+// Recua so a data de elegibilidade das respondidas; intervalo, fator de
+// facilidade, contadores e status ficam para o SM-2 recalcular na resposta.
+export async function shiftAnsweredQuestionsRevision(
+  activityId: string,
+  statuses: QuestionStatus[],
+  days: number,
+): Promise<number> {
+  const rows = await prisma.question.findMany({
+    where: {
+      activityId,
+      deletedAt: null,
+      answeredAt: { not: null },
+      status: { in: statuses },
+    },
+    select: { id: true, nextRevisionAt: true },
+  });
+  const now = Date.now();
+  await prisma.$transaction(
+    rows.map((row) =>
+      prisma.question.update({
+        where: { id: row.id },
+        data: {
+          nextRevisionAt: new Date(
+            (row.nextRevisionAt?.getTime() ?? now) - days * 24 * 60 * 60 * 1000,
+          ),
+        },
+      }),
+    ),
+  );
+  return rows.length;
 }

@@ -20,6 +20,7 @@ vi.mock("../../repo/media.repo", () => ({
   }),
 }));
 
+
 import { downloadFile } from "../../vendors/storage.vendor";
 import { getMediaById } from "../../repo/media.repo";
 import {
@@ -38,6 +39,14 @@ describe("WhatsAppChannel.sendMessage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("conta de teste não recebe envio", async () => {
+    vi.stubEnv("AUTH_FAKE_PHONE_PREFIX", "5590");
+    const result = await channel.sendMessage("559012345678", { text: "oi" });
+    expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+    expect(result).toEqual({ externalId: null });
+    vi.unstubAllEnvs();
   });
 
   it("texto puro chama sendWhatsAppMessage", async () => {

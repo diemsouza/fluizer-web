@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calcSm2 } from "./sm2";
 
 describe("calcSm2", () => {
@@ -32,5 +32,39 @@ describe("calcSm2", () => {
   it("não recalcula antes da revisão vencer", () => {
     const future = new Date(Date.now() + 60 * 60 * 1000);
     expect(calcSm2(2.5, 1, future, "right", false)).toBeNull();
+  });
+
+  it("intervalo tem teto de 3 dias", () => {
+    expect(calcSm2(2.5, 3, null, "right", false)?.interval).toBe(3);
+    expect(calcSm2(4, 3, null, "right", false)?.interval).toBe(3);
+  });
+
+  it("parcial volta em 1 dia, mesmo com intervalo maior", () => {
+    expect(calcSm2(2.5, 3, null, "partial", false)?.interval).toBe(1);
+  });
+
+  describe("com relogio fixo", () => {
+    const NOW = new Date("2026-12-01T12:00:00Z");
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("proxima revisao sai a partir de agora, pelo intervalo", () => {
+      expect(calcSm2(2.5, 1, null, "right", false)?.nextRevisionAt).toEqual(
+        new Date("2026-12-04T12:00:00Z"),
+      );
+      expect(calcSm2(2.5, 3, null, "wrong", false)?.nextRevisionAt).toEqual(
+        new Date("2026-12-02T12:00:00Z"),
+      );
+    });
+
+    it("revisao que vence agora ou ja venceu recalcula", () => {
+      const overdue = new Date("2026-11-20T12:00:00Z");
+      expect(calcSm2(2.5, 1, NOW, "right", false)).not.toBeNull();
+      expect(calcSm2(2.5, 1, overdue, "right", false)).not.toBeNull();
+    });
   });
 });

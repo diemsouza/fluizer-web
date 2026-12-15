@@ -6,7 +6,7 @@ import {
   updateMessageExternalStatus,
 } from "../repo/messages.repo";
 import { markNotificationReadByExternalId } from "../repo/notifications.repo";
-import { recordFeedbackAudioPlayed } from "./activity-service";
+import { recordQuestionAudioPlayed } from "./activity-service";
 
 export async function markMessageAsPlayed(
   externalId: string,
@@ -18,15 +18,13 @@ export async function markMessageAsPlayed(
     message.id,
     opts?.timestamp ?? new Date(),
   );
-  // So o audio de feedback conta para o bonus de pratica passiva; o audio da
-  // pergunta e o enunciado, ouvir faz parte de responder.
   if (
     wasPlayed &&
     message.questionId &&
     message.mediaType === "audio" &&
-    message.intent === "practice_feedback"
+    message.mediaId
   ) {
-    await recordFeedbackAudioPlayed(message.questionId);
+    await recordQuestionAudioPlayed(message.questionId, message.mediaId);
   }
 }
 

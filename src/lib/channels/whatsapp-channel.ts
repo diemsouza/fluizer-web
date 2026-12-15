@@ -17,6 +17,8 @@ import {
 } from "../../vendors/whatsapp.vendor";
 import { downloadFile } from "../../vendors/storage.vendor";
 import { getMediaById } from "../../repo/media.repo";
+import { isTestPhone } from "../../core/fake-phone";
+import { getTestPhonePrefix } from "../fake-phone-config";
 import { formatNumberedOptions } from "../../core/formatters";
 import { baseMimeType } from "../../core/voice-note";
 
@@ -66,8 +68,14 @@ function resolveText(message: FormattedMessage): string {
   return formatNumberedOptions(message.text, options);
 }
 
+// Conta de teste nunca recebe envio real; o numero falso nem existe no WhatsApp.
+function isTestAccountPhone(phone: string): boolean {
+  return isTestPhone(phone, getTestPhonePrefix());
+}
+
 export class WhatsAppChannel implements MessageChannel {
   async sendMessage(to: string, message: FormattedMessage): Promise<ChannelSendResult> {
+    if (isTestAccountPhone(to)) return { externalId: null };
     const text = resolveText(message);
     if (message.imageMediaId) {
       return {
@@ -125,6 +133,7 @@ export class WhatsAppChannel implements MessageChannel {
     bodyParams?: string[],
     buttonUrlParam?: string,
   ): Promise<ChannelSendResult> {
+    if (isTestAccountPhone(to)) return { externalId: null };
     return {
       externalId: await sendWhatsAppTemplate(to, template, bodyParams, buttonUrlParam),
     };

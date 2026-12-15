@@ -1,4 +1,7 @@
+import { startOfUserDay } from "../lib/datetime-utils";
 import { PentagonSeries } from "./pentagon-chart";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Converte os sinais brutos de uma atividade nos 5 eixos normalizados do
@@ -21,7 +24,7 @@ export interface ActivityChartStatsInput {
   audiosPlayed: number;
   /** dias distintos com interação do usuário no período. */
   activeDays: number;
-  /** dias corridos do período (piso 1). */
+  /** dias de calendário do período, com o primeiro e o último (piso 1). */
   elapsedDays: number;
   /** teto do eixo "Respondidas": Activity.questionLimit. */
   questionLimit: number;
@@ -57,13 +60,26 @@ export function toPentagonSeries(input: ActivityChartStatsInput): PentagonSeries
   };
 }
 
-export function countActiveDays(dates: Date[]): number {
-  const days = new Set(dates.map((d) => d.toISOString().slice(0, 10)));
-  return days.size;
+export function countActiveDays(dates: Date[], timeZone: string): number {
+  return new Set(dates.map((d) => startOfUserDay(d, timeZone).getTime())).size;
 }
 
-export function computeElapsedDays(createdAt: Date, lastInteractionAt: Date | null): number {
-  const end = lastInteractionAt ?? createdAt;
-  const diffMs = end.getTime() - createdAt.getTime();
-  return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+// Dias de calendario no fuso do usuario, contando o primeiro e o ultimo. A
+// ultima mensagem pode ser posterior a lastInteractionAt: sem ela no periodo,
+// os dias ativos passariam do total.
+export function computeElapsedDays(params: {
+  createdAt: Date;
+  lastInteractionAt: Date | null;
+  messageDates: Date[];
+  timeZone: string;
+}): number {
+  const { createdAt, lastInteractionAt, messageDates, timeZone } = params;
+  const end = [lastInteractionAt, ...messageDates].reduce<Date>(
+    (latest, date) => (date && date > latest ? date : latest),
+    createdAt,
+  );
+  const diffMs =
+    startOfUserDay(end, timeZone).getTime() -
+    startOfUserDay(createdAt, timeZone).getTime();
+  return diffMs / DAY_MS + 1;
 }

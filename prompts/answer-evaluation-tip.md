@@ -19,6 +19,7 @@ Em wrong ou partial, a causa do erro:
   em linguagem simples, sem termo técnico, dizendo qual elemento o inglês exige e por quê, 
   para o usuário aplicar em outros casos iguais.
   (hot lugar de warm-up não é structure, porque a palavra em si está errada, não a estrutura)
+  Inclui a resposta que traz só parte do termo pedido (name no lugar de full name): a eval_tip diz o que a forma escrita quer dizer sozinha e o que falta nela.
   Inclui forma escrita que segue regra fixa do inglês, como junto ou separado e forma curta (can not no lugar de cannot, a lot escrito alot).
 - collocation: as palavras individualmente estão certas, mas a combinação não é usada 
   em inglês nativo. Erro de colocação, não de vocabulário.

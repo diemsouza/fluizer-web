@@ -40,3 +40,5 @@ yarn-error.log*
 next-env.d.ts
 
 .claude/settings.local.json
+docs/agent-runs/*.yml
+docs/agent-runs/*.md

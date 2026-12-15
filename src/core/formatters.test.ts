@@ -87,7 +87,7 @@ describe("formatQuestion image_recognition", () => {
     questionImageMediaId: "01JIMAGE",
   };
   const ptPrompts = [
-    "Selecione a opção em inglês que mais descreve a imagem.",
+    "Selecione a opção em inglês que melhor descreve a imagem.",
     "Observe a imagem e escolha abaixo a palavra em inglês que combina com ela.",
     "Escolha, entre as opções abaixo, a que melhor representa o que aparece na imagem.",
     "Olhe a imagem com atenção e selecione a opção em inglês que corresponde a ela.",
@@ -375,7 +375,7 @@ describe("formatQuestion audio_transcription", () => {
 
   it("instrução em inglês fora do básico", () => {
     const message = formatQuestion(question, { level: Level.advanced });
-    expect(message.text).toMatch(/hear/);
+    expect(message.text).toBe("Transcribe the audio in English.");
   });
 });
 

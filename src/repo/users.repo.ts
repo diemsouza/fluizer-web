@@ -263,21 +263,33 @@ type UserStat = {
   }[];
 };
 
-export async function fetchUserStats(): Promise<UserStat> {
+function buildNotTestPhoneWhere(prefix: string | undefined): Prisma.UserWhereInput {
+  if (!prefix) return {};
+  return { OR: [{ phone: null }, { NOT: { phone: { startsWith: prefix } } }] };
+}
+
+export async function fetchUserStats(
+  testPhonePrefix: string | undefined,
+): Promise<UserStat> {
+  const notTest = buildNotTestPhoneWhere(testPhonePrefix);
   const now = new Date();
   const [total, active, trial, pro, expired, recent] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { planStatus: "active" } }),
+    prisma.user.count({ where: notTest }),
+    prisma.user.count({ where: { ...notTest, planStatus: "active" } }),
     prisma.user.count({
       where: {
+        ...notTest,
         planCode: "trial",
         planStatus: "active",
         planExpiresAt: { gt: now },
       },
     }),
-    prisma.user.count({ where: { planCode: "pro", planStatus: "active" } }),
-    prisma.user.count({ where: { planStatus: "expired" } }),
+    prisma.user.count({
+      where: { ...notTest, planCode: "pro", planStatus: "active" },
+    }),
+    prisma.user.count({ where: { ...notTest, planStatus: "expired" } }),
     prisma.user.findMany({
+      where: notTest,
       orderBy: { createdAt: "desc" },
       take: 10,
       select: { name: true, phone: true, email: true, createdAt: true },
@@ -428,6 +440,7 @@ async function findUserIdsMatchingCurrentSlot(
 export async function findUsersForDailyReminder(
   reminderKinds: string[],
   cursorId: string | null,
+  testPhonePrefix: string | undefined,
   limit = 500,
 ): Promise<{
   users: DailyReminderCandidateUser[];
@@ -446,6 +459,7 @@ export async function findUsersForDailyReminder(
   const users = await prisma.user.findMany({
     where: {
       id: { in: candidateIds },
+      AND: [buildNotTestPhoneWhere(testPhonePrefix)],
       status: "active",
       planStatus: "active",
       OR: [{ planExpiresAt: null }, { planExpiresAt: { gt: new Date() } }],

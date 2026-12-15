@@ -1164,13 +1164,19 @@ export async function handleIncomingMessage(
                   evaluation.feedback_translation,
                 ),
                 metadata: clearLanguageBlockCount(scoreMetadata),
-                score: computeQuestionScore(scoreMetadata),
-                // Imagem ou enunciado que nao leva ao termo e descartado, e o
-                // acerto troca o formato na volta do termo: o proximo envio
-                // regenera. Erro e parcial reenviam a mesma pergunta, sem LLM.
-                ...(isImageMismatch ||
-                isQuestionMismatch ||
-                evalStatus === "right"
+                score: computeQuestionScore({
+                  status: evalStatus,
+                  answerType,
+                  metadata: scoreMetadata,
+                  hasAudio: Boolean(
+                    pendingQuestion.questionAudioMediaId ??
+                      feedbackAudioMediaId ??
+                      pendingQuestion.feedbackAudioMediaId,
+                  ),
+                }),
+                // So problema real (imagem ou enunciado que nao leva ao termo).
+                // A troca de formato no acerto vem do status, em needsNewContent.
+                ...(isImageMismatch || isQuestionMismatch
                   ? { regenerate: true }
                   : {}),
               });

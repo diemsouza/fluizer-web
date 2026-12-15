@@ -30,7 +30,7 @@ export async function rateQuestion(params: {
     rating,
     ratingKind,
     ratingNote,
-    regenerate: shouldRegenerateQuestion(rating, ratingKind),
+    hasProblem: shouldRegenerateQuestion(rating, ratingKind),
   });
   if (!isSaved) throw new QuestionRatingConflictError();
 }

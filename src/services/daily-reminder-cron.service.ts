@@ -22,6 +22,7 @@ import { sendWhatsAppTemplate } from "../vendors/whatsapp.vendor";
 import { EmailTemplates, sendEmailTemplateOrThrow } from "../vendors/email.vendor";
 import { getOrCreateWaLoginUrl } from "./wa-login-link-service";
 import { ReminderEmailDeliveryError } from "../lib/custom-errors";
+import { getTestPhonePrefix } from "../lib/fake-phone-config";
 
 const DAILY_REMINDER_BATCH_LIMIT = 500;
 
@@ -149,6 +150,7 @@ export async function decideDailyReminders(): Promise<DailyReminderResult> {
     const { users, lastRawId, rawBatchSize } = await findUsersForDailyReminder(
       ENGAGEMENT_REMINDERS,
       cursorId,
+      getTestPhonePrefix(),
       DAILY_REMINDER_BATCH_LIMIT,
     );
     if (rawBatchSize === 0) break;

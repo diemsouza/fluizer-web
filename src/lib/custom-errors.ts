@@ -126,3 +126,10 @@ export class ReminderEmailDeliveryError extends SafeError {
     this.name = "ReminderEmailDeliveryError";
   }
 }
+
+export class DevPrefixMissingError extends SafeError {
+  constructor() {
+    super("AUTH_FAKE_PHONE_PREFIX ausente.");
+    this.name = "DevPrefixMissingError";
+  }
+}

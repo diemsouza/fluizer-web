@@ -63,6 +63,7 @@ import {
   pickNextFormat,
 } from "../core/question-format-picker";
 import { hasAudioChoiceOptions } from "../core/audio-choice";
+import { needsNewContent } from "../core/question-regeneration";
 import { shuffle } from "lodash";
 import {
   findWordOrderIneligibility,
@@ -82,7 +83,7 @@ import { ulid } from "ulid";
 import { storeQuestionImage } from "./question-image-service";
 import { storeQuestionAudio } from "./question-audio-service";
 import { buildRoundCompletedSummary } from "./activity-service";
-import { clearMismatchFlags, ScoreMetadata } from "../lib/activity-score";
+import { clearContentMetadata, ScoreMetadata } from "../lib/activity-score";
 
 const IMAGE_QUESTION_ROLLOUT_FRACTION = parseFloat(
   process.env.IMAGE_QUESTION_ROLLOUT_FRACTION ?? "0",
@@ -775,7 +776,7 @@ async function buildRegeneratedContent(
       questionImageMediaId: data.questionImageMediaId,
       questionImageDescription: data.questionImageDescription,
       questionAudioMediaId: data.questionAudioMediaId,
-      metadata: clearMismatchFlags(
+      metadata: clearContentMetadata(
         (question.metadata as ScoreMetadata | null) ?? {},
       ),
     };
@@ -789,7 +790,7 @@ async function buildRegeneratedContent(
 }
 
 // O envio precisa do conteudo novo, por isso reabre antes de enviar. Falha na
-// geracao nao sobrescreve nada e regenerate continua true: segue com outra
+// geracao nao sobrescreve nada e a marca de problema continua: segue com outra
 // pergunta elegivel ou, sem outra, com a mesma, sem nova tentativa em sequencia.
 export async function reopenForSending(
   question: Question,
@@ -797,7 +798,7 @@ export async function reopenForSending(
   typing: TypingTarget,
 ): Promise<Question> {
   const reopenParams = { userId: activity.userId, activityId: activity.id };
-  if (!question.regenerate) {
+  if (!needsNewContent(question)) {
     return reopenQuestion({ ...reopenParams, id: question.id });
   }
   const newContent = await buildRegeneratedContent(question, activity, typing);

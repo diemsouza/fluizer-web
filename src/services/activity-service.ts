@@ -254,8 +254,13 @@ function buildActivityPentagonSeries(
     reviews,
     audiosSent: audios.sent,
     audiosPlayed: audios.played,
-    activeDays: countActiveDays(dates),
-    elapsedDays: computeElapsedDays(data.createdAt, data.lastInteractionAt),
+    activeDays: countActiveDays(dates, data.user.timezone),
+    elapsedDays: computeElapsedDays({
+      createdAt: data.createdAt,
+      lastInteractionAt: data.lastInteractionAt,
+      messageDates: dates,
+      timeZone: data.user.timezone,
+    }),
     questionLimit: data.questionLimit,
     score,
   });
@@ -462,16 +467,32 @@ export async function isActivitySuggestionEligible(
   return eligible;
 }
 
-export async function recordFeedbackAudioPlayed(
+// O ponto de escuta e do audio atual da pergunta: o dela ou, sem ele, o do
+// feedback. Audio de versao antiga nao pontua. Com a pergunta reaberta so o
+// contador muda, e a nota sai na proxima resposta.
+export async function recordQuestionAudioPlayed(
   questionId: string,
+  mediaId: string,
 ): Promise<void> {
-  await updateQuestionMetadata(questionId, (stored) => {
-    const current = (stored as ScoreMetadata | null) ?? {};
+  await updateQuestionMetadata(questionId, (question) => {
+    const audioMediaId =
+      question.questionAudioMediaId ?? question.feedbackAudioMediaId;
+    if (audioMediaId !== mediaId) return null;
+    const current = (question.metadata as ScoreMetadata | null) ?? {};
     const metadata: ScoreMetadata = {
       ...current,
       audioPlayedCount: (current.audioPlayedCount ?? 0) + 1,
     };
-    return { metadata, score: computeQuestionScore(metadata) };
+    if (!question.status || question.status === "pending") return { metadata };
+    return {
+      metadata,
+      score: computeQuestionScore({
+        status: question.status,
+        answerType: question.answerType,
+        metadata,
+        hasAudio: true,
+      }),
+    };
   });
 }
 

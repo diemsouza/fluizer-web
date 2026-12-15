@@ -393,7 +393,7 @@ Decisões:
 - **Tradução avaliada pelo sentido, referência exata vinda do código.** O bloco `prompts/examples/audio_translation.md` define a avaliação semântica (qualquer PT com o mesmo sentido; partial quando perde parte relevante). A geração devolve de 1 a 3 referências em PT em `answerKeys` (não forçadas em código, ao contrário da transcrição). O `feedback_text` é a frase em EN e o `feedback_translation` é o primeiro item de `answerKeys`, idêntico (regra do bloco), mostrado como resposta correta no feedback.
 - **Coluna já existente.** `Question.questionAudioMediaId` (FK `Media`, `onDelete: SetNull`) existia desde a tabela `medias`, sem escrita. Foi reaproveitada; a migration só adiciona valores de enum (`QuestionFormat.audio_transcription`, `EvalTipClass.homophone`, `EvalTipClass.connected_speech`).
 - **Mesmo formato do feedback.** `storeQuestionAudio` (`question-audio-service.ts`, clone de `storeQuestionImage`) usa `generateSpeech` e grava em `question-audio/<mediaId>.<ext>`, com a extensão vinda do mime que o vendor devolve (ver "Áudio TTS em AAC/MP4"); não existe formato por tipo de áudio.
-- **Áudio da pergunta fora do score e do eixo Escuta.** O `playedAt` é gravado para todo áudio, mas `markMessageAsPlayed` só chama `recordFeedbackAudioPlayed` com `intent === "practice_feedback"`, e `countActivityAudios` filtra o mesmo intent. A separação usa o `Message.intent` que já existia (`practice_question` × `practice_feedback`), sem coluna nova; como o feedback era o único produtor de áudio, os números das atividades antigas não mudam.
+- **Áudio da pergunta fora do score e do eixo Escuta** (substituído no score, ver "Nota da pergunta pela situação atual"; o eixo Escuta segue assim). O `playedAt` é gravado para todo áudio, mas `markMessageAsPlayed` só chama `recordFeedbackAudioPlayed` com `intent === "practice_feedback"`, e `countActivityAudios` filtra o mesmo intent. A separação usa o `Message.intent` que já existia (`practice_question` × `practice_feedback`), sem coluna nova; como o feedback era o único produtor de áudio, os números das atividades antigas não mudam.
 - **"Ver tradução" travado explicitamente.** Na web, `map-messages` reconhece áudio de bot com `intent === "practice_question"` como `audioKind: "question"` e não anexa tradução nem `textFallback`; o `MessageBubble` ainda passa `translation={undefined}` ao player. Sem a trava, a tradução da avaliação (`feedbackTranslations[questionId]`) apareceria no player da pergunta depois da resposta.
 - **Fallback desliga as duas famílias de mídia.** Se imagem ou áudio falham, `buildQuestionData` re-sorteia com `canUseImage: false` e `canUseAudio: false`: no máximo uma tentativa de mídia por pergunta.
 - **Picker com família de áudio.** `AUDIO_QUESTION_FORMATS` (`constants.ts`) é a família; o picker a exclui inteira quando o último formato é de áudio (mesmo esquema do `CHOICE_FAMILY`) e quando o sorteio de `AUDIO_QUESTION_ROLLOUT_FRACTION` não permite. Fração separada da `AUDIO_ROLLOUT_FRACTION` do feedback.
@@ -754,7 +754,7 @@ havia nenhuma captura de UTM/referrer em lugar nenhum do app.
 
 Decisões:
 
-- **Last-touch, cookie de 90 dias (`fz_attribution`).** A última campanha
+- **Last-touch, cookie de 30 dias (`fz_attribution`).** A última campanha
   que trouxe a pessoa é a que conta; o middleware (`src/middleware.ts`)
   grava o cookie sempre que a URL traz `utm_*`/`gclid`/`fbclid` (substituindo
   o anterior) e, sem esses params, só grava se o cookie ainda não existir.
@@ -1082,7 +1082,7 @@ Data: 2026-12-10
 - **Caso.** Com o tier por termo, todo termo novo nascia no piso do nível e só via os formatos daquele tier. No básico a primeira rodada inteira saía em choice, reconhecimento por imagem e ouvir e escolher, e os outros formatos só apareciam quando o termo voltava depois de um acerto. Repetitivo e limitado.
 - **Nível só tira formato.** `EXCLUDED_FORMATS_BY_LEVEL` (`constants.ts`): o básico fica sem `audio_transcription` e `audio_translation`; intermediário e avançado usam todos. A dificuldade vem do bloco do nível em cada `prompts/examples/<format>.md`, não do formato.
 - **Variedade pelo termo.** `pickNextFormat` recebe `termFormats` (formato atual + `QuestionSnapshot` da pergunta, `findQuestionSnapshotFormats`) e evita os que o termo já teve. Cada restrição (formatos do termo, família do anterior) cede se esvaziar o grupo, em vez de travar.
-- **Acerto regenera, erro repete.** `regenerate` liga em todo `right`. Erro e parcial seguem reenviando a mesma pergunta sem LLM: tentar de novo a mesma é o que fixa, e não custa geração. Custo novo: uma geração por acerto que volta pelo SM-2.
+- **Acerto regenera, erro repete** (a troca continua, mas não liga mais `regenerate`, ver "`regenerate` só para problema real"). `regenerate` liga em todo `right`. Erro e parcial seguem reenviando a mesma pergunta sem LLM: tentar de novo a mesma é o que fixa, e não custa geração. Custo novo: uma geração por acerto que volta pelo SM-2.
 - **Sequência pela atividade.** Na regeneração, o formato anterior passa a ser o da última pergunta enviada (`loadLastFormat`), não o da própria pergunta, que já entra em `termFormats`.
 - **Coluna removida.** `Question.currentTier` e `src/core/question-tier.ts` saíram. `QuestionSnapshot.snapshotData` antigo ainda traz o campo, sem leitura.
 
@@ -1095,3 +1095,44 @@ Data: 2026-12-14
 - **Revisão com `Question.reviewedAt`.** Gravado na primeira resposta do item com `roundCompleted`, e o count é das perguntas com o campo preenchido. `revision_count` não serve: sobe só quando o item volta pelo SM-2, o que já acontece dentro da rodada 1 se ela passar de um dia, e não sobe no reenvio comum da revisão. Um corte por data com snapshots também foi descartado, porque deixava a regra difícil de ler. Sem backfill: atividade que já estava em revisão começa a contar do zero.
 - **Fim da rodada travado por `Activity.completedAt`.** A coluna existia sem uso e passa a marcar o primeiro fechamento da rodada. Lista que ganha termos reabre e fecha a rodada de novo, e o aviso não se repete. O resumo 📊 continua saindo a cada fechamento, como antes.
 - **Imagem estática, mesmo caminho do "Tudo pronto!".** `Message.metadata.progressMilestone`, URL resolvida em `map-messages.ts`, `public/images/progress/<marco>.webp` (1280x640, 2:1, larga sem virar tira na bolha). WhatsApp só o texto. As imagens saem de `scripts/generate-progress-images.ts`, que chama `requestImage` direto porque `buildImagePrompt` anexa o estilo de foto realista; o personagem e a paleta vão em um bloco fixo igual nas duas cenas, já que a API de geração não recebe imagem de referência.
+
+## Nota da pergunta pela situação atual
+
+Data: 2026-12-15
+
+- **Caso.** `computeQuestionScore` somava o valor de todas as tentativas. Parcial e depois certa dava 2 + 4 + 1 = 7, e errada e depois certa dava 5: quem errava parcialmente passava quem acertava de primeira, e a média subia até a sugestão de troca. O exemplo "acertou tudo com revisão e áudio: 7+" só fechava com o teto passivo 2 por causa dessa soma.
+- **Status atual mais bônus.** A função recebe `status`, `answerType`, `metadata` e `hasAudio`. `rightCount`, `partialCount` e os demais contadores por resultado ficam em `metadata` só como histórico.
+- **Pesos novos, teto e corte iguais.** Certa 5, revisão até 3 e teto passivo 4 fazem 10 ser alcançável com acerto por voz, escuta e revisão. Subir só o teto passivo para 3 foi descartado: era ajustar a régua ao corte.
+- **Escuta pelo áudio que existe.** `markMessageAsPlayed` deixou de filtrar por `practice_feedback`, e `recordQuestionAudioPlayed` compara o `mediaId` tocado com `questionAudioMediaId ?? feedbackAudioMediaId`, então áudio de versão antiga não pontua. Sem áudio nenhum o ponto é concedido. A regravação zera `audioPlayedCount` (`clearContentMetadata`, antes `clearMismatchFlags`). Com a pergunta `pending` só o contador muda, porque não há status atual.
+- **Pesos em `QUESTION_SCORE_WEIGHTS`.** JSON parcial sobre `DEFAULT_SCORE_WEIGHTS`, validado com Zod; chave desconhecida ou valor inválido cai no padrão inteiro com aviso no log.
+- **Recálculo por script, não migration.** `scripts/recalculate-question-scores.sql`, rodado pelo dev depois do deploy. Não há mudança de schema, e o script serve de novo quando um peso mudar.
+
+## `regenerate` só para problema real
+
+Data: 2026-12-15
+
+- **Onde quebrou.** Em `7968c60` só o voto escrevia `regenerate`, e gravar `false` era inofensivo. Em `4affb14` a avaliação passou a ligar a marca antes do voto, que passou a poder apagá-la. Em `f09e70d` todo acerto passou a ligar a mesma marca para trocar o formato: problema e ciclo normal se misturaram, e like ou "Fácil demais" cancelava a troca.
+- **Duas condições separadas.** `regenerate` liga só com `image_mismatch`, `question_mismatch` ou voto de problema. A troca de formato vem de `shouldChangeFormat(status)`, e `needsNewContent` (`src/core/question-regeneration.ts`) junta as duas em `reopenForSending`.
+- **Sem coluna nova.** `reopenForSending` recebe a pergunta ainda com o status da última resposta; o `pending` só entra em `reopenQuestion`.
+- **Voto só liga.** `saveQuestionRating` nunca grava `false`; quem desliga é a regravação.
+- **Falha na troca do acerto.** Se a mesma pergunta for reenviada, ela vira `pending` e a troca volta no próximo acerto. Com problema real, a marca continua e tenta de novo.
+
+## Parcial com só parte do termo usa `structure`
+
+Data: 2026-12-15
+
+- **Caso.** Gap fill "nome completo", resposta "name" para _full name_: partial sem dica. O caminho do `question_mismatch` vale em gap fill, mas é para enunciado que pede menos que o termo, e aqui ele pede o termo inteiro.
+- **Medição em `llm_logs`.** 30 parciais: 12 `spelling` (sem dica por regra), 9 `none` e 9 com dica. Resposta com só parte do termo apareceu 4 vezes, 2 em `structure` e 2 em `none`.
+- **Sem classe nova.** O modelo já usava `structure` em metade dos casos e `answer-evaluation-image.md` já a usa para termo solto. Uma linha na definição resolve a oscilação, sem enum nem migration.
+- **Em aberto.** As 4 parciais de `audio_translation` saíram todas com `none`. Amostra pequena, sem proposta de classe.
+
+## Agente de teste end to end e rotas `/api/dev`
+
+Data: 2026-12-15
+
+- **Agente que só observa.** `e2e-practice-tester` (`.claude/agents/`), acionado só por `/e2e-practice`, usa o app pelo Playwright MCP e escreve em `docs/agent-runs/`. O hook `e2e-guard.sh` limita `Write` a essa pasta e `Bash` a `date` e `curl` em `/api/dev/*`. Como usar: `README.md`.
+- **Rotas de dev em vez de banco.** O agente precisa de conta Pro, limite zerado e revisão liberada sem esperar dias, e o projeto proíbe acesso direto ao banco. As rotas passam por `dev-test-service.ts` e pelos repos.
+- **Guarda em camadas.** `assertDevRequest` (`src/lib/dev-guard.ts`) exige `NODE_ENV` diferente de `production`, `DATABASE_URL` com host local e, quando há conta alvo, telefone na faixa falsa. Qualquer falha é 404 sem corpo, para a rota não se revelar.
+- **Conta de teste é o telefone.** `AUTH_FAKE_PHONE_PREFIX` define a faixa (`src/core/fake-phone.ts`), sem coluna nova. Nela o login não envia OTP e aceita só `123456`, o que nunca vale em produção. O mesmo `roundId` gera sempre o mesmo número.
+- **Conta de teste fora do mundo real.** O `WhatsAppChannel` não envia para a faixa, e o lembrete diário e o relatório de usuários do admin a ignoram.
+- **Liberar revisão só recua `nextRevisionAt`.** `shiftAnsweredQuestionsRevision` não toca em intervalo, fator nem contadores, para o SM-2 ser exercitado de verdade na resposta.

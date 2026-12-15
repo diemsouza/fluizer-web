@@ -1,4 +1,5 @@
-import { AnswerType, Question } from "./prisma";
+import { z } from "zod";
+import type { AnswerType, Question, QuestionStatus } from "./prisma";
 
 export type ScoreMetadata = {
   attemptCount?: number;
@@ -16,10 +17,46 @@ export type ScoreMetadata = {
   questionMismatchReason?: string;
 };
 
-const W = { right: 4, partial: 2, wrong: 0 };
-const P = { revision: 1, audioPlayed: 1 };
-const AUDIO_ANSWER_BONUS = 1;
-const PRACTICE_CAP = 2;
+const scoreWeightsSchema = z
+  .object({
+    right: z.number().min(0),
+    partial: z.number().min(0),
+    wrong: z.number().min(0),
+    voiceAnswer: z.number().min(0),
+    revision: z.number().min(0),
+    revisionMax: z.number().min(0),
+    listening: z.number().min(0),
+    passiveCap: z.number().min(0),
+  })
+  .strict();
+
+export type ScoreWeights = z.infer<typeof scoreWeightsSchema>;
+
+export const DEFAULT_SCORE_WEIGHTS: ScoreWeights = {
+  right: 5,
+  partial: 2,
+  wrong: 0,
+  voiceAnswer: 1,
+  revision: 1,
+  revisionMax: 3,
+  listening: 1,
+  passiveCap: 4,
+};
+
+// Mudar os pesos nao refaz nota gravada: depois do deploy, rodar
+// scripts/recalculate-question-scores.sql com os mesmos valores.
+export function parseScoreWeights(raw: string | undefined): ScoreWeights {
+  if (!raw?.trim()) return DEFAULT_SCORE_WEIGHTS;
+  try {
+    const overrides = scoreWeightsSchema.partial().parse(JSON.parse(raw));
+    return { ...DEFAULT_SCORE_WEIGHTS, ...overrides };
+  } catch (err) {
+    console.error("[parseScoreWeights] invalid QUESTION_SCORE_WEIGHTS:", err);
+    return DEFAULT_SCORE_WEIGHTS;
+  }
+}
+
+const SCORE_WEIGHTS = parseScoreWeights(process.env.QUESTION_SCORE_WEIGHTS);
 export const QUESTION_CAP = 10;
 export const ACTIVITY_ELIGIBLE_SCORE = 7;
 
@@ -62,13 +99,15 @@ export function applyQuestionMismatch(
   };
 }
 
-// A pergunta regenerada tem outro enunciado e outra imagem: os avisos antigos nao valem mais.
-export function clearMismatchFlags(metadata: ScoreMetadata): ScoreMetadata {
+// A pergunta regenerada tem outro enunciado, outra imagem e outro audio: os
+// avisos e a escuta da versao antiga nao valem mais.
+export function clearContentMetadata(metadata: ScoreMetadata): ScoreMetadata {
   const {
     imageMismatch,
     imageMismatchReason,
     questionMismatch,
     questionMismatchReason,
+    audioPlayedCount,
     ...rest
   } = metadata;
   return rest;
@@ -116,15 +155,30 @@ export function computeActivityScore(questionScores: number[]): number {
   return Math.trunc((sum / questionScores.length) * 10) / 10;
 }
 
-export function computeQuestionScore(metadata: ScoreMetadata): number {
-  const quality =
-    (metadata.rightCount ?? 0) * W.right +
-    (metadata.partialCount ?? 0) * W.partial +
-    (metadata.audioRightCount ?? 0) * AUDIO_ANSWER_BONUS;
-  const practice = Math.min(
-    PRACTICE_CAP,
-    (metadata.revisionCount ?? 0) * P.revision +
-      (metadata.audioPlayedCount ?? 0) * P.audioPlayed,
+// Nota da situacao atual mais os bonus, nunca a soma das tentativas: quem erra
+// e depois acerta nao pode tirar mais que quem acerta de primeira. hasAudio
+// false (sem audio na pergunta nem no feedback) concede o ponto de escuta.
+export function computeQuestionScore(
+  params: {
+    status: QuestionStatus | null;
+    answerType: AnswerType | null;
+    metadata: ScoreMetadata;
+    hasAudio: boolean;
+  },
+  weights: ScoreWeights = SCORE_WEIGHTS,
+): number {
+  const { status, answerType, metadata, hasAudio } = params;
+  if (!status || status === "pending") return 0;
+  const voice =
+    status === "right" && answerType === "audio" ? weights.voiceAnswer : 0;
+  const revision = Math.min(
+    weights.revisionMax,
+    (metadata.revisionCount ?? 0) * weights.revision,
   );
-  return Math.min(QUESTION_CAP, quality + practice);
+  const hasListened = !hasAudio || (metadata.audioPlayedCount ?? 0) > 0;
+  const passive = Math.min(
+    weights.passiveCap,
+    revision + (hasListened ? weights.listening : 0),
+  );
+  return Math.min(QUESTION_CAP, weights[status] + voice + passive);
 }
