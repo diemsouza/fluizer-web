@@ -2,11 +2,13 @@ import { z, ZodError } from "zod";
 import { assertDevRequest } from "@/src/lib/dev-guard";
 import {
   closeDevActivitySummary,
+  dryRunDevActivitySummary,
   findDevActivityOwner,
   previewDevActivitySummary,
 } from "@/src/services/dev-test-service";
 
 const InputSchema = z.object({ activityId: z.string().trim().min(1) });
+const RunSchema = InputSchema.extend({ dryRun: z.boolean().default(false) });
 
 const NOT_FOUND = (): Response => new Response(null, { status: 404 });
 
@@ -35,15 +37,18 @@ export async function GET(request: Request): Promise<Response> {
   }
 }
 
+// Roda a chamada 1 de verdade. Sem dryRun grava nota, agregado e resumo, tambem em
+// qualquer conta do banco local: e assim que atividade ja existente e preenchida.
 export async function POST(request: Request): Promise<Response> {
   const denied = await assertDevRequest();
   if (denied) return denied;
   try {
-    const { activityId } = InputSchema.parse(await request.json());
+    const { activityId, dryRun } = RunSchema.parse(await request.json());
     const owner = await findDevActivityOwner(activityId);
     if (!owner) return NOT_FOUND();
-    const deniedTarget = await assertDevRequest(owner);
-    if (deniedTarget) return deniedTarget;
+    if (dryRun) {
+      return Response.json(await dryRunDevActivitySummary(activityId, owner));
+    }
     return Response.json(await closeDevActivitySummary(activityId, owner));
   } catch (error: unknown) {
     return toErrorResponse("[post/api/dev/activity-summary]", error);

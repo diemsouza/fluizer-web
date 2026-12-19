@@ -11,4 +11,5 @@ export type LlmUsageType =
   | "answer_evaluation"
   | "weekly_report"
   | "question_image"
-  | "doubt_answer";
+  | "doubt_answer"
+  | "activity_summary";

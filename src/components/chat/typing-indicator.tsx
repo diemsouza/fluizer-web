@@ -2,19 +2,22 @@ import type { ReactNode } from "react";
 
 // Altura do botao Continuar: o slot fica sempre no fim da lista, com as
 // acoes ou o digitando no mesmo lugar, e a altura do conteudo nao muda.
+// So some (isCollapsed) com a pergunta esperando resposta.
 export const TYPING_SLOT_PX = 36;
 
 export function TypingIndicatorSlot({
   isVisible,
+  isCollapsed = false,
   children,
 }: {
   isVisible: boolean;
+  isCollapsed?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div
       className="flex shrink-0 flex-col justify-center"
-      style={{ minHeight: TYPING_SLOT_PX }}
+      style={{ minHeight: isCollapsed ? 0 : TYPING_SLOT_PX }}
       aria-hidden={!isVisible && !children}
     >
       {children ?? (isVisible && <TypingIndicatorBubble />)}

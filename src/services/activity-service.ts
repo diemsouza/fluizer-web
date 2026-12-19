@@ -458,14 +458,22 @@ export async function isActivitySuggestionEligible(
   }
 
   const mean = computeActivityScore(questions.map((q) => q.score));
-  const eligible = mean >= ACTIVITY_ELIGIBLE_SCORE;
-  const reason = eligible ? "eligible" : "below_threshold";
+  const hasReachedScore = mean >= ACTIVITY_ELIGIBLE_SCORE;
+  // Sobre as perguntas existentes, nao questionLimit: material curto pode
+  // esgotar antes do limite.
+  const reviewed = questions.filter((q) => q.reviewedAt !== null).length;
+  const eligible = hasReachedScore && reviewed === questions.length;
+  const reason = eligible
+    ? "eligible"
+    : hasReachedScore
+      ? "review_incomplete"
+      : "below_threshold";
 
   await updateActivityScore(activityId, mean);
 
   console.log(
     `[isActivitySuggestionEligible] activityId=${activityId} ` +
-      `questions=${questions.length} mean_score=${mean.toFixed(2)}/${ACTIVITY_ELIGIBLE_SCORE} ` +
+      `questions=${questions.length} reviewed=${reviewed} mean_score=${mean.toFixed(2)}/${ACTIVITY_ELIGIBLE_SCORE} ` +
       `eligible=${eligible} reason=${reason}`,
   );
 

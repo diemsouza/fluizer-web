@@ -30,6 +30,8 @@ import {
   ListValidationResult,
   doubtAnswerSchema,
   DoubtAnswerResult,
+  activitySummarySchema,
+  ActivitySummaryResult,
 } from "../lib/llm-schemas";
 import { parseJsonWithFallback } from "../lib/json-utils";
 import { formatContentItemForPrompt } from "../core/content-data";
@@ -49,6 +51,7 @@ import {
   LIST_VALIDATION_PROMPT,
   OCR_DOCUMENT_PROMPT,
   DOUBT_ANSWER_PROMPT,
+  ACTIVITY_SUMMARY_PROMPT,
 } from "../lib/prompts";
 import { AiProvider, DocSource, Level, QuestionFormat } from "../lib/prisma";
 import { getFocusEnumPromptText } from "../core/focus";
@@ -67,6 +70,10 @@ const MODEL_OPENAI = String(process.env.OPENAI_MODEL);
 const PROVIDER_STANDARD = String(process.env.AI_PROVIDER) as
   | "openai"
   | "anthropic";
+
+// Leitura interna, fora do turno do usuario: modelo barato, sem seguir o
+// AI_PROVIDER.
+const MODEL_ACTIVITY_SUMMARY = "gpt-5.6-luna";
 
 // ─── Doc extraction ───────────────────────────────────────────────────────────
 
@@ -964,6 +971,89 @@ export async function generateDoubtAnswer(params: {
 }
 
 // ─── PDF extraction ───────────────────────────────────────────────────────────
+
+// ─── Activity summary ─────────────────────────────────────────────────────────
+
+export type ActivitySummaryGeneration = {
+  result: ActivitySummaryResult | null;
+  rawOutput: string | null;
+  model: string;
+  error: string | null;
+};
+
+export async function generateActivitySummary(params: {
+  input: string;
+  userId: string;
+  docId: string;
+}): Promise<ActivitySummaryGeneration> {
+  const { input, userId, docId } = params;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedTokens = 0;
+  let result: ActivitySummaryResult | null = null;
+  let rawOutput: string | null = null;
+  let logError: string | null = null;
+  const startTime = Date.now();
+
+  try {
+    const llmResult = await generateText({
+      model: openai(MODEL_ACTIVITY_SUMMARY),
+      system: ACTIVITY_SUMMARY_PROMPT,
+      output: Output.object({ schema: activitySummarySchema }),
+      providerOptions: { openai: { reasoningEffort: "low" } },
+      prompt: input,
+    });
+    inputTokens = llmResult.usage?.inputTokens ?? 0;
+    outputTokens = llmResult.usage?.outputTokens ?? 0;
+    cachedTokens = llmResult.usage?.inputTokenDetails?.cacheReadTokens ?? 0;
+    rawOutput = llmResult.text ?? null;
+    result = llmResult.output ?? null;
+  } catch (err) {
+    logError = err instanceof Error ? err.message : String(err);
+    if (NoObjectGeneratedError.isInstance(err) && err.text) {
+      rawOutput = err.text;
+      const parsed = activitySummarySchema.safeParse(
+        parseJsonWithFallback(err.text.trim()),
+      );
+      if (parsed.success) {
+        result = parsed.data;
+        logError = null;
+      }
+    }
+  }
+
+  const durationMs = Date.now() - startTime;
+
+  await llmUsageService.registerUsage({
+    userId,
+    docId,
+    usageType: "activity_summary",
+    provider: "openai",
+    model: MODEL_ACTIVITY_SUMMARY,
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+  });
+
+  await llmLogService.registerLog({
+    stage: "activity-summary",
+    provider: "openai",
+    model: MODEL_ACTIVITY_SUMMARY,
+    input: { system: ACTIVITY_SUMMARY_PROMPT, prompt: input },
+    output: rawOutput,
+    parsedOutput: result,
+    success: result !== null,
+    error: logError,
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+    durationMs,
+    userId,
+    docId,
+  });
+
+  return { result, rawOutput, model: MODEL_ACTIVITY_SUMMARY, error: logError };
+}
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<string> {
   const { text } = await extractText(new Uint8Array(buffer));

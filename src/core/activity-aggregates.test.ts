@@ -22,6 +22,7 @@ function question(overrides: Partial<AggregateQuestion> = {}): AggregateQuestion
     questionFormat: "gap_fill",
     status: "wrong",
     evalTipClass: null,
+    answer: null,
     rating: null,
     ratingKind: null,
     metadata: null,
@@ -69,7 +70,7 @@ describe("aggregateActivity", () => {
     });
   });
 
-  it("entregues e validas lado a lado, contando cada tentativa", () => {
+  it("entregues, tentativas validas e perguntas validas lado a lado", () => {
     const result = aggregate({
       questionsDelivered: 3,
       questions: [
@@ -80,7 +81,36 @@ describe("aggregateActivity", () => {
     });
     expect(result.coverage).toMatchObject({
       questionsDelivered: 3,
-      validAnswers: 2,
+      validAttempts: 2,
+      validQuestions: 1,
+    });
+  });
+
+  it("tentativa repetida nao soma pergunta valida", () => {
+    const result = aggregate({
+      questions: ["q1", "q2", "q3", "q4", "q5"].map((id) =>
+        question({ id, attemptCount: 2, snapshots: [snapshot()] }),
+      ),
+    });
+    expect(result.coverage).toMatchObject({
+      validAttempts: 10,
+      validQuestions: 5,
+    });
+  });
+
+  it("pergunta com uma tentativa excluida e outra valida conta uma vez", () => {
+    const result = aggregate({
+      questions: [
+        question({
+          attemptCount: 2,
+          snapshots: [snapshot({}, { metadata: { imageMismatch: true } })],
+        }),
+      ],
+    });
+    expect(result.coverage).toMatchObject({
+      attemptsFound: 2,
+      validAttempts: 1,
+      validQuestions: 1,
     });
   });
 
@@ -179,7 +209,10 @@ describe("aggregateActivity", () => {
           reasons: [reason],
         },
       ]);
-      expect(result.coverage.validAnswers).toBe(0);
+      expect(result.coverage).toMatchObject({
+        validAttempts: 0,
+        validQuestions: 0,
+      });
     },
   );
 
@@ -224,34 +257,87 @@ describe("aggregateActivity", () => {
     expect(result.excluded[0].reasons).toEqual(["negative_rating"]);
   });
 
-  it("duvida usa a tentativa respondida antes dela", () => {
+  it.each([
+    ["question_mismatch", {}, { metadata: { questionMismatch: true } }],
+    ["image_mismatch", {}, { metadata: { imageMismatch: true } }],
+    ["negative_rating", { rating: false }, { ratingKind: "confusing_question" }],
+  ] as [string, Partial<Snapshot>, Record<string, unknown>][])(
+    "%s em qualquer tentativa marca a duvida, com a tentativa dela",
+    (reason, overrides, data) => {
+      const result = aggregate({
+        questions: [
+          question({
+            snapshots: [
+              snapshot({ answeredAt: day(3) }),
+              snapshot(overrides, data),
+            ],
+          }),
+        ],
+        doubts: [4, 6, 11].map((createdDay) => ({
+          questionId: "q1",
+          content: " Por que?  ",
+          createdAt: day(createdDay),
+        })),
+      });
+      expect(result.doubts).toEqual(
+        [
+          [4, 3],
+          [6, 5],
+          [11, 10],
+        ].map(([createdDay, answeredDay]) => ({
+          questionId: "q1",
+          text: " Por que?  ",
+          createdAt: day(createdDay).toISOString(),
+          answeredAt: day(answeredDay).toISOString(),
+          isExcluded: true,
+          exclusionReasons: [reason],
+        })),
+      );
+    },
+  );
+
+  it("alternative_right nao marca duvida nem entra nos motivos dela", () => {
+    const alternative = { status: "right", evalTipClass: "alternative" } as const;
     const result = aggregate({
       questions: [
+        question(alternative),
         question({
-          snapshots: [snapshot({}, { metadata: { questionMismatch: true } })],
+          ...alternative,
+          id: "q2",
+          metadata: { imageMismatch: true },
         }),
       ],
-      doubts: [
-        { questionId: "q1", content: " Por que?  ", createdAt: day(6) },
-        { questionId: "q1", content: "E agora?", createdAt: day(11) },
-      ],
+      doubts: ["q1", "q2"].map((questionId) => ({
+        questionId,
+        content: "a",
+        createdAt: day(11),
+      })),
     });
-    expect(result.doubts).toEqual([
-      {
-        questionId: "q1",
-        text: " Por que?  ",
-        createdAt: day(6).toISOString(),
-        isExcluded: true,
-        exclusionReasons: ["question_mismatch"],
-      },
-      {
-        questionId: "q1",
-        text: "E agora?",
-        createdAt: day(11).toISOString(),
-        isExcluded: false,
-        exclusionReasons: [],
-      },
+    expect(
+      result.doubts.map((d) => [d.isExcluded, d.exclusionReasons]),
+    ).toEqual([
+      [false, []],
+      [true, ["image_mismatch"]],
     ]);
+  });
+
+  it("motivo repetido em duas tentativas aparece uma vez", () => {
+    const metadata = { imageMismatch: true };
+    const result = aggregate({
+      questions: [
+        question({ metadata, snapshots: [snapshot({}, { metadata })] }),
+      ],
+      doubts: [{ questionId: "q1", content: "a", createdAt: day(11) }],
+    });
+    expect(result.doubts[0].exclusionReasons).toEqual(["image_mismatch"]);
+  });
+
+  it("duvida sem tentativa anterior no historico fica sem answeredAt", () => {
+    const result = aggregate({
+      questions: [question()],
+      doubts: [{ questionId: "q1", content: "a", createdAt: day(2) }],
+    });
+    expect(result.doubts[0].answeredAt).toBeNull();
   });
 
   it("duvida sem pergunta da atividade fica de fora e e contada", () => {

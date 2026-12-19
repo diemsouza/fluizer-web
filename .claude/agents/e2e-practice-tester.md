@@ -39,7 +39,7 @@ Falha de guarda devolve 404 sem corpo.
 | `POST /api/dev/review/release`      | `{ "userId": string, "rightDays"?: int, "wrongDays"?: int }` (padrão 1 e 2) | `{ activityId, shiftedRight, shiftedWrong }`                                         |
 | `GET /api/dev/activity?userId=<id>` | query                                                                       | `{ activity, scoreBreakdown, doc, contentItems, questions[], messages[] }` ou `null` |
 | `GET /api/dev/activity-summary?activityId=<id>` | query | `{ activityId, storedScore, recomputedScore, aggregates, storedSummaryData }`, sem gravar |
-| `POST /api/dev/activity-summary` | `{ "activityId": string }` | Mesma saída, gravando nota e agregado. Só conta de teste |
+| `POST /api/dev/activity-summary` | `{ "activityId": string, "dryRun"?: boolean }` (padrão false) | Mesma saída mais `run: { input, rawOutput, error, summary }`, com chamada de IA. Grava nota, agregado e resumo, em qualquer conta do banco local: usar só com a conta de teste da rodada. Com `dryRun: true` não grava na atividade |
 
 `questions[]`: `id, contentItemId, questionFormat, question, answerKeys, answer, status, evalTipClass, metadata, regenerate, rating, ratingKind, score, attemptCount, revisionCount, wrongCount, easeFactor, interval, nextRevisionAt, answeredAt, reviewedAt`.
 `messages[]`: `id, role, intent, content, questionId, parentId, createdAt`.

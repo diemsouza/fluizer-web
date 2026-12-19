@@ -8,6 +8,7 @@ import {
 import { prisma } from "../lib/prisma";
 import { runSerializable } from "./serializable";
 import type { ActivityAggregates } from "../core/activity-aggregates";
+import type { ActivitySummary } from "../core/activity-summary";
 
 type CreateActivityData = {
   userId: string;
@@ -218,6 +219,7 @@ export async function updateActivityScore(
 }
 
 const AGGREGATE_CONTEXT_SELECT = {
+  docId: true,
   userLevel: true,
   questionCount: true,
   roundCompleted: true,
@@ -237,11 +239,12 @@ export async function findActivityAggregateContext(
   });
 }
 
-// Troca so a chave aggregates: summary e escrita por outra etapa.
-export async function saveActivityAggregates(
+// Troca so a chave recebida: aggregates e summary sao escritas em momentos
+// diferentes e uma nunca apaga a outra.
+async function mergeSummaryData(
   id: string,
   userId: string,
-  aggregates: ActivityAggregates,
+  patch: { aggregates: ActivityAggregates } | { summary: ActivitySummary },
 ): Promise<void> {
   await runSerializable(async (tx) => {
     const activity = await tx.activity.findFirst({
@@ -252,9 +255,25 @@ export async function saveActivityAggregates(
     const current = (activity.summaryData as Prisma.JsonObject | null) ?? {};
     await tx.activity.updateMany({
       where: { id, userId, deletedAt: null },
-      data: { summaryData: { ...current, aggregates } },
+      data: { summaryData: { ...current, ...patch } },
     });
   });
+}
+
+export async function saveActivityAggregates(
+  id: string,
+  userId: string,
+  aggregates: ActivityAggregates,
+): Promise<void> {
+  await mergeSummaryData(id, userId, { aggregates });
+}
+
+export async function saveActivitySummary(
+  id: string,
+  userId: string,
+  summary: ActivitySummary,
+): Promise<void> {
+  await mergeSummaryData(id, userId, { summary });
 }
 
 // So para as rotas de dev, que recebem a atividade sem saber a conta.

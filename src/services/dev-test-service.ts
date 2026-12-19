@@ -21,7 +21,9 @@ import { findActivityMessageRows } from "../repo/messages.repo";
 import type { ActivityAggregates } from "../core/activity-aggregates";
 import {
   buildActivityAggregates,
-  closeActivityAggregates,
+  closeActivitySummary,
+  previewActivitySummary,
+  type ActivitySummaryPreview,
 } from "./activity-summary-service";
 
 const ROUND_PHONE_SUFFIX_LENGTH = 8;
@@ -142,10 +144,34 @@ export async function previewDevActivitySummary(
   return toDevActivitySummary(activityId, userId, aggregates);
 }
 
+export type DevActivitySummaryRun = DevActivitySummary & {
+  run: Omit<ActivitySummaryPreview, "aggregates"> | null;
+};
+
+async function toDevActivitySummaryRun(
+  activityId: string,
+  userId: string,
+  preview: ActivitySummaryPreview | null,
+): Promise<DevActivitySummaryRun> {
+  if (!preview) {
+    return { ...(await toDevActivitySummary(activityId, userId, null)), run: null };
+  }
+  const { aggregates, ...run } = preview;
+  return { ...(await toDevActivitySummary(activityId, userId, aggregates)), run };
+}
+
+export async function dryRunDevActivitySummary(
+  activityId: string,
+  userId: string,
+): Promise<DevActivitySummaryRun> {
+  const preview = await previewActivitySummary(activityId, userId);
+  return toDevActivitySummaryRun(activityId, userId, preview);
+}
+
 export async function closeDevActivitySummary(
   activityId: string,
   userId: string,
-): Promise<DevActivitySummary> {
-  const aggregates = await closeActivityAggregates(activityId, userId);
-  return toDevActivitySummary(activityId, userId, aggregates);
+): Promise<DevActivitySummaryRun> {
+  const closed = await closeActivitySummary(activityId, userId);
+  return toDevActivitySummaryRun(activityId, userId, closed);
 }

@@ -73,7 +73,16 @@ const fakeChannel = {} as MessageChannel;
 
 function mockScores(...scores: number[]): void {
   vi.mocked(findQuestionScoresByActivity).mockResolvedValue(
-    scores.map((score) => ({ score })),
+    scores.map((score) => ({ score, reviewedAt: new Date("2026-01-02") })),
+  );
+}
+
+function mockScoresWithPendingReview(...scores: number[]): void {
+  vi.mocked(findQuestionScoresByActivity).mockResolvedValue(
+    scores.map((score, index) => ({
+      score,
+      reviewedAt: index === 0 ? null : new Date("2026-01-02"),
+    })),
   );
 }
 
@@ -118,7 +127,13 @@ describe("isActivitySuggestionEligible", () => {
     expect(updateActivityScore).toHaveBeenCalledWith("activity_1", 6.7);
   });
 
-  it("media 7, elegivel", async () => {
+  it("media 7 com pergunta ainda nao revisada, nao elegivel, mas grava a nota", async () => {
+    mockScoresWithPendingReview(6, 8, 7);
+    expect(await isActivitySuggestionEligible("activity_1")).toBe(false);
+    expect(updateActivityScore).toHaveBeenCalledWith("activity_1", 7);
+  });
+
+  it("media 7 com todas revisadas, elegivel", async () => {
     mockScores(6, 8, 7);
     expect(await isActivitySuggestionEligible("activity_1")).toBe(true);
     expect(updateActivityScore).toHaveBeenCalledWith("activity_1", 7);
@@ -169,6 +184,20 @@ describe("maybeSendActivitySuggestion", () => {
 
   it("nao dispara quando nao elegivel", async () => {
     mockScores(6);
+    await maybeSendActivitySuggestion({
+      activity: buildActivity(),
+      userId: "user_1",
+      isLastAnswerCorrect: true,
+      isIntensiveMode: false,
+      channel: fakeChannel,
+      today: new Date(),
+    });
+    expect(sendAndSaveMessage).not.toHaveBeenCalled();
+    expect(updateActivity).not.toHaveBeenCalled();
+  });
+
+  it("nao dispara com a segunda rodada incompleta", async () => {
+    mockScoresWithPendingReview(7, 8);
     await maybeSendActivitySuggestion({
       activity: buildActivity(),
       userId: "user_1",

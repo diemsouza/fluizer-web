@@ -10,7 +10,7 @@ import type { GeneratedDocMetadata } from "../types/domain";
 import { shouldRegenerateQuestion } from "./question-rating";
 
 // Subir a cada mudanca de regra: diz de qual versao saiu cada linha do banco.
-export const ACTIVITY_AGGREGATES_VERSION = 2;
+export const ACTIVITY_AGGREGATES_VERSION = 3;
 
 type GradedStatus = Exclude<QuestionStatus, "pending">;
 
@@ -26,6 +26,7 @@ export type AttemptState = {
   questionFormat: QuestionFormat | null;
   status: QuestionStatus | null;
   evalTipClass: EvalTipClass | null;
+  answer: string | null;
   rating: boolean | null;
   ratingKind: QuestionRatingKind | null;
   metadata: unknown;
@@ -101,6 +102,8 @@ export type ActivityAggregates = {
     questionId: string;
     text: string;
     createdAt: string;
+    // Tentativa sobre a qual a duvida foi feita; null se ela nao esta no historico.
+    answeredAt: string | null;
     isExcluded: boolean;
     exclusionReasons: ExclusionReason[];
   }[];
@@ -111,19 +114,21 @@ export type ActivityAggregates = {
   }[];
   coverage: {
     questionsDelivered: number;
-    validAnswers: number;
+    validAttempts: number;
+    validQuestions: number;
     attemptsFound: number;
     attemptsCounted: number;
     orphanDoubts: number;
   };
 };
 
-type Attempt = {
+export type Attempt = {
   question: AggregateQuestion;
   answeredAt: Date;
   format: QuestionFormat | null;
   status: GradedStatus;
   evalTipClass: EvalTipClass | null;
+  answer: string | null;
   reasons: ExclusionReason[];
 };
 
@@ -145,13 +150,20 @@ function findExclusionReasons(state: AttemptState): ExclusionReason[] {
   return reasons;
 }
 
-// Todo corte de quantidade desta feature conta resposta valida, nunca pergunta
-// entregue. A validade pode mudar depois da resposta, com o voto negativo.
-export const MIN_VALID_ANSWERS_FOR_MILESTONE = 10;
-export const MIN_VALID_ANSWERS_FOR_GUIDED_PATH = 8;
+// Todo corte de quantidade desta feature conta pergunta respondida valida
+// (countValidQuestions), nunca pergunta entregue nem tentativa. A validade pode mudar depois da resposta, com o voto negativo.
+export const MIN_VALID_QUESTIONS_FOR_MILESTONE = 10;
+export const MIN_VALID_QUESTIONS_FOR_GUIDED_PATH = 8;
 
-function isValidAnswer(attempt: Attempt): boolean {
+export function isValidAttempt(attempt: Attempt): boolean {
   return attempt.reasons.length === 0;
+}
+
+// Basta uma tentativa valida; repetir a mesma pergunta nao soma.
+function countValidQuestions(attempts: Attempt[]): number {
+  return new Set(
+    attempts.filter(isValidAttempt).map(({ question }) => question.id),
+  ).size;
 }
 
 // Sem answeredAt nao ha resposta: pergunta nova ou reaberta, cuja tentativa
@@ -168,6 +180,7 @@ function toAttempt(
     format: state.questionFormat,
     status,
     evalTipClass: state.evalTipClass,
+    answer: state.answer,
     reasons: findExclusionReasons(state),
   };
 }
@@ -182,12 +195,13 @@ function readSnapshotState(
     status: snapshot.status,
     rating: snapshot.rating,
     evalTipClass: data.evalTipClass ?? null,
+    answer: data.answer ?? null,
     ratingKind: data.ratingKind ?? null,
     metadata: data.metadata ?? null,
   };
 }
 
-function listAttempts(questions: AggregateQuestion[]): Attempt[] {
+export function listAttempts(questions: AggregateQuestion[]): Attempt[] {
   return questions
     .flatMap((question) =>
       [...question.snapshots.map(readSnapshotState), question].map((state) =>
@@ -252,16 +266,20 @@ function aggregateFormat(attempts: Attempt[]): ActivityAggregates["format"] {
 
 // questionId aponta para a pergunta, que pode ter voltado em outro formato: a
 // duvida e da ultima tentativa respondida antes dela.
-function findDoubtReasons(
-  questionId: string,
+function findDoubtAttempt(
   createdAt: Date,
-  attempts: Attempt[],
-): ExclusionReason[] {
-  const attempt = attempts.findLast(
-    ({ question, answeredAt }) =>
-      question.id === questionId && answeredAt <= createdAt,
+  questionAttempts: Attempt[],
+): Attempt | undefined {
+  return questionAttempts.findLast(({ answeredAt }) => answeredAt <= createdAt);
+}
+
+// Defeito e da pergunta e vale para toda tentativa dela. Acerto por alternativa
+// e resultado de uma tentativa: sozinho nao marca duvida.
+function findQuestionDefects(questionAttempts: Attempt[]): ExclusionReason[] {
+  const reasons = questionAttempts.flatMap((attempt) => attempt.reasons);
+  return Array.from(new Set(reasons)).filter(
+    (reason) => reason !== "alternative_right",
   );
-  return attempt?.reasons ?? [];
 }
 
 function collectDoubts(
@@ -272,12 +290,17 @@ function collectDoubts(
   const knownIds = new Set(questions.map((question) => question.id));
   return doubts.flatMap(({ questionId, content, createdAt }) => {
     if (!questionId || !knownIds.has(questionId)) return [];
-    const exclusionReasons = findDoubtReasons(questionId, createdAt, attempts);
+    const questionAttempts = attempts.filter(
+      ({ question }) => question.id === questionId,
+    );
+    const attempt = findDoubtAttempt(createdAt, questionAttempts);
+    const exclusionReasons = findQuestionDefects(questionAttempts);
     return [
       {
         questionId,
         text: content,
         createdAt: createdAt.toISOString(),
+        answeredAt: attempt?.answeredAt.toISOString() ?? null,
         isExcluded: exclusionReasons.length > 0,
         exclusionReasons,
       },
@@ -306,7 +329,7 @@ export function aggregateActivity(
 ): ActivityAggregates {
   const { generatedAt, score, level, docMetadata, questions } = input;
   const attempts = listAttempts(questions);
-  const included = attempts.filter(isValidAnswer);
+  const included = attempts.filter(isValidAttempt);
   const misses = included.filter(({ status }) => status !== "right");
   const doubts = collectDoubts(input.doubts, questions, attempts);
   return {
@@ -320,7 +343,7 @@ export function aggregateActivity(
     format: aggregateFormat(included),
     doubts,
     excluded: attempts
-      .filter((attempt) => !isValidAnswer(attempt))
+      .filter((attempt) => !isValidAttempt(attempt))
       .map(({ question, answeredAt, reasons }) => ({
         questionId: question.id,
         answeredAt: answeredAt.toISOString(),
@@ -328,7 +351,8 @@ export function aggregateActivity(
       })),
     coverage: {
       questionsDelivered: input.questionsDelivered,
-      validAnswers: included.length,
+      validAttempts: included.length,
+      validQuestions: countValidQuestions(attempts),
       attemptsFound: attempts.length,
       attemptsCounted: questions.reduce((sum, q) => sum + q.attemptCount, 0),
       orphanDoubts: input.doubts.length - doubts.length,

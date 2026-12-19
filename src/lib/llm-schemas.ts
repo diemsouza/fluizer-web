@@ -1,5 +1,6 @@
 import z from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
+import { QuestionFormat } from "./prisma";
 
 export const schemaToJson = (schema: z.ZodType<any>) => {
   const { $schema, additionalProperties, ...cleanSchema } = zodToJsonSchema(
@@ -198,3 +199,60 @@ export type ImageAnswerEvaluationFields = Partial<
     "image_mismatch" | "image_mismatch_reason"
   >
 >;
+
+// Sem .max nas listas: passar do teto corta em resolveActivitySummary em vez de
+// derrubar a chamada inteira.
+export const activitySummarySchema = z.object({
+  strengths: z.array(
+    z.object({
+      skill: z.enum([
+        "recognition",
+        "production",
+        "sentence_building",
+        "listening",
+      ]),
+      lines: z.array(z.number()),
+    }),
+  ),
+  gaps: z.array(
+    z.object({
+      errorClass: z.enum([
+        "calque",
+        "near_synonym",
+        "structure",
+        "collocation",
+        "literal_idiom",
+        "register",
+        "homophone",
+        "connected_speech",
+        "word_form",
+        "lookalike",
+        "unknown_term",
+      ]),
+      lines: z.array(z.number()),
+    }),
+  ),
+  reviewLines: z.array(z.number()),
+  formatReadings: z.array(
+    z.object({
+      strongerFormat: z.nativeEnum(QuestionFormat),
+      weakerFormat: z.nativeEnum(QuestionFormat),
+      meaning: z.enum([
+        "recognizes_not_produces",
+        "reads_not_hears",
+        "knows_words_not_order",
+        "other",
+      ]),
+      signal: z.enum(["real_gap", "small_sample"]),
+    }),
+  ),
+});
+
+export type ActivitySummaryResult = z.infer<typeof activitySummarySchema>;
+export type SummarySkill = ActivitySummaryResult["strengths"][number]["skill"];
+export type SummaryErrorClass =
+  ActivitySummaryResult["gaps"][number]["errorClass"];
+export type SummaryFormatMeaning =
+  ActivitySummaryResult["formatReadings"][number]["meaning"];
+export type SummaryFormatSignal =
+  ActivitySummaryResult["formatReadings"][number]["signal"];

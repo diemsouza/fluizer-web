@@ -284,6 +284,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
     }
 
     const bottomInset = showComposer ? composerHeight + vvOffset : 0;
+    const isAwaitingAnswer = Boolean(messages[messages.length - 1]?.isQuestion);
     const showJumpButton = !isAtBottom && !isPinned;
 
     return (
@@ -344,7 +345,10 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
                   </Fragment>
                 );
               })}
-              <TypingIndicatorSlot isVisible={Boolean(isTyping)}>
+              <TypingIndicatorSlot
+                isVisible={Boolean(isTyping)}
+                isCollapsed={isAwaitingAnswer}
+              >
                 {actions}
               </TypingIndicatorSlot>
             </div>

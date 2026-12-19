@@ -177,9 +177,12 @@ Decisões:
   `slow` no básico e `normal` no resto. O `level` chega explícito em
   `storeQuestionAudio` e `resolveFeedbackAudioMediaId`, sem busca dentro do
   serviço.
-- **Instrução, não parâmetro `speed`.** No `gpt-4o-mini-tts`, `slow` acrescenta
-  uma frase às `instructions` (falar um pouco abaixo da velocidade natural,
-  mantendo pronúncia e ritmo de nativo), sem mexer no parâmetro `speed`.
+- **Instrução, não parâmetro `speed`.** No `gpt-4o-mini-tts`, `slow` põe
+  a instrução de ritmo, em inglês, antes e depois da instrução base, sem mexer
+  no parâmetro `speed`. Medido em 2026-12-19 com 48 áudios por versão: a
+  instrução anterior (português, "110 palavras por minuto") dava 180 palavras
+  por minuto, igual ao `normal`; a atual dá 149, sem áudio abaixo de 97. Versão
+  mais enfática em português chegou a 66 num áudio e foi descartada.
 - **Google ignora o pace.** A voz atual não aceita instructions; o parâmetro
   existe na assinatura só para manter a interface igual.
 - **Sem backfill.** Áudios já gerados continuam como estão; o áudio de pergunta
@@ -984,7 +987,7 @@ Data: 2026-11-09
 
 - **Rolagem animada própria:** `scrollToBottom("smooth")` e o novo `scrollToMessage` (`use-scroll-to-bottom.tsx`) animam `scrollTop` por `requestAnimationFrame`, recalculando o alvo a cada frame. O `scrollTo` suave nativo era cancelado pelo `snapToBottom` instantâneo que o `ResizeObserver` dispara quando a mensagem nova cresce o conteúdo, o que parecia um piscar. Enquanto anima (`isAnimating`), o observer e o ajuste por altura do composer não fazem snap. `wheel`, `touchstart` e `keydown` cancelam. `scrollToMessage` termina fora do fim (`setPinned(false)`) quando a mensagem é maior que a área visível. O keyframe `message-in` é só opacidade, para a mensagem nascer no lugar. Ao tocar em Continuar, a bandeja de revisões só some quando a mensagem nova entra (`isHidingReviewOnNextMessageRef`), porque encolher o composer empurrava a última mensagem para baixo.
 
-- **Espaço do áudio de feedback (2026-12-19):** o áudio chegava cerca de 4 s depois do feedback e ficava cortado atrás do composer. Rolar de novo por tempo (3 ou 5 s) foi descartado: a pausa do servidor já passa de 3 s, e rolar depois move a tela com a pessoa lendo. O servidor grava `Message.metadata.hasAudioNext` no feedback e o `thread.tsx` aplica `min-height` no conteúdo (altura atual + `FEEDBACK_AUDIO_SPACE_PX`) antes de rolar; o áudio ocupa o vazio e a altura total não muda. O conteúdo precisa de `shrink-0`, senão o `min-height` deixa o flex encolhê-lo quando a dica passa do espaço reservado. Mudou a altura do card de áudio, ajustar a constante. A conta depende do slot do "digitando" ter altura fixa: ele usava `min-h-9`, que não existe na escala do Tailwind 3.3 e não gerava CSS (o slot variava entre 0 e 36 px); agora usa `TYPING_SLOT_PX` por `style`.
+- **Espaço do áudio de feedback (2026-12-19):** o áudio chegava cerca de 4 s depois do feedback e ficava cortado atrás do composer. Rolar de novo por tempo (3 ou 5 s) foi descartado: a pausa do servidor já passa de 3 s, e rolar depois move a tela com a pessoa lendo. O servidor grava `Message.metadata.hasAudioNext` no feedback e o `thread.tsx` aplica `min-height` no conteúdo (altura atual + `FEEDBACK_AUDIO_SPACE_PX`) antes de rolar; o áudio ocupa o vazio e a altura total não muda. O conteúdo precisa de `shrink-0`, senão o `min-height` deixa o flex encolhê-lo quando a dica passa do espaço reservado. Mudou a altura do card de áudio, ajustar a constante. A conta depende do slot do "digitando" ter altura fixa: ele usava `min-h-9`, que não existe na escala do Tailwind 3.3 e não gerava CSS (o slot variava entre 0 e 36 px); agora usa `TYPING_SLOT_PX` por `style`. Com a altura valendo de fato, sobravam 36 px vazios abaixo da pergunta seguinte; por isso o slot recolhe (`isCollapsed`) enquanto a última mensagem é uma pergunta, quando não há reserva a calcular.
 
 ## Permissão do microfone por plataforma e carrossel da home
 
@@ -1144,17 +1147,33 @@ Data: 2026-12-15
 
 Data: 2026-12-19
 
-- **Coluna, não tabela.** É 1 para 1 com a atividade, e a arquivada já preserva o histórico. `aggregates` é a evidência calculada em código; `summary` fica reservada para o retorno da IA. `saveActivityAggregates` troca só a chave `aggregates`.
+- **Coluna, não tabela.** É 1 para 1 com a atividade, e a arquivada já preserva o histórico. `aggregates` é a evidência calculada em código; `summary` é a leitura da IA (seção seguinte). `saveActivityAggregates` e `saveActivitySummary` trocam só a própria chave.
 - **Fora de toda leitura por padrão.** `omit` global em `src/lib/prisma.ts`; quem precisa usa `select` explícito. O tipo `Activity` exportado não tem o campo, e `createPrismaClient` fica sem retorno anotado, porque `PrismaClient` apagaria o `omit` dos tipos.
 - **Dois fechamentos.** Fim da rodada (`completeRoundZero`), para existir antes da sugestão de troca, e arquivamento (`archiveOrCancelActivity`), que regrava com as revisões. Nos dois a nota é recalculada e gravada antes. Falha é logada e não interrompe o usuário.
 - **Marco intermediário.** `handleAnswerMilestone` (`activity-progress-service.ts`) envia o aviso de metade e depois agenda `trySaveMilestoneAggregates`. O check (`resolveAnswerMilestone`) fica fora das duas, então tirar a mensagem não tira a gravação. Usa `after()` do Next, porque promise solta pode ser cortada pela Vercel no fim do turno. Só `aggregates`, nunca IA.
-- **Aviso conta respondidas, gravação conta válidas.** O aviso não tem flag de envio: não repete porque a contagem sobe de 1 em 1 e é comparada por igualdade. Resposta válida pode ficar parada ou cair, o que repetiria o aviso e deixaria o texto errado. Consequência: o marco é checado uma vez, e sem o mínimo de válidas nessa hora (comum em lista curta, cuja metade é menor que ele) a primeira rodada só grava no fechamento.
+- **Aviso conta respondidas, gravação conta válidas.** O aviso não tem flag de envio: não repete porque a contagem sobe de 1 em 1 e é comparada por igualdade. Resposta válida pode ficar parada ou cair, o que repetiria o aviso e deixaria o texto errado. Consequência: o marco é checado uma vez, e sem o mínimo de perguntas válidas nessa hora (comum em lista curta, cuja metade é menor que ele) a primeira rodada só grava no fechamento.
 - **`isPartial` sai do estado, não do ponto de chamada.** É `completedAt` nulo e `roundCompleted` falso, lido ao agregar. Assim a metade da revisão não rebaixa um consolidado completo, e arquivar antes do fim da primeira rodada sai parcial.
-- **`isValidAnswer` é a única definição de resposta válida.** Os mínimos ficam ao lado dela. `coverage` traz `questionsDelivered` (`Activity.questionCount`, perguntas distintas) e `validAnswers` (tentativas, então pode ser maior com repetição).
+- **Cortes em pergunta, não em tentativa.** `isValidAttempt` define a tentativa válida e `countValidQuestions` conta as perguntas com pelo menos uma; os mínimos ficam ao lado e leem só a segunda. `coverage` traz `questionsDelivered` (`Activity.questionCount`), `validAttempts` e `validQuestions`. Até a versão 2 havia só `validAnswers`, que contava tentativa: 5 perguntas com duas tentativas passavam num piso de 8. O nome saiu para a linha antiga não ser lida com o sentido novo.
 - **A unidade é a tentativa.** Snapshots mais a resposta atual. Cada tentativa é excluída pelas próprias marcas, então a pergunta regenerada volta a contar. Formato, status, classe, voto e marcas vêm do `snapshotData`; `contentItemId`, termo e significado vêm da `Question`, porque não mudam na regeneração e snapshot antigo não tem o id.
 - **Parcial não é errado aqui.** Na nota os dois pesam como erro; no diagnóstico `partial` conta separado.
 - **Exclusões.** `question_mismatch`, `image_mismatch`, dislike com motivo de problema (muito fácil e muito difícil não excluem) e acerto com classe `alternative`.
-- **Dúvida liga à tentativa pelo tempo.** `Message.questionId` aponta para a pergunta, que pode ter voltado em outro formato: vale a última tentativa respondida antes da dúvida. Texto cru; a de tentativa excluída entra marcada.
+- **Dúvida liga à tentativa pelo tempo.** `Message.questionId` aponta para a pergunta, que pode ter voltado em outro formato: vale a última tentativa respondida antes da dúvida, gravada em `answeredAt`. Texto cru.
+- **Marca da dúvida pela natureza do motivo.** `question_mismatch`, `image_mismatch` e `negative_rating` são defeito da pergunta: em qualquer tentativa, marcam a dúvida. `alternative_right` é resultado de uma tentativa e não marca. O diagnóstico (`lexical`, `form`, `format`) segue excluindo por tentativa.
 - **Versão da regra.** `ACTIVITY_AGGREGATES_VERSION` sobe a cada mudança de regra.
 - **Cobertura.** `attemptsFound` menor que `attemptsCounted` indica tentativa anterior aos snapshots (05/nov). Todos os campos existem desde 06/dez e todas as classes desde 10/dez.
-- **Exceção na guarda de dev.** `GET /api/dev/activity-summary` aceita qualquer conta do banco local, porque só lê e a calibração precisa de atividade real. O `POST`, que grava, segue só para conta de teste.
+- **Exceção na guarda de dev.** `GET /api/dev/activity-summary` aceita qualquer conta do banco local, porque só lê e a calibração precisa de atividade real. O `POST` segue a mesma regra, inclusive sem `dryRun`, quando grava nota, agregado e resumo: é assim que atividade já existente é preenchida sem esperar fechamento. As demais rotas de dev seguem só para conta de teste.
+
+## Resumo da atividade (`summaryData.summary`)
+
+Data: 2026-12-19
+
+- **Uma linha por pergunta, com as tentativas dentro.** Unir `Question` e `QuestionSnapshot` por `activityId` dá uma linha por tentativa, porque o reenvio acontece na mesma atividade. Guardar só a última apagaria o erro de quem acertou na segunda.
+- **Resposta literal, em JSON.** É dela que sai a classe do erro sem classe gravada (montar a frase, ouvir e escolher). Feedback, tradução e enunciado ficam fora: são saída do sistema, não evidência.
+- **Exclusão igual à do agregado.** Reusa `listAttempts` e `isValidAttempt`. Pergunta sem tentativa válida não vira linha, mas a dúvida dela entra marcada.
+- **O modelo só devolve enums e números de linha.** O código troca a linha pelo termo, descarta a inexistente e corta no teto. Os tetos não estão no schema, porque ali passar deles derrubaria a chamada inteira. Na saída crua a lista se chama `reviewLines`; no resumo gravado vira `reviewTerms`, com `contentItemId` e `term`. `line` vai junto só para depurar contra a entrada daquela execução, porque a posição muda quando uma resposta deixa de valer.
+- **O que é regra de contagem fica em código.** `confidence` sai de `validQuestions` (`MIN_VALID_QUESTIONS_FOR_GUIDED_PATH`). A habilidade sai do formato (`SKILL_BY_FORMAT`): na calibração o modelo contou acerto de `audio_choice` como reconhecimento, então ela vai pronta na entrada e o ponto forte só fica com acerto naquela habilidade.
+- **`unknown_term`.** Classe só desta saída, para quem não conhecia o termo. Sem ela, "não sei" seria forçado em outra classe.
+- **Modelo próprio.** `gpt-5.6-luna`, fora do `AI_PROVIDER`: é leitura interna, fora do turno do usuário.
+- **Fora da espera do usuário.** Roda em `after()` depois do agregado gravado. Falha mantém o resumo anterior, e `aggregatesGeneratedAt` diferente do agregado gravado mostra que ele ficou para trás.
+- **Versão.** `ACTIVITY_SUMMARY_VERSION` cobre prompt, entrada e saída, e vai no resumo com `generatedAt` e `model`, para separar resumo de antes e depois de uma recalibração.
+- **Refeito no arquivamento.** Os dois fechamentos chamam o modelo, para as revisões entrarem.

@@ -86,10 +86,10 @@ export async function createQuestions(
 
 export async function findQuestionScoresByActivity(
   activityId: string,
-): Promise<{ score: number }[]> {
+): Promise<{ score: number; reviewedAt: Date | null }[]> {
   return prisma.question.findMany({
     where: { activityId },
-    select: { score: true },
+    select: { score: true, reviewedAt: true },
   });
 }
 
@@ -103,6 +103,7 @@ const AGGREGATE_SELECT = {
   questionFormat: true,
   status: true,
   evalTipClass: true,
+  answer: true,
   rating: true,
   ratingKind: true,
   metadata: true,
