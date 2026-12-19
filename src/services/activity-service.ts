@@ -52,6 +52,7 @@ import {
 } from "../lib/activity-score";
 import { MessageChannel } from "../types/message-channel";
 import { sendAndSaveMessage, waitBeforeSend } from "./message-sender-service";
+import { tryCloseActivityAggregates } from "./activity-summary-service";
 
 export async function archiveOrCancelActivity(
   activity: Activity,
@@ -64,6 +65,10 @@ export async function archiveOrCancelActivity(
     statusUpdatedAt: new Date(),
     intensiveUntil: null,
   });
+  // Regrava o agregado do fim da rodada com as revisoes feitas depois.
+  if (status === "archived") {
+    await tryCloseActivityAggregates(activity.id, userId);
+  }
 }
 
 // Arquiva todas as abertas, nao so a mais recente: duas criacoes ao mesmo tempo

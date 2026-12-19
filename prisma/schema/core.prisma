@@ -228,6 +228,9 @@ model Activity {
     userLevel         Level          @default(basic) @map("user_level")
     title             String         @default("") @map("title")
     metadata          Json?          @map("metadata")
+    // Evidencia do fechamento: chave aggregates (src/core/activity-aggregates.ts) e
+    // summary, reservada. Fora de todo select por padrao (omit em src/lib/prisma.ts).
+    summaryData       Json?          @map("summary_data")
     createdAt         DateTime       @default(now()) @map("created_at")
     updatedAt         DateTime       @updatedAt @map("updated_at")
     deletedAt         DateTime?      @map("deleted_at")

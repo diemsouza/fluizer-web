@@ -6,6 +6,8 @@ import {
   QuestionFormat,
 } from "../lib/prisma";
 import { prisma } from "../lib/prisma";
+import { runSerializable } from "./serializable";
+import type { ActivityAggregates } from "../core/activity-aggregates";
 
 type CreateActivityData = {
   userId: string;
@@ -215,6 +217,65 @@ export async function updateActivityScore(
   });
 }
 
+const AGGREGATE_CONTEXT_SELECT = {
+  userLevel: true,
+  questionCount: true,
+  roundCompleted: true,
+  completedAt: true,
+  doc: { select: { metadata: true } },
+} satisfies Prisma.ActivitySelect;
+
+export async function findActivityAggregateContext(
+  id: string,
+  userId: string,
+): Promise<Prisma.ActivityGetPayload<{
+  select: typeof AGGREGATE_CONTEXT_SELECT;
+}> | null> {
+  return prisma.activity.findFirst({
+    where: { id, userId, deletedAt: null },
+    select: AGGREGATE_CONTEXT_SELECT,
+  });
+}
+
+// Troca so a chave aggregates: summary e escrita por outra etapa.
+export async function saveActivityAggregates(
+  id: string,
+  userId: string,
+  aggregates: ActivityAggregates,
+): Promise<void> {
+  await runSerializable(async (tx) => {
+    const activity = await tx.activity.findFirst({
+      where: { id, userId, deletedAt: null },
+      select: { summaryData: true },
+    });
+    if (!activity) return;
+    const current = (activity.summaryData as Prisma.JsonObject | null) ?? {};
+    await tx.activity.updateMany({
+      where: { id, userId, deletedAt: null },
+      data: { summaryData: { ...current, aggregates } },
+    });
+  });
+}
+
+// So para as rotas de dev, que recebem a atividade sem saber a conta.
+export async function findActivityOwnerId(id: string): Promise<string | null> {
+  const activity = await prisma.activity.findFirst({
+    where: { id, deletedAt: null },
+    select: { userId: true },
+  });
+  return activity?.userId ?? null;
+}
+
+export async function findActivitySummaryState(
+  id: string,
+  userId: string,
+): Promise<{ score: number; summaryData: Prisma.JsonValue } | null> {
+  return prisma.activity.findFirst({
+    where: { id, userId, deletedAt: null },
+    select: { score: true, summaryData: true },
+  });
+}
+
 export async function softDeleteActivity(
   id: string,
   userId: string,
@@ -345,6 +406,7 @@ const ACTIVITY_DUMP_INCLUDE = {
 
 export type ActivityDump = Prisma.ActivityGetPayload<{
   include: typeof ACTIVITY_DUMP_INCLUDE;
+  omit: { summaryData: true };
 }>;
 
 export async function findLastActivityDump(

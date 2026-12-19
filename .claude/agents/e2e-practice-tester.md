@@ -38,6 +38,8 @@ Falha de guarda devolve 404 sem corpo.
 | `POST /api/dev/usage/reset`         | `{ "userId": string }`                                                      | `{ ok: true }`                                                                       |
 | `POST /api/dev/review/release`      | `{ "userId": string, "rightDays"?: int, "wrongDays"?: int }` (padrão 1 e 2) | `{ activityId, shiftedRight, shiftedWrong }`                                         |
 | `GET /api/dev/activity?userId=<id>` | query                                                                       | `{ activity, scoreBreakdown, doc, contentItems, questions[], messages[] }` ou `null` |
+| `GET /api/dev/activity-summary?activityId=<id>` | query | `{ activityId, storedScore, recomputedScore, aggregates, storedSummaryData }`, sem gravar |
+| `POST /api/dev/activity-summary` | `{ "activityId": string }` | Mesma saída, gravando nota e agregado. Só conta de teste |
 
 `questions[]`: `id, contentItemId, questionFormat, question, answerKeys, answer, status, evalTipClass, metadata, regenerate, rating, ratingKind, score, attemptCount, revisionCount, wrongCount, easeFactor, interval, nextRevisionAt, answeredAt, reviewedAt`.
 `messages[]`: `id, role, intent, content, questionId, parentId, createdAt`.

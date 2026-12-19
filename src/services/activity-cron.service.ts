@@ -83,6 +83,7 @@ import { ulid } from "ulid";
 import { storeQuestionImage } from "./question-image-service";
 import { storeQuestionAudio } from "./question-audio-service";
 import { buildRoundCompletedSummary } from "./activity-service";
+import { tryCloseActivityAggregates } from "./activity-summary-service";
 import { clearContentMetadata, ScoreMetadata } from "../lib/activity-score";
 
 const IMAGE_QUESTION_ROLLOUT_FRACTION = parseFloat(
@@ -909,6 +910,7 @@ export async function completeRoundZero(
     lastQuestionId: null,
     ...(isFirstCompletion ? { completedAt: new Date() } : {}),
   });
+  await tryCloseActivityAggregates(activityId, userId);
 
   await channel.notifyTyping(userId, { replyToMessageId });
   const msg = await buildRoundCompletedSummary(activityId, userId);

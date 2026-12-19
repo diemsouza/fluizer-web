@@ -179,7 +179,10 @@ import {
   reopenForSending,
 } from "./activity-cron.service";
 import { findPracticeActions } from "./practice-pill-service";
-import { resolveAnswerMilestone } from "./activity-progress-service";
+import {
+  handleAnswerMilestone,
+  resolveAnswerMilestone,
+} from "./activity-progress-service";
 import { resolveProgressRound } from "../core/activity-progress";
 import {
   handleAdminCommand,
@@ -1183,6 +1186,12 @@ export async function handleIncomingMessage(
               const hasClearedReviewQueue =
                 eligibleBefore > 0 &&
                 (await countSm2EligibleQuestionsByUser(user.id)) === 0;
+              const milestoneParams = {
+                channel,
+                userId: user.id,
+                activityId: activeActivity.id,
+                today,
+              };
               const reviewUpToDateParams = {
                 channel,
                 userId: user.id,
@@ -1191,15 +1200,10 @@ export async function handleIncomingMessage(
                 intent: "review_up_to_date",
                 today,
               };
-              const progressMessage = await resolveAnswerMilestone({
+              const answerMilestone = await resolveAnswerMilestone({
                 activity: activeActivity,
                 round: progressRound,
               });
-              const progressParams = progressMessage && {
-                ...reviewUpToDateParams,
-                message: progressMessage,
-                intent: "progress_milestone",
-              };
               // Precisa rodar antes do saveUserMsg: o cliente web reconcilia a
               // selecao otimista quando a mensagem do usuario chega.
               if (
@@ -1257,7 +1261,10 @@ export async function handleIncomingMessage(
                 channel,
                 userId: user.id,
                 activityId: activeActivity.id,
-                message: feedback,
+                message: {
+                  ...feedback,
+                  hasAudioNext: Boolean(feedbackAudioMediaId),
+                },
                 intent: "practice_feedback",
                 questionId: pendingQuestion.id,
                 today,
@@ -1321,7 +1328,7 @@ export async function handleIncomingMessage(
                     { replyToMessageId: messageId },
                   );
                 }
-                if (progressParams) {
+                if (answerMilestone) {
                   if (tipMsg && !hasClearedReviewQueue) {
                     await waitBeforeSend(
                       channel,
@@ -1330,7 +1337,10 @@ export async function handleIncomingMessage(
                       { replyToMessageId: messageId },
                     );
                   }
-                  await sendAndSaveMessage(progressParams);
+                  await handleAnswerMilestone(
+                    answerMilestone,
+                    milestoneParams,
+                  );
                   await waitBeforeSend(
                     channel,
                     user.id,
@@ -1409,8 +1419,11 @@ export async function handleIncomingMessage(
                     { replyToMessageId: messageId },
                   );
                 }
-                if (progressParams) {
-                  await sendAndSaveMessage(progressParams);
+                if (answerMilestone) {
+                  await handleAnswerMilestone(
+                    answerMilestone,
+                    milestoneParams,
+                  );
                   await waitBeforeSend(
                     channel,
                     user.id,
@@ -1463,8 +1476,11 @@ export async function handleIncomingMessage(
                     { replyToMessageId: messageId },
                   );
                 }
-                if (progressParams) {
-                  await sendAndSaveMessage(progressParams);
+                if (answerMilestone) {
+                  await handleAnswerMilestone(
+                    answerMilestone,
+                    milestoneParams,
+                  );
                   await waitBeforeSend(
                     channel,
                     user.id,
@@ -1511,14 +1527,17 @@ export async function handleIncomingMessage(
                 await sendAndSaveMessage(reviewUpToDateParams);
               }
 
-              if (progressParams) {
+              if (answerMilestone) {
                 await waitBeforeSend(
                   channel,
                   user.id,
                   AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
                   { replyToMessageId: messageId },
                 );
-                await sendAndSaveMessage(progressParams);
+                await handleAnswerMilestone(
+                  answerMilestone,
+                  milestoneParams,
+                );
               }
 
               if (!isIntensiveMode || !AUTO_QUESTION_ENABLED) {

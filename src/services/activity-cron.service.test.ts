@@ -34,6 +34,9 @@ vi.mock("../vendors/llm.vendor", () => ({ generateNextQuestion: vi.fn() }));
 vi.mock("./question-image-service", () => ({ storeQuestionImage: vi.fn() }));
 vi.mock("./question-audio-service", () => ({ storeQuestionAudio: vi.fn() }));
 vi.mock("./activity-service", () => ({ buildRoundCompletedSummary: vi.fn() }));
+vi.mock("./activity-summary-service", () => ({
+  tryCloseActivityAggregates: vi.fn(),
+}));
 vi.mock("./message-sender-service", () => ({
   sendAndSaveMessage: vi.fn(),
   waitBeforeSend: vi.fn(),
@@ -55,6 +58,7 @@ import {
   reopenForSending,
 } from "./activity-cron.service";
 import { buildRoundCompletedSummary } from "./activity-service";
+import { tryCloseActivityAggregates } from "./activity-summary-service";
 import { sendAndSaveMessage } from "./message-sender-service";
 
 const activity = {
@@ -193,6 +197,10 @@ describe("completeRoundZero", () => {
         roundCompleted: true,
         completedAt: expect.any(Date),
       }),
+    );
+    expect(tryCloseActivityAggregates).toHaveBeenCalledWith(
+      "activity_1",
+      "user_1",
     );
     expect(listSentIntents()).toEqual([
       "practice_complete",

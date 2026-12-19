@@ -49,6 +49,8 @@ export interface Message {
   questionRating?: boolean;
   // Pergunta, feedback ou dica (isStudyMessage): decide o auto scroll.
   isStudy?: boolean;
+  // Feedback seguido do audio dele: a rolagem reserva o espaco do player.
+  hasAudioNext?: boolean;
   // Pergunta de estudo: sempre inicia um bloco no auto scroll.
   isQuestion?: boolean;
   // Formato da pergunta (Message.metadata.questionFormat): cabecalho do card.

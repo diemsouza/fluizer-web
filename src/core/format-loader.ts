@@ -109,6 +109,8 @@ function missingParenthesizedTerm(question: string): boolean {
   return !PARENTHESIZED_TERM_RE.test(question);
 }
 
+const NESTED_PARENTHESIS_RE = /[\(（][^()（）]*[\(（]/;
+
 const TRAILING_PUNCTUATION_RE = /^[\s.!?…,;:"'”»]*$/;
 
 function hasTextAfterParenthesis(question: string): boolean {
@@ -223,6 +225,12 @@ export function validateGeneratedQuestion(
 
   if (looksLikeManyQuestion(question.question)) {
     const warning = `Pergunta descartada por parecer conter mais de uma pergunta: Q: ${question.question} A: ${question.answerKeys}`;
+    console.warn(`[validateGeneratedQuestion] ${warning}`);
+    return warning;
+  }
+
+  if (NESTED_PARENTHESIS_RE.test(question.question)) {
+    const warning = `Pergunta descartada por ter parêntese dentro de parêntese, o parêntese traz só a tradução, sem a distinção: Q: ${question.question} A: ${question.answerKeys}`;
     console.warn(`[validateGeneratedQuestion] ${warning}`);
     return warning;
   }

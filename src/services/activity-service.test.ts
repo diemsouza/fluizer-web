@@ -18,13 +18,19 @@ vi.mock("./message-sender-service", () => ({
   waitBeforeSend: vi.fn(),
 }));
 
+vi.mock("./activity-summary-service", () => ({
+  tryCloseActivityAggregates: vi.fn(),
+}));
+
 import { updateActivity, updateActivityScore } from "../repo/activities.repo";
 import {
   findQuestionScoresByActivity,
   updateQuestionMetadata,
 } from "../repo/questions.repo";
 import { sendAndSaveMessage } from "./message-sender-service";
+import { tryCloseActivityAggregates } from "./activity-summary-service";
 import {
+  archiveOrCancelActivity,
   isActivitySuggestionEligible,
   maybeSendActivitySuggestion,
   recordQuestionAudioPlayed,
@@ -74,6 +80,29 @@ function mockScores(...scores: number[]): void {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
+describe("archiveOrCancelActivity", () => {
+  it("atividade praticada arquiva e gera o agregado", async () => {
+    await archiveOrCancelActivity(buildActivity(), "user_1");
+    expect(tryCloseActivityAggregates).toHaveBeenCalledWith(
+      "activity_1",
+      "user_1",
+    );
+  });
+
+  it("atividade sem interacao e cancelada, sem agregado", async () => {
+    await archiveOrCancelActivity(
+      buildActivity({ interactionCount: 0 }),
+      "user_1",
+    );
+    expect(updateActivity).toHaveBeenCalledWith(
+      "activity_1",
+      "user_1",
+      expect.objectContaining({ status: "cancelled" }),
+    );
+    expect(tryCloseActivityAggregates).not.toHaveBeenCalled();
+  });
 });
 
 describe("isActivitySuggestionEligible", () => {

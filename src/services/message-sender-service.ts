@@ -15,7 +15,7 @@ import {
 } from "../types/client-command";
 import { buildClientCommandMetadata } from "../core/client-command";
 
-type SendAndSaveMessageParams = {
+export type SendAndSaveMessageParams = {
   channel: MessageChannel;
   userId: string;
   message: FormattedMessage;
@@ -47,16 +47,23 @@ function buildMessageMetadata(
       progressMilestone?: string;
       questionFormat?: string;
       questionBody?: string;
+      hasAudioNext?: boolean;
     }
   | undefined {
-  const { activityReadyDomain, progressMilestone, questionFormat, questionBody } =
-    message;
+  const {
+    activityReadyDomain,
+    progressMilestone,
+    questionFormat,
+    questionBody,
+    hasAudioNext,
+  } = message;
   const hasQuestionBody = questionBody !== undefined;
   if (
     !activityReadyDomain &&
     !progressMilestone &&
     !questionFormat &&
-    !hasQuestionBody
+    !hasQuestionBody &&
+    !hasAudioNext
   ) {
     return undefined;
   }
@@ -65,6 +72,7 @@ function buildMessageMetadata(
     ...(progressMilestone && { progressMilestone }),
     ...(questionFormat && { questionFormat }),
     ...(hasQuestionBody && { questionBody }),
+    ...(hasAudioNext && { hasAudioNext }),
   };
 }
 

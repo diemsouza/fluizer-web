@@ -79,6 +79,24 @@ describe("parseContentData", () => {
   });
 });
 
+describe("complemento entre parenteses no meaning", () => {
+  const cases = [
+    { name: "vira hint", term: "whether", meaning: "se (entre duas opções)", hint: null, expected: { meaning: "se", hint: "entre duas opções" } },
+    { name: "aceita colchetes", term: "change", meaning: "troco [dinheiro]", hint: null, expected: { meaning: "troco", hint: "dinheiro" } },
+    { name: "hint existente prevalece", term: "whether", meaning: "se (opções)", hint: "dúvida", expected: { meaning: "se", hint: "dúvida" } },
+    { name: "nota com o termo nao vira hint", term: "whether", meaning: "se (whether)", hint: null, expected: { meaning: "se", hint: null } },
+    { name: "marca colada so sai", term: "tired", meaning: "cansado(a)", hint: null, expected: { meaning: "cansado", hint: null } },
+    { name: "meaning todo entre parenteses nao fica vazio", term: "whether", meaning: "(se)", hint: null, expected: { meaning: "se", hint: null } },
+    { name: "sem parenteses fica igual", term: "get ready", meaning: "se preparar", hint: null, expected: { meaning: "se preparar", hint: null } },
+  ];
+
+  it.each(cases)("$name", ({ term, meaning, hint, expected }) => {
+    const item = buildItem({ term, meaning, hint });
+    expect(buildContentData([item], sequentialIds())[0]).toMatchObject(expected);
+    expect(parseContentData([item])?.[0]).toMatchObject(expected);
+  });
+});
+
 describe("findNextUnusedContentItem", () => {
   it("pega o primeiro item nao usado, sem dar a volta", () => {
     const items = [buildItem({ id: "a" }), buildItem({ id: "b", order: 1 })];

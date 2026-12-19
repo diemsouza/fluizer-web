@@ -5,7 +5,7 @@ import type {
   ContentItem,
   GeneratedContentItem,
 } from "../types/content-item";
-import { toComparable } from "./eval-tip";
+import { isTermInAnswer, toComparable } from "./eval-tip";
 
 const contentItemSchema = z.object({
   id: z.string().min(1),
@@ -25,7 +25,32 @@ const contentDataSchema = z.array(contentItemSchema);
 export function parseContentData(value: unknown): ContentItem[] | null {
   const parsed = contentDataSchema.safeParse(value);
   if (!parsed.success) return null;
-  return [...parsed.data].sort((a, b) => a.order - b.order);
+  return parsed.data
+    .map(splitMeaningNote)
+    .sort((a, b) => a.order - b.order);
+}
+
+const TRAILING_NOTE_PATTERN = /^(.*?)(\s*)[([]([^()[\]]+)[)\]][\s.]*$/;
+
+// O complemento "se (entre duas opções)" e distincao, nao traducao: no meaning
+// ele sairia dentro do parentese da pergunta. Marca colada na palavra
+// ("cansado(a)") so sai. Nota com o proprio termo nao vira hint, porque
+// entregaria a resposta e a validacao recusaria toda pergunta do item.
+function splitMeaningNote<
+  T extends Pick<ContentItem, "term" | "meaning" | "hint">,
+>(item: T): T {
+  const match = TRAILING_NOTE_PATTERN.exec(item.meaning.trim());
+  if (!match) return item;
+  const [, head, gap, rawNote] = match;
+  const note = rawNote.trim();
+  if (note === "") return item;
+  if (head === "") return { ...item, meaning: note };
+  const isHint = gap !== "" && !isTermInAnswer(item.term, note);
+  return splitMeaningNote({
+    ...item,
+    meaning: head,
+    hint: item.hint ?? (isHint ? note : null),
+  });
 }
 
 function cleanList(values: string[]): string[] {
@@ -51,6 +76,7 @@ export function buildContentData(
       raw: cleanOptional(item.raw),
     }))
     .filter((item) => item.term.length > 0 && item.meaning.length > 0)
+    .map(splitMeaningNote)
     .map((item, order) => ({
       id: createId(),
       order,

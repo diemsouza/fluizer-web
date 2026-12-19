@@ -32,10 +32,12 @@ export function PracticeActionsRow({
   onContinue,
   onOpenDoubt,
   isLastMessageFeedback,
+  isRatingVisible,
 }: {
   onContinue: () => void;
   onOpenDoubt: () => void;
   isLastMessageFeedback: boolean;
+  isRatingVisible: boolean;
 }) {
   const t = useTranslations("app.practice_actions");
   const tErrors = useTranslations("app.errors");
@@ -63,7 +65,7 @@ export function PracticeActionsRow({
         <Button size="compact" onClick={handleContinue}>
           {isLastMessageFeedback ? t("continue") : t("continue_practicing")}
         </Button>
-        {isLastMessageFeedback && <QuestionRatingControls />}
+        {isRatingVisible && <QuestionRatingControls />}
         {canOpenDoubt && (
           <Button
             variant="ghost"

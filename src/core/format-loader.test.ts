@@ -48,6 +48,27 @@ describe("validateGeneratedQuestion enunciado vazio", () => {
   });
 });
 
+describe("validateGeneratedQuestion parêntese aninhado", () => {
+  const gapFill = (translation: string): SectionQuestionResult =>
+    buildQuestion({
+      question: `"I don't know ______ to take the bus or walk." ${translation}`,
+      questionFormat: QuestionFormat.gap_fill,
+      answerKeys: ["whether"],
+      term: "whether",
+    });
+
+  it("rejeita parêntese dentro de parêntese", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(
+      validateGeneratedQuestion(gapFill("(se (entre duas opções))")),
+    ).toContain("parêntese dentro de parêntese");
+  });
+
+  it("aceita um parêntese só", () => {
+    expect(validateGeneratedQuestion(gapFill("(se)"))).toBeUndefined();
+  });
+});
+
 describe("validateGeneratedQuestion parêntese no fim do cenário", () => {
   const scenario = (question: string): SectionQuestionResult =>
     buildQuestion({

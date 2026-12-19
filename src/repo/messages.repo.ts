@@ -159,6 +159,18 @@ export async function findThreadMessages(
   });
 }
 
+export async function findUserMessagesByActivityIntent(
+  activityId: string,
+  userId: string,
+  intent: string,
+): Promise<Pick<Message, "questionId" | "content" | "createdAt">[]> {
+  return prisma.message.findMany({
+    where: { activityId, userId, role: "user", intent },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { questionId: true, content: true, createdAt: true },
+  });
+}
+
 export async function findLastUserMessageByActivity(
   activityId: string,
 ): Promise<Message | null> {

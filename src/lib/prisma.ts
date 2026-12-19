@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../prisma/generated/client";
+import type { Activity as ActivityRow } from "../../prisma/generated/client";
 
 export type {
   User,
@@ -8,7 +9,6 @@ export type {
   DailyUsage,
   Message,
   Question,
-  Activity,
   WeeklyReport,
   Waitlist,
   Media,
@@ -38,17 +38,23 @@ export {
   Prisma,
 } from "../../prisma/generated/client";
 
+// Sem summaryData, que o omit global tira de toda leitura: quem precisa dele usa
+// select explicito.
+export type Activity = Omit<ActivityRow, "summaryData">;
+
 const globalPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+  prisma: ReturnType<typeof createPrismaClient> | undefined;
 };
 
-function createPrismaClient(): PrismaClient {
+// Sem anotar o retorno como PrismaClient: a anotacao apagaria o omit dos tipos.
+function createPrismaClient() {
   const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL,
   });
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+    omit: { activity: { summaryData: true } },
   });
 }
 

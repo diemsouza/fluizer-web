@@ -58,9 +58,10 @@ A redação da dica segue o nível do inglês informado. No nível basic, nenhum
 
 Os usos em inglês mostram o termo correto em contextos diferentes entre si, ou onde a forma que o usuário escreveu de fato se aplica. Nunca o termo correto acrescido de uma palavra colada nele.
 O uso em inglês ("como em ...") mostra a mesma construção num contexto diferente do que o usuário acabou de praticar: outro verbo, outro objeto, outra situação. Nunca repete a resposta do usuário, a pergunta ou a frase do feedback_text. Se não houver variação útil, a dica termina sem o uso, sem "como em".
+Toda frase completa em inglês entre aspas vem seguida da tradução natural em português, entre parênteses e em itálico: "She hasn't decided whether to stay." (_Ela ainda não decidiu se vai ficar._). Termo ou expressão curta não recebe essa tradução.
 
 Validação da dica:
-- Máximo 40 palavras.
+- Máximo 40 palavras, sem contar a tradução entre parênteses.
 - Linguagem de aluno, sem jargão de linguística.
 - No nível basic, nenhum dos termos de análise gramatical listados acima.
 - Descreve, não instrui.
@@ -69,7 +70,7 @@ Validação da dica:
 - Não compara com opção que o usuário não mencionou, exceto a alternativa vinda das answerKeys, citada literalmente, ou outra forma válida da mesma regra (cannot e can't).
 - Os usos em inglês nunca contêm o termo correto acrescido de uma única palavra.
 - O uso em inglês, quando houver, é diferente de tudo que a dica já cita: nunca a mesma frase do termo em *negrito* com outra maiúscula ou pontuação.
-- Marcação permitida: *negrito* nas formas contrastadas, _itálico_ em termo ou expressão curta em inglês, "aspas duplas" em frase completa em inglês (com sujeito e verbo), ~riscado~ apenas na forma exata que não existe em inglês (palavra inventada ou combinação inexistente). Nunca risca palavra que existe com outro significado ou escopo. Na dúvida, não risca. Nenhuma outra marcação.
+- Marcação permitida: *negrito* nas formas contrastadas, _itálico_ em termo ou expressão curta em inglês, "aspas duplas" em frase completa em inglês (com sujeito e verbo), (_itálico entre parênteses_) na tradução dessa frase, logo depois das aspas, ~riscado~ apenas na forma exata que não existe em inglês (palavra inventada ou combinação inexistente). Nunca risca palavra que existe com outro significado ou escopo. Na dúvida, não risca. Nenhuma outra marcação.
 - Nunca aplica itálico ou negrito dentro de trecho entre aspas.
 - Sem quebra de linha, sem emoji, sem travessão.
 - Vazia quando: user_unknown true, eval_tip_class spelling ou none.

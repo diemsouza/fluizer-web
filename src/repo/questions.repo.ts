@@ -93,6 +93,41 @@ export async function findQuestionScoresByActivity(
   });
 }
 
+const AGGREGATE_SELECT = {
+  id: true,
+  contentItemId: true,
+  term: true,
+  meaning: true,
+  attemptCount: true,
+  answeredAt: true,
+  questionFormat: true,
+  status: true,
+  evalTipClass: true,
+  rating: true,
+  ratingKind: true,
+  metadata: true,
+  snapshots: {
+    select: {
+      answeredAt: true,
+      questionFormat: true,
+      status: true,
+      rating: true,
+      snapshotData: true,
+    },
+  },
+} satisfies Prisma.QuestionSelect;
+
+export async function findQuestionsForAggregates(
+  activityId: string,
+  userId: string,
+): Promise<Prisma.QuestionGetPayload<{ select: typeof AGGREGATE_SELECT }>[]> {
+  return prisma.question.findMany({
+    where: { activityId, userId, deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    select: AGGREGATE_SELECT,
+  });
+}
+
 export async function findNextUnansweredQuestion(
   activityId: string,
   lastQuestionId: string | null,

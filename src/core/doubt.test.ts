@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { QuestionFormat } from "../lib/prisma";
-import { buildDoubtContext, buildDoubtConversation, resolveDoubtBudget } from "./doubt";
+import {
+  buildDoubtContext,
+  buildDoubtConversation,
+  findThreadEndIds,
+  resolveDoubtBudget,
+} from "./doubt";
 import {
   formatDoubtFailed,
   formatDoubtIntro,
@@ -53,6 +58,28 @@ describe("resolveDoubtBudget", () => {
 
   it("o saldo e o menor entre thread e dia", () => {
     expect(resolveDoubtBudget({ threadAnswers: 1, dailyCount: 13 }).remaining).toBe(2);
+  });
+});
+
+describe("findThreadEndIds", () => {
+  it("aponta cada origem para a ultima mensagem da thread dela", () => {
+    const endIds = findThreadEndIds([
+      { id: "f1" },
+      { id: "d1", parentId: "f1" },
+      { id: "d2", parentId: "f1" },
+      { id: "q2" },
+      { id: "f2" },
+      { id: "d3", parentId: "f2" },
+      { id: "c1" },
+    ]);
+    expect(Array.from(endIds)).toEqual([
+      ["f1", "d2"],
+      ["f2", "d3"],
+    ]);
+  });
+
+  it("sem thread, nao tem entrada", () => {
+    expect(findThreadEndIds([{ id: "f1" }]).size).toBe(0);
   });
 });
 

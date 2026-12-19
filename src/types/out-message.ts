@@ -27,6 +27,8 @@ export type FormattedMessage = {
   // Pergunta sem o trecho deterministico que o cabecalho ja diz (enunciado
   // sorteado, prefixo "Complete:"). So a web le; o text segue completo.
   questionBody?: string;
+  // Feedback seguido do audio dele: so a web le, para ja reservar o espaco.
+  hasAudioNext?: boolean;
   templateName?: string | null;
   templateBodyParams?: string[];
   templateButtonUrlParam?: string;

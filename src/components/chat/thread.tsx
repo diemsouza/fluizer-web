@@ -31,6 +31,9 @@ const JUMP_SPACE_PX = JUMP_BUTTON_GAP_PX + JUMP_BUTTON_PX + JUMP_BUTTON_GAP_PX;
 const CONTENT_GAP_PX = 12;
 // Ate essa distancia do fim a ultima mensagem aparece inteira.
 const NEAR_BOTTOM_PX = JUMP_SPACE_PX + TYPING_SLOT_PX + CONTENT_GAP_PX;
+// Card do audio de feedback (com "Ver traducao") + gap-3: espaco reservado
+// abaixo do feedback para o audio entrar sem mover a tela.
+const FEEDBACK_AUDIO_SPACE_PX = 139 + CONTENT_GAP_PX;
 
 function msgKey(m: Message): string {
   return m.externalId ?? m.id;
@@ -192,6 +195,10 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       const prevTail = prevTailRef.current;
       prevTailRef.current = tail;
       if (!tail || (prevTail && msgKey(prevTail) === msgKey(tail))) return;
+      const contentEl = contentRef.current;
+      if (contentEl && (tail.from === "user" || tail.isQuestion)) {
+        contentEl.style.minHeight = "";
+      }
       if (tail.from === "user") {
         isAutoScrollOnRef.current = true;
         isUserScrolledUpRef.current = false;
@@ -205,8 +212,11 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       const shouldScroll = startsStudy || isAutoScrollOnRef.current;
       if (startsStudy) isAutoScrollOnRef.current = false;
       if (shouldScroll && !isUserScrolledUpRef.current) {
+        if (contentEl && tail.hasAudioNext) {
+          contentEl.style.minHeight = `${contentEl.offsetHeight + FEEDBACK_AUDIO_SPACE_PX}px`;
+        }
         const bubbles =
-          contentRef.current?.querySelectorAll<HTMLElement>(
+          contentEl?.querySelectorAll<HTMLElement>(
             "[data-message-bubble]",
           );
         const tailEl = bubbles?.[bubbles.length - 1];
@@ -292,12 +302,13 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
             <div
               ref={contentRef}
               className={cn(
-                "mx-auto flex w-full max-w-3xl flex-col gap-3 transition-opacity duration-150",
+                "mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-3 transition-opacity duration-150",
                 isThreadReady ? "opacity-100" : "opacity-0",
               )}
             >
               <div ref={topRef} />
               {messages.map((message, index) => {
+                const footer = messageFooter?.(message);
                 const showDateSeparator =
                   mounted &&
                   shouldShowDateSeparator(
@@ -319,13 +330,17 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
                       onAudioPlay={onAudioPlay}
                       onButtonClick={onButtonClick}
                       onWordOrderSubmit={onWordOrderSubmit}
-                      footer={messageFooter?.(message)}
+                      footer={message.parentId ? null : footer}
                       isThreadContinuation={
                         !!message.parentId &&
                         messages[index - 1]?.parentId === message.parentId &&
                         !showDateSeparator
                       }
                     />
+                    {/* Fora da bolha: o recuo da thread nao vale para o rodape. */}
+                    {message.parentId && footer && (
+                      <div className="-mt-3">{footer}</div>
+                    )}
                   </Fragment>
                 );
               })}

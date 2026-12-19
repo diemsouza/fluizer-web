@@ -140,8 +140,14 @@ function toMessage(
     isQuestion,
     questionRating,
     ...questionPresentation,
+    ...(isStudy && hasAudioNext(row.metadata) && { hasAudioNext: true }),
     ...(row.parentId && { parentId: row.parentId }),
   };
+}
+
+function hasAudioNext(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object") return false;
+  return (metadata as Record<string, unknown>).hasAudioNext === true;
 }
 
 function readQuestionPresentation(

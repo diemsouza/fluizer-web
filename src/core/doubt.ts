@@ -33,6 +33,17 @@ export function resolveDoubtBudget(input: {
 
 export type DoubtThreadTurn = { role: "user" | "assistant"; content: string };
 
+// Mensagem de origem -> ultima mensagem da thread dela. Sem thread, sem entrada.
+export function findThreadEndIds(
+  messages: { id: string; parentId?: string }[],
+): Map<string, string> {
+  const endIds = new Map<string, string>();
+  for (const { id, parentId } of messages) {
+    if (parentId) endIds.set(parentId, id);
+  }
+  return endIds;
+}
+
 export type DoubtContextInput = {
   questionText: string;
   questionFormat: QuestionFormat | null;

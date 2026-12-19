@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// h-9 = altura do botao Continuar: o slot fica sempre no fim da lista, com as
+// Altura do botao Continuar: o slot fica sempre no fim da lista, com as
 // acoes ou o digitando no mesmo lugar, e a altura do conteudo nao muda.
 export const TYPING_SLOT_PX = 36;
 
@@ -13,7 +13,8 @@ export function TypingIndicatorSlot({
 }) {
   return (
     <div
-      className="flex min-h-9 shrink-0 flex-col justify-center"
+      className="flex shrink-0 flex-col justify-center"
+      style={{ minHeight: TYPING_SLOT_PX }}
       aria-hidden={!isVisible && !children}
     >
       {children ?? (isVisible && <TypingIndicatorBubble />)}

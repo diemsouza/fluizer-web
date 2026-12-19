@@ -121,6 +121,7 @@ export function WordOrderBoard({
             size="compact"
             disabled={!canSubmit}
             onClick={() => onSubmit?.(placedIds)}
+            className="mb-2"
           >
             {t("answer")}
           </Button>

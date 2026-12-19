@@ -11,11 +11,18 @@ import {
 } from "../repo/users.repo";
 import { resetDailyUsageCounters } from "../repo/daily-usage.repo";
 import {
+  findActivityOwnerId,
+  findActivitySummaryState,
   findLastActiveActivityByUser,
   findLastActivityDump,
 } from "../repo/activities.repo";
 import { shiftAnsweredQuestionsRevision } from "../repo/questions.repo";
 import { findActivityMessageRows } from "../repo/messages.repo";
+import type { ActivityAggregates } from "../core/activity-aggregates";
+import {
+  buildActivityAggregates,
+  closeActivityAggregates,
+} from "./activity-summary-service";
 
 const ROUND_PHONE_SUFFIX_LENGTH = 8;
 const DEFAULT_RIGHT_DAYS = 1;
@@ -96,4 +103,49 @@ export async function getTestAccountActivityDump(userId: string): Promise<unknow
     questions,
     messages,
   };
+}
+
+export type DevActivitySummary = {
+  activityId: string;
+  storedScore: number | null;
+  recomputedScore: number | null;
+  aggregates: ActivityAggregates | null;
+  storedSummaryData: unknown;
+};
+
+export async function findDevActivityOwner(
+  activityId: string,
+): Promise<string | null> {
+  return findActivityOwnerId(activityId);
+}
+
+async function toDevActivitySummary(
+  activityId: string,
+  userId: string,
+  aggregates: ActivityAggregates | null,
+): Promise<DevActivitySummary> {
+  const stored = await findActivitySummaryState(activityId, userId);
+  return {
+    activityId,
+    storedScore: stored?.score ?? null,
+    recomputedScore: aggregates?.score ?? null,
+    aggregates,
+    storedSummaryData: stored?.summaryData ?? null,
+  };
+}
+
+export async function previewDevActivitySummary(
+  activityId: string,
+  userId: string,
+): Promise<DevActivitySummary> {
+  const aggregates = await buildActivityAggregates(activityId, userId);
+  return toDevActivitySummary(activityId, userId, aggregates);
+}
+
+export async function closeDevActivitySummary(
+  activityId: string,
+  userId: string,
+): Promise<DevActivitySummary> {
+  const aggregates = await closeActivityAggregates(activityId, userId);
+  return toDevActivitySummary(activityId, userId, aggregates);
 }

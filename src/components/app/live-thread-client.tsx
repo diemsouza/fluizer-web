@@ -18,6 +18,7 @@ import { getJson, postForm, postJson } from "@/src/lib/api-client";
 import { useRealtimeMessages } from "@/src/hooks/use-realtime-messages";
 import { useIsMobile } from "@/src/hooks/use-is-mobile";
 import { setupAudioUnlock } from "@/src/lib/audio-unlock";
+import { findThreadEndIds } from "@/src/core/doubt";
 import type { PracticeActions } from "@/src/core/practice-pill";
 import { cn, delay, isAppUrl } from "@/src/lib/utils";
 import { loadImageSize } from "@/src/lib/image-size";
@@ -803,6 +804,10 @@ export function LiveThreadClient({
     [messages, optimisticSelections],
   );
   const tailId = visibleMessages.at(-1)?.id;
+  const threadEndIds = useMemo(
+    () => findThreadEndIds(visibleMessages),
+    [visibleMessages],
+  );
 
   useEffect(() => {
     if (!isHidingReviewOnNextMessageRef.current) return;
@@ -821,26 +826,53 @@ export function LiveThreadClient({
     lastActionsRef.current = { actions: practiceActions, tailId };
   }
   const snapshot = lastActionsRef.current;
+  // Duvida em andamento tambem zera o estado: enquanto a janela for o fim do
+  // chat, o voto continua sendo da linha de acoes.
+  const isThreadAtEnd =
+    snapshot !== null &&
+    tailId !== undefined &&
+    threadEndIds.get(snapshot.actions.messageId) === tailId;
   const isHeld =
     !practiceActions &&
-    (isContinuing || isTurnActive) &&
-    snapshot !== null &&
-    snapshot.tailId === tailId;
+    (isThreadAtEnd ||
+      ((isContinuing || isTurnActive) && snapshot?.tailId === tailId));
   const openActions = practiceActions ?? (isHeld ? snapshot?.actions : null);
+  // A janela de duvida faz parte do feedback: o voto fica depois dela.
+  const ratingAnchorId =
+    openActions &&
+    (threadEndIds.get(openActions.messageId) ?? openActions.messageId);
   const isRatingBesideContinue =
-    openActions?.canContinue === true && openActions.messageId === tailId;
+    openActions?.canContinue === true && ratingAnchorId === tailId;
+  // A bolha otimista da duvida ainda nao tem parentId: sem isso os icones
+  // pulariam para cima dela ate o servidor confirmar.
+  const isDoubtPending =
+    openActions?.canContinue === true &&
+    isWaitingForResponse &&
+    !lastMessage?.parentId &&
+    resolveCommand(lastMessage?.text ?? "") === null;
   const isOpenActionsHidden = isContinuing || isHeld;
 
   // Enquanto a linha de acoes esta aberta, o voto aparece nela, nao na mensagem.
+  // Com janela de duvida, o voto ja dado sai no fim dela (threadRatings).
   const displayedMessages = useMemo(
     () =>
       visibleMessages.map((m) =>
-        m.id === openActions?.messageId
+        m.id === openActions?.messageId || threadEndIds.has(m.id)
           ? { ...m, questionRating: undefined }
           : m,
       ),
-    [visibleMessages, openActions?.messageId],
+    [visibleMessages, threadEndIds, openActions?.messageId],
   );
+  const threadRatings = useMemo(() => {
+    const ratings = new Map<string, boolean>();
+    for (const m of visibleMessages) {
+      const endId = threadEndIds.get(m.id);
+      if (endId && m.questionRating !== undefined) {
+        ratings.set(endId, m.questionRating);
+      }
+    }
+    return ratings;
+  }, [visibleMessages, threadEndIds]);
 
   const isRowVisible = Boolean(
     practiceActions?.canContinue && !isContinuing && !isWaitingForResponse,
@@ -882,14 +914,19 @@ export function LiveThreadClient({
           <PracticeActionsRow
             onContinue={handleContinue}
             onOpenDoubt={handleOpenDoubt}
-            isLastMessageFeedback={isRatingBesideContinue}
+            isLastMessageFeedback={openActions?.messageId === tailId}
+            isRatingVisible={isRatingBesideContinue}
           />
         ) : null
       }
       messageFooter={(m) => {
-        if (m.id !== openActions?.messageId || isRatingBesideContinue) {
-          return null;
+        if (!openActions || m.id !== ratingAnchorId) {
+          const threadRating = threadRatings.get(m.id);
+          return threadRating === undefined ? null : (
+            <QuestionRatingBadge rating={threadRating} />
+          );
         }
+        if (isRatingBesideContinue || isDoubtPending) return null;
         if (openActions.rating !== null) {
           return (
             <div className={cn(isOpenActionsHidden && "invisible")}>
