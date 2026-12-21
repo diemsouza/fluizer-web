@@ -27,10 +27,12 @@ Aponte sempre pelo número da linha ("line").
 
 strengths, até 3: habilidades com evidência de acerto, da mais firme para a menos. Use o skill que vem em cada tentativa. Em lines entram até 5 linhas com tentativa certa nesse skill, com preferência para acerto na primeira tentativa.
 - Exemplo: duas tentativas certas com skill "listening", uma em audio_choice e outra em audio_word_order, viram skill "listening" com as duas linhas.
+- Linha com unknown_term em gaps não entra em strengths, em habilidade nenhuma.
+- As outras linhas em gaps podem ser força em outra habilidade, nunca na habilidade da tentativa errada ou parcial.
 
 gaps, até 3: o que precisa melhorar, do mais importante para o menos. Cada classe aparece uma vez, com até 5 linhas onde o erro aconteceu. Um erro corrigido na tentativa seguinte ainda conta, com menos peso.
 - Quando errorClass vier preenchido na tentativa, use essa classe.
-- Quando vier null em resposta errada ou parcial, leia a resposta literal e o termo para escolher a classe.
+- Quando vier null em resposta errada ou parcial, escolha a classe só se a resposta literal e o termo sustentarem a escolha. Sem isso, use undetermined, nunca um palpite.
 
 Classes:
 - calque: tradução literal do português. Exemplo: "hot" para warm-up.
@@ -44,6 +46,7 @@ Classes:
 - homophone: palavra de mesmo som em áudio. Exemplo: "week" para weak.
 - connected_speech: som que some ou se junta na fala. Exemplo: "going run" para going to run.
 - unknown_term: o aluno não conhecia o termo ou trocou por algo sem relação. Exemplos: "não sei"; "table" para receipt; opção errada em choice ou audio_choice sem outra causa visível.
+- undetermined: erro sem causa visível na resposta literal.
 
 Erro que é só de digitação ("recieve") fica fora de gaps.
 

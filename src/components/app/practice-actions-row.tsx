@@ -31,12 +31,10 @@ function useCardWidth(messageId: string | undefined): number | undefined {
 export function PracticeActionsRow({
   onContinue,
   onOpenDoubt,
-  isLastMessageFeedback,
   isRatingVisible,
 }: {
   onContinue: () => void;
   onOpenDoubt: () => void;
-  isLastMessageFeedback: boolean;
   isRatingVisible: boolean;
 }) {
   const t = useTranslations("app.practice_actions");
@@ -63,7 +61,7 @@ export function PracticeActionsRow({
         style={{ width: cardWidth }}
       >
         <Button size="compact" onClick={handleContinue}>
-          {isLastMessageFeedback ? t("continue") : t("continue_practicing")}
+          {t("continue")}
         </Button>
         {isRatingVisible && <QuestionRatingControls />}
         {canOpenDoubt && (

@@ -200,6 +200,21 @@ export type ImageAnswerEvaluationFields = Partial<
   >
 >;
 
+export const SUMMARY_ERROR_CLASSES = [
+  "calque",
+  "near_synonym",
+  "structure",
+  "collocation",
+  "literal_idiom",
+  "register",
+  "homophone",
+  "connected_speech",
+  "word_form",
+  "lookalike",
+  "unknown_term",
+  "undetermined",
+] as const;
+
 // Sem .max nas listas: passar do teto corta em resolveActivitySummary em vez de
 // derrubar a chamada inteira.
 export const activitySummarySchema = z.object({
@@ -216,19 +231,7 @@ export const activitySummarySchema = z.object({
   ),
   gaps: z.array(
     z.object({
-      errorClass: z.enum([
-        "calque",
-        "near_synonym",
-        "structure",
-        "collocation",
-        "literal_idiom",
-        "register",
-        "homophone",
-        "connected_speech",
-        "word_form",
-        "lookalike",
-        "unknown_term",
-      ]),
+      errorClass: z.enum(SUMMARY_ERROR_CLASSES),
       lines: z.array(z.number()),
     }),
   ),
@@ -256,3 +259,13 @@ export type SummaryFormatMeaning =
   ActivitySummaryResult["formatReadings"][number]["meaning"];
 export type SummaryFormatSignal =
   ActivitySummaryResult["formatReadings"][number]["signal"];
+
+// Sem .max: o teto de focos e de termos e aplicado em resolveTopicSuggestion.
+export const activitySuggestionSchema = z.object({
+  topicMode: z.enum(["continue", "new_topic"]),
+  topic: z.string().nullable(),
+  focusKeys: z.array(z.string()),
+  reseedIndexes: z.array(z.number()),
+});
+
+export type ActivitySuggestionResult = z.infer<typeof activitySuggestionSchema>;

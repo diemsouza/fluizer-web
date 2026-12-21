@@ -1177,3 +1177,29 @@ Data: 2026-12-19
 - **Fora da espera do usuário.** Roda em `after()` depois do agregado gravado. Falha mantém o resumo anterior, e `aggregatesGeneratedAt` diferente do agregado gravado mostra que ele ficou para trás.
 - **Versão.** `ACTIVITY_SUMMARY_VERSION` cobre prompt, entrada e saída, e vai no resumo com `generatedAt` e `model`, para separar resumo de antes e depois de uma recalibração.
 - **Refeito no arquivamento.** Os dois fechamentos chamam o modelo, para as revisões entrarem.
+
+## Resumo sem força e lacuna em conflito, com origem da classe
+
+Data: 2026-12-21
+
+- **Caso.** No resumo de produção, a linha "hobby" saiu como `recognition` em `strengths` e `unknown_term` em `gaps`. A parcial era recall_inverted com "Passa tempo", e a classe veio nula porque a avaliação deu `spelling`, que não é gravado. A chamada 1 chutou `unknown_term` sem base na resposta, e o código só conferia se havia acerto na habilidade.
+- **Lacuna vence.** `resolveActivitySummary` tira a linha de `strengths` em qualquer habilidade quando ela está num gap `unknown_term`. Nas outras classes, tira só da habilidade de uma tentativa errada ou parcial da linha. A linha fica em `gaps`, porque uma lacuna errada custa menos que uma força falsa. O que sai volta em `divergences` e vai para o log (`[activity-summary] strength removed`) e para o `dryRun`. `src/core` continua sem side effects.
+- **Origem por termo, calculada em código.** Cada termo de gap tem `classSource`: `evaluation` quando alguma tentativa errada ou parcial da linha tem a classe gravada, `inferred` quando não tem, `null` em `undetermined`. Fica no termo, e não no gap, porque o mesmo gap junta linhas das duas origens. Não é pedido ao modelo: o código sabe o que está gravado.
+- **`undetermined`.** Classe nova só da saída. O prompt pede inferência só quando a resposta literal sustenta a escolha, e sem isso essa classe, nunca palpite.
+- **Medição das parciais sem classe.** No banco, 6 de 14 antes de 15/dez e 2 de 3 depois. Em `llm_logs`, os 6 nulos de antes são exatamente `spelling` 3 + `none` 3: a avaliação classifica, e o valor se perde ao gravar, porque `EvalTipClass` não tem essas classes e só é gravado com a dica enviada. Por isso o ajuste do prompt da avaliação não mudou a proporção. Gravar `spelling` ficou em aberto.
+
+## Sugestão da próxima atividade (`summaryData.suggestion`, chamada 2)
+
+Data: 2026-12-21
+
+- **Sob demanda.** Gerada quando é pedida, não no fechamento: no fechamento o modelo seria pago em toda atividade encerrada, inclusive nas que ninguém continua. Já gravada e atual, volta sem chamada. Atual é a mesma `ACTIVITY_SUGGESTION_VERSION` e o mesmo `summary.generatedAt`, porque o arquivamento refaz o resumo.
+- **Vazio não é gravado.** Abaixo do piso, falha, timeout, trava violada ou moderação reprovada devolvem `null` e não escrevem nada, então o próximo pedido tenta de novo. O piso é checado antes de qualquer chamada. O motivo sai em `SuggestionRejection`, no log e no `dryRun`.
+- **Dois tipos explícitos.** `kind: "topic"` para atividade de texto e `kind: "source"` para lista e material, que não têm objetivo nem assunto: voltam à mesma fonte com os termos errados ou parciais, sem modelo. Nenhum campo de objetivo fica vazio esperando ser lido como erro.
+- **Lista sem janela contra looping.** Os 3 resumos (atual e 2 anteriores com resumo) servem para diagnóstico. O que impede voltar a um assunto é a lista determinística de assuntos e subtópicos de todas as atividades geradas do usuário no objetivo, comparados por `normalizeTopic`. Assunto parafraseado escapa da comparação; o prompt pede para não fazer.
+- **Comparação por eixo.** A entrada traz uma linha por habilidade e por classe de erro, com uma coluna por atividade e `practiced` explícito. Classe é praticada quando algum formato da atividade a exercita (`EVAL_TIP_CLASSES_BY_FORMAT`) ou quando o resumo a achou; `unknown_term` e `undetermined` sempre. Ausência de erro sem prática não aparece como melhora.
+- **Travas no código.** O modelo devolve só `topicMode`, `topic`, `focusKeys` e `reseedIndexes`. O código decide `mustChangeTopic` (subtópicos acabaram ou 2 seguidas no assunto, contando todas as fontes) e recusa `continue` nesse caso, recusa assunto já praticado, tira foco presente nas 2 últimas atividades e escolhe o subtópico (o primeiro que resta, ou o primeiro da moderação). Nível é o do usuário e não sai do modelo.
+- **Vocabulário geral fora do teto de foco.** É o foco padrão de quase toda atividade, não reforço: bloquear ele empurraria todo mundo para foco gramatical na terceira atividade.
+- **Reforço em minoria.** Até 5 termos, completados até 3 pela ordem dos candidatos, e sempre menos da metade da próxima atividade (`resolveReseedCap`: 25 itens no tipo `topic`, itens ativos da fonte no `source`). Termos vão junto quando o assunto muda. Cada um leva `avoidFormats` (formatos das tentativas erradas ou parciais, de `aggregates.lexical`); quem aplica é a criação.
+- **Moderação antecipada.** Assunto novo passa por `generateTopicValidation` na sugestão: reprovar quando a pessoa já decidiu continuar seria o pior momento. Os subtópicos devolvidos ficam gravados, e a criação não repete o trabalho. Continuar no assunto atual não modera de novo.
+- **Modelo e timeout.** O mesmo modelo barato do resumo, fora do `AI_PROVIDER`, com `abortSignal` de 20s, porque a sugestão é pedida com a pessoa esperando.
+

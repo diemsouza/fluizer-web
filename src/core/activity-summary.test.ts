@@ -12,6 +12,7 @@ import {
   SUMMARY_MAX_REVIEW_TERMS,
   type ActivityEvidence,
   type ActivitySummary,
+  type ActivitySummaryResolution,
 } from "./activity-summary";
 
 const day = (value: number): Date => new Date(Date.UTC(2026, 11, value));
@@ -59,10 +60,10 @@ function evidence(
   return { aggregates, questions };
 }
 
-function resolve(
+function resolveWithDivergences(
   questions: AggregateQuestion[],
   result: Partial<ActivitySummaryResult> = {},
-): ActivitySummary {
+): ActivitySummaryResolution {
   return resolveActivitySummary({
     result: {
       strengths: [],
@@ -75,6 +76,27 @@ function resolve(
     model: "cheap-model",
     generatedAt: day(21),
   });
+}
+
+function resolve(
+  questions: AggregateQuestion[],
+  result: Partial<ActivitySummaryResult> = {},
+): ActivitySummary {
+  return resolveWithDivergences(questions, result).summary;
+}
+
+function snapshot(
+  format: AggregateQuestion["questionFormat"],
+  status: "wrong" | "partial",
+  evalTipClass: string | null = null,
+): AggregateQuestion["snapshots"][number] {
+  return {
+    answeredAt: day(5),
+    questionFormat: format,
+    status,
+    rating: null,
+    snapshotData: { evalTipClass, answer: "x" },
+  };
 }
 
 describe("buildActivitySummaryInput", () => {
@@ -212,5 +234,79 @@ describe("resolveActivitySummary", () => {
     [8, "normal"],
   ])("%i perguntas validas: confianca %s", (count, confidence) => {
     expect(resolve(many(count)).confidence).toBe(confidence);
+  });
+
+  it("unknown_term tira a linha de strengths em qualquer habilidade", () => {
+    const hobby = question({
+      term: "hobby",
+      questionFormat: "choice",
+      snapshots: [snapshot("recall", "wrong")],
+    });
+    const { summary, divergences } = resolveWithDivergences([hobby], {
+      strengths: [{ skill: "recognition", lines: [1] }],
+      gaps: [{ errorClass: "unknown_term", lines: [1] }],
+    });
+    expect(summary.strengths).toEqual([]);
+    expect(summary.gaps).toHaveLength(1);
+    expect(divergences).toEqual([
+      { line: 1, term: "hobby", skill: "recognition", reason: "unknown_term" },
+    ]);
+  });
+
+  it("forca e lacuna em habilidades diferentes ficam nas duas", () => {
+    const row = question({
+      questionFormat: "choice",
+      snapshots: [snapshot("gap_fill", "partial", "structure")],
+    });
+    const { summary, divergences } = resolveWithDivergences([row], {
+      strengths: [{ skill: "recognition", lines: [1] }],
+      gaps: [{ errorClass: "structure", lines: [1] }],
+    });
+    expect(summary.strengths).toHaveLength(1);
+    expect(summary.gaps).toHaveLength(1);
+    expect(divergences).toEqual([]);
+  });
+
+  it("parcial e acerto na mesma habilidade: sai de strengths, fica em gaps", () => {
+    const row = question({
+      questionFormat: "recall",
+      snapshots: [snapshot("gap_fill", "partial", "word_form")],
+    });
+    const { summary, divergences } = resolveWithDivergences([row], {
+      strengths: [{ skill: "production", lines: [1] }],
+      gaps: [{ errorClass: "word_form", lines: [1] }],
+    });
+    expect(summary.strengths).toEqual([]);
+    expect(summary.gaps).toHaveLength(1);
+    expect(divergences).toEqual([
+      { line: 1, term: "boring", skill: "production", reason: "same_skill_gap" },
+    ]);
+  });
+
+  it("origem da classe: gravada, inferida ou indefinida", () => {
+    const questions = [
+      question({ id: "q1", term: "a", snapshots: [snapshot("recall", "partial", "word_form")] }),
+      question({ id: "q2", term: "b", answeredAt: day(11), snapshots: [snapshot("recall", "wrong")] }),
+      question({ id: "q3", term: "c", answeredAt: day(12), snapshots: [snapshot("recall", "wrong")] }),
+    ];
+    const summary = resolve(questions, {
+      gaps: [
+        { errorClass: "word_form", lines: [1, 2] },
+        { errorClass: "undetermined", lines: [3] },
+      ],
+    });
+    expect(summary.gaps).toEqual([
+      {
+        errorClass: "word_form",
+        terms: [
+          { line: 1, contentItemId: null, term: "a", classSource: "evaluation" },
+          { line: 2, contentItemId: null, term: "b", classSource: "inferred" },
+        ],
+      },
+      {
+        errorClass: "undetermined",
+        terms: [{ line: 3, contentItemId: null, term: "c", classSource: null }],
+      },
+    ]);
   });
 });

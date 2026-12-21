@@ -128,6 +128,8 @@ Sem critério de encerramento, loop infinito natural. Para os marcos de progress
 
 ### Conclusão da primeira rodada
 
+Sai no mesmo turno do feedback da última pergunta da rodada, depois da dica e dos avisos, sem esperar o Continuar. O Continuar seguinte já abre a revisão. Se o usuário avaliar negativamente essa última pergunta depois do fechamento, o consolidado e o resumo da atividade são refeitos sem essa tentativa; a mensagem já enviada não muda, porque a nota não depende da avaliação.
+
 Mensagem enviada ao usuário:
 
 > 📊 Você concluiu as {N} perguntas dessa atividade, {X}% de acerto. {leitura} Score: {score}
@@ -573,7 +575,7 @@ A próxima pergunta não chega sozinha depois do feedback. Assim o usuário abso
 - **Estado:** vem do servidor. Atividade ativa, nenhuma pergunta pendente e a última mensagem de estudo é feedback. Nada é salvo, então o botão continua lá ao recarregar ou voltar depois, e comandos no meio não o tiram do lugar. Pausar a atividade esconde, retomar devolve. Atividade nova ou troca de atividade tira o botão.
 - **Toque:** o botão some, aparece o digitando e sai a próxima pergunta, pelo mesmo caminho de sempre. Não aparece mensagem do usuário no chat. Se a rodada acabou, antes vem o resumo da conclusão. Em erro, o botão volta com o mesmo aviso de mensagem não enviada.
 - **Comando `/continuar`:** faz o mesmo, e o botão some como se tivesse sido tocado. `/praticar` também, quando está aguardando Continuar.
-- **Texto do botão:** "Continuar" quando a última mensagem do chat é o feedback; "Continuar praticando" quando entrou qualquer mensagem depois dele (comando, texto solto, `/nova atividade` cancelada). O botão fica sempre no fim do chat e nunca some por mensagem nova, porque a pill fica desabilitada aguardando o Continuar. Ação, estados e `/continuar` são os mesmos nos dois textos.
+- **Texto do botão:** sempre "Continuar", curto para caber com o like e o dislike ao lado, mesmo quando entrou mensagem depois do feedback (comando, texto solto, `/nova atividade` cancelada, "Revisão em dia"). O botão fica sempre no fim do chat e nunca some por mensagem nova, porque a pill fica desabilitada aguardando o Continuar.
 - **Toque sem pulo:** ao tocar, o botão some de uma vez e o chat não muda de altura: o espaço do botão fica para o digitando e nada aparece nem some na mensagem de feedback até a próxima pergunta chegar.
 - **Clique duplo:** travado nas duas pontas. O cliente desabilita no primeiro toque e o servidor só gera sem pergunta pendente.
 - **Texto solto aguardando Continuar:** não há pergunta para avaliar, então o texto vira dúvida sobre a última pergunta respondida (Seção 8.7). O botão fica.
@@ -581,7 +583,7 @@ A próxima pergunta não chega sozinha depois do feedback. Assim o usuário abso
 
 ### 8.6 Avaliação da pergunta
 
-Dois ícones discretos, like e dislike, porque o foco é seguir a prática. Valem só para a última pergunta respondida e só enquanto a próxima não aparece. Posição: ao lado do Continuar enquanto o botão está visível e a última mensagem do chat é o feedback ou a janela de dúvida dele (Seção 8.7). A janela faz parte do contexto da pergunta: o voto muitas vezes vem de um entendimento errado ou de uma explicação ruim. Em qualquer outro caso ficam embaixo do feedback avaliado, ou da janela de dúvida quando ela existe: quando entrou outra mensagem depois (o Continuar vira "Continuar praticando" no fim do chat), depois do toque em Continuar (o botão some) e no fim do fluxo, sem Continuar. Ficam ali até a próxima pergunta surgir. Tocar abre uma modal, e o voto só é gravado ao enviar: cancelar ou fechar não grava nada.
+Dois ícones discretos, like e dislike, porque o foco é seguir a prática. Valem só para a última pergunta respondida e só enquanto a próxima não aparece. Posição: ao lado do Continuar sempre que ele existe, mesmo com mensagens depois do feedback ou com a janela de dúvida aberta (Seção 8.7); ao tocar em Continuar somem junto com o botão. A janela faz parte do contexto da pergunta: o voto muitas vezes vem de um entendimento errado ou de uma explicação ruim. Sem Continuar (fim do fluxo) ficam embaixo do feedback avaliado, ou da janela de dúvida quando ela existe, até a próxima pergunta surgir. Tocar abre uma modal, e o voto só é gravado ao enviar: cancelar ou fechar não grava nada.
 
 - **Like:** "Feedback positivo", com campo de detalhes opcional. Abaixo do campo, em texto menor, a nota de que o feedback ajuda a melhorar as próximas perguntas, sem citar IA. Enviar sempre habilitado.
 - **Dislike:** "Feedback negativo", com seleção obrigatória do motivo e campo de detalhes opcional. Abaixo do campo, em texto menor, a nota sobre erros da IA (Seção 16). Enviar só habilita com motivo.

@@ -10,6 +10,7 @@ import {
   type ActivityEvidence,
   type ActivitySummary,
   type ActivitySummaryInput,
+  type StrengthDivergence,
 } from "../core/activity-summary";
 import { DOUBT_USER_INTENT } from "../core/doubt";
 import { computeActivityScore } from "../lib/activity-score";
@@ -33,6 +34,7 @@ export type ActivitySummaryRun = {
   rawOutput: string | null;
   error: string | null;
   summary: ActivitySummary | null;
+  divergences: StrengthDivergence[];
 };
 
 async function recomputeScore(activityId: string): Promise<number> {
@@ -117,22 +119,29 @@ async function runActivitySummary(
 ): Promise<ActivitySummaryRun> {
   const input = buildActivitySummaryInput(evidence);
   if (input.questions.length === 0) {
-    return { input, rawOutput: null, error: null, summary: null };
+    return { input, rawOutput: null, error: null, summary: null, divergences: [] };
   }
   const { result, rawOutput, model, error } = await generateActivitySummary({
     input: JSON.stringify(input),
     userId,
     docId: evidence.docId,
   });
-  const summary = result
-    ? resolveActivitySummary({
-        result,
-        evidence,
-        model,
-        generatedAt: new Date(),
-      })
-    : null;
-  return { input, rawOutput, error, summary };
+  if (!result) {
+    return { input, rawOutput, error, summary: null, divergences: [] };
+  }
+  const { summary, divergences } = resolveActivitySummary({
+    result,
+    evidence,
+    model,
+    generatedAt: new Date(),
+  });
+  if (divergences.length > 0) {
+    console.warn("[activity-summary] strength removed", {
+      docId: evidence.docId,
+      divergences,
+    });
+  }
+  return { input, rawOutput, error, summary, divergences };
 }
 
 export type ActivitySummaryPreview = ActivitySummaryRun & {

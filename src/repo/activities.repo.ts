@@ -1,6 +1,7 @@
 import {
   Activity,
   ActivityStatus,
+  DocSource,
   Level,
   Prisma,
   QuestionFormat,
@@ -9,6 +10,7 @@ import { prisma } from "../lib/prisma";
 import { runSerializable } from "./serializable";
 import type { ActivityAggregates } from "../core/activity-aggregates";
 import type { ActivitySummary } from "../core/activity-summary";
+import type { ActivitySuggestion } from "../core/activity-suggestion";
 
 type CreateActivityData = {
   userId: string;
@@ -239,12 +241,15 @@ export async function findActivityAggregateContext(
   });
 }
 
-// Troca so a chave recebida: aggregates e summary sao escritas em momentos
-// diferentes e uma nunca apaga a outra.
+// Troca so a chave recebida: aggregates, summary e suggestion sao escritas em
+// momentos diferentes e uma nunca apaga a outra.
 async function mergeSummaryData(
   id: string,
   userId: string,
-  patch: { aggregates: ActivityAggregates } | { summary: ActivitySummary },
+  patch:
+    | { aggregates: ActivityAggregates }
+    | { summary: ActivitySummary }
+    | { suggestion: ActivitySuggestion },
 ): Promise<void> {
   await runSerializable(async (tx) => {
     const activity = await tx.activity.findFirst({
@@ -274,6 +279,65 @@ export async function saveActivitySummary(
   summary: ActivitySummary,
 ): Promise<void> {
   await mergeSummaryData(id, userId, { summary });
+}
+
+export async function saveActivitySuggestion(
+  id: string,
+  userId: string,
+  suggestion: ActivitySuggestion,
+): Promise<void> {
+  await mergeSummaryData(id, userId, { suggestion });
+}
+
+const SUGGESTION_CONTEXT_SELECT = {
+  id: true,
+  docId: true,
+  createdAt: true,
+  userLevel: true,
+  summaryData: true,
+  doc: { select: { source: true, metadata: true, contentData: true } },
+} satisfies Prisma.ActivitySelect;
+
+export async function findActivitySuggestionContext(
+  id: string,
+  userId: string,
+): Promise<Prisma.ActivityGetPayload<{
+  select: typeof SUGGESTION_CONTEXT_SELECT;
+}> | null> {
+  return prisma.activity.findFirst({
+    where: { id, userId, deletedAt: null },
+    select: SUGGESTION_CONTEXT_SELECT,
+  });
+}
+
+// Sem limite: a lista do que ja foi praticado nao tem janela.
+export async function findActivityTopicHistory(
+  userId: string,
+  until: Date,
+): Promise<{ id: string; doc: { source: DocSource; metadata: Prisma.JsonValue } }[]> {
+  return prisma.activity.findMany({
+    where: { userId, deletedAt: null, createdAt: { lte: until } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, doc: { select: { source: true, metadata: true } } },
+  });
+}
+
+export async function findPreviousActivitySummaryData(
+  userId: string,
+  before: Date,
+  take: number,
+): Promise<{ id: string; summaryData: Prisma.JsonValue }[]> {
+  return prisma.activity.findMany({
+    where: {
+      userId,
+      deletedAt: null,
+      createdAt: { lt: before },
+      summaryData: { not: Prisma.DbNull },
+    },
+    orderBy: { createdAt: "desc" },
+    take,
+    select: { id: true, summaryData: true },
+  });
 }
 
 // So para as rotas de dev, que recebem a atividade sem saber a conta.

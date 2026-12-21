@@ -25,12 +25,13 @@ import type { FormattedMessageButton, Message } from "./types";
 
 const JUMP_BUTTON_PX = 32;
 const JUMP_BUTTON_GAP_PX = 8;
-// Espaco abaixo da lista para o botao "ir para o final" nunca cobrir conteudo.
-const JUMP_SPACE_PX = JUMP_BUTTON_GAP_PX + JUMP_BUTTON_PX + JUMP_BUTTON_GAP_PX;
-// gap-3 entre a ultima mensagem e o slot do digitando.
+// gap-3 entre a ultima mensagem e o slot do digitando; tambem e a folga
+// abaixo da lista, acima do composer.
 const CONTENT_GAP_PX = 12;
-// Ate essa distancia do fim a ultima mensagem aparece inteira.
-const NEAR_BOTTOM_PX = JUMP_SPACE_PX + TYPING_SLOT_PX + CONTENT_GAP_PX;
+// Ate essa distancia do fim a ultima mensagem aparece inteira e o botao "ir
+// para o final" fica escondido, entao ele nunca cobre a lista parada no fim.
+const NEAR_BOTTOM_PX =
+  JUMP_BUTTON_GAP_PX * 2 + JUMP_BUTTON_PX + TYPING_SLOT_PX + CONTENT_GAP_PX;
 // Card do audio de feedback (com "Ver traducao") + gap-3: espaco reservado
 // abaixo do feedback para o audio entrar sem mover a tela.
 const FEEDBACK_AUDIO_SPACE_PX = 139 + CONTENT_GAP_PX;
@@ -195,10 +196,10 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       const prevTail = prevTailRef.current;
       prevTailRef.current = tail;
       if (!tail || (prevTail && msgKey(prevTail) === msgKey(tail))) return;
+      // A reserva do audio vale so ate a proxima mensagem: depois dela sobraria
+      // espaco vazio no fim do chat.
       const contentEl = contentRef.current;
-      if (contentEl && (tail.from === "user" || tail.isQuestion)) {
-        contentEl.style.minHeight = "";
-      }
+      if (contentEl) contentEl.style.minHeight = "";
       if (tail.from === "user") {
         isAutoScrollOnRef.current = true;
         isUserScrolledUpRef.current = false;
@@ -297,7 +298,7 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
             style={{
               overflowAnchor: "none",
               paddingTop: "calc(var(--app-header-h, 0px) + 1rem)",
-              paddingBottom: bottomInset + JUMP_SPACE_PX,
+              paddingBottom: bottomInset + CONTENT_GAP_PX,
             }}
           >
             <div

@@ -1540,6 +1540,24 @@ export async function handleIncomingMessage(
                 );
               }
 
+              if (
+                !activeActivity.roundCompleted &&
+                (await isRoundPoolExhausted(activeActivity))
+              ) {
+                await waitBeforeSend(
+                  channel,
+                  user.id,
+                  AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
+                  { replyToMessageId: messageId },
+                );
+                await completeRoundZero(
+                  activeActivity,
+                  today,
+                  channel,
+                  messageId,
+                );
+              }
+
               if (!isIntensiveMode || !AUTO_QUESTION_ENABLED) {
                 await maybeSendActivitySuggestion({
                   activity: activeActivity,

@@ -22,6 +22,8 @@ export const DOUBT_ANSWER_PROMPT = read("doubt-answer.md");
 
 export const ACTIVITY_SUMMARY_PROMPT = read("activity-summary.md");
 
+export const ACTIVITY_SUGGESTION_PROMPT = read("activity-suggestion.md");
+
 export const OCR_DOCUMENT_PROMPT = read("ocr-document.md");
 
 export const QUESTION_IMAGE_STYLE_PROMPT = read("question-image.md");

@@ -25,6 +25,11 @@ import {
   previewActivitySummary,
   type ActivitySummaryPreview,
 } from "./activity-summary-service";
+import {
+  previewActivitySuggestion,
+  requestActivitySuggestion,
+  type ActivitySuggestionRun,
+} from "./activity-suggestion-service";
 
 const ROUND_PHONE_SUFFIX_LENGTH = 8;
 const DEFAULT_RIGHT_DAYS = 1;
@@ -174,4 +179,14 @@ export async function closeDevActivitySummary(
 ): Promise<DevActivitySummaryRun> {
   const closed = await closeActivitySummary(activityId, userId);
   return toDevActivitySummaryRun(activityId, userId, closed);
+}
+
+// dryRun gera sem gravar e ignora a gravada; sem dryRun segue a regra do produto.
+export async function runDevActivitySuggestion(
+  activityId: string,
+  userId: string,
+  isDryRun: boolean,
+): Promise<ActivitySuggestionRun | null> {
+  if (isDryRun) return previewActivitySuggestion(activityId, userId);
+  return requestActivitySuggestion(activityId, userId);
 }

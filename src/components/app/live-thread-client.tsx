@@ -841,15 +841,9 @@ export function LiveThreadClient({
   const ratingAnchorId =
     openActions &&
     (threadEndIds.get(openActions.messageId) ?? openActions.messageId);
-  const isRatingBesideContinue =
-    openActions?.canContinue === true && ratingAnchorId === tailId;
-  // A bolha otimista da duvida ainda nao tem parentId: sem isso os icones
-  // pulariam para cima dela ate o servidor confirmar.
-  const isDoubtPending =
-    openActions?.canContinue === true &&
-    isWaitingForResponse &&
-    !lastMessage?.parentId &&
-    resolveCommand(lastMessage?.text ?? "") === null;
+  // Com o Continuar no fim do chat, o voto fica sempre ao lado dele, mesmo
+  // com mensagens depois do feedback.
+  const isRatingBesideContinue = openActions?.canContinue === true;
   const isOpenActionsHidden = isContinuing || isHeld;
 
   // Enquanto a linha de acoes esta aberta, o voto aparece nela, nao na mensagem.
@@ -914,7 +908,6 @@ export function LiveThreadClient({
           <PracticeActionsRow
             onContinue={handleContinue}
             onOpenDoubt={handleOpenDoubt}
-            isLastMessageFeedback={openActions?.messageId === tailId}
             isRatingVisible={isRatingBesideContinue}
           />
         ) : null
@@ -926,7 +919,7 @@ export function LiveThreadClient({
             <QuestionRatingBadge rating={threadRating} />
           );
         }
-        if (isRatingBesideContinue || isDoubtPending) return null;
+        if (isRatingBesideContinue) return null;
         if (openActions.rating !== null) {
           return (
             <div className={cn(isOpenActionsHidden && "invisible")}>

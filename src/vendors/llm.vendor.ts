@@ -32,6 +32,8 @@ import {
   DoubtAnswerResult,
   activitySummarySchema,
   ActivitySummaryResult,
+  activitySuggestionSchema,
+  ActivitySuggestionResult,
 } from "../lib/llm-schemas";
 import { parseJsonWithFallback } from "../lib/json-utils";
 import { formatContentItemForPrompt } from "../core/content-data";
@@ -52,6 +54,7 @@ import {
   OCR_DOCUMENT_PROMPT,
   DOUBT_ANSWER_PROMPT,
   ACTIVITY_SUMMARY_PROMPT,
+  ACTIVITY_SUGGESTION_PROMPT,
 } from "../lib/prompts";
 import { AiProvider, DocSource, Level, QuestionFormat } from "../lib/prisma";
 import { getFocusEnumPromptText } from "../core/focus";
@@ -74,6 +77,9 @@ const PROVIDER_STANDARD = String(process.env.AI_PROVIDER) as
 // Leitura interna, fora do turno do usuario: modelo barato, sem seguir o
 // AI_PROVIDER.
 const MODEL_ACTIVITY_SUMMARY = "gpt-5.6-luna";
+const MODEL_ACTIVITY_SUGGESTION = MODEL_ACTIVITY_SUMMARY;
+// A sugestao e pedida com a pessoa esperando: passou disso, sai sem sugestao.
+const ACTIVITY_SUGGESTION_TIMEOUT_MS = 20_000;
 
 // ─── Doc extraction ───────────────────────────────────────────────────────────
 
@@ -1053,6 +1059,90 @@ export async function generateActivitySummary(params: {
   });
 
   return { result, rawOutput, model: MODEL_ACTIVITY_SUMMARY, error: logError };
+}
+
+// ─── Activity suggestion ──────────────────────────────────────────────────────
+
+export type ActivitySuggestionGeneration = {
+  result: ActivitySuggestionResult | null;
+  rawOutput: string | null;
+  model: string;
+  error: string | null;
+};
+
+export async function generateActivitySuggestion(params: {
+  input: string;
+  userId: string;
+  docId: string;
+}): Promise<ActivitySuggestionGeneration> {
+  const { input, userId, docId } = params;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedTokens = 0;
+  let result: ActivitySuggestionResult | null = null;
+  let rawOutput: string | null = null;
+  let logError: string | null = null;
+  const startTime = Date.now();
+
+  try {
+    const llmResult = await generateText({
+      model: openai(MODEL_ACTIVITY_SUGGESTION),
+      system: ACTIVITY_SUGGESTION_PROMPT,
+      output: Output.object({ schema: activitySuggestionSchema }),
+      providerOptions: { openai: { reasoningEffort: "low" } },
+      prompt: input,
+      abortSignal: AbortSignal.timeout(ACTIVITY_SUGGESTION_TIMEOUT_MS),
+    });
+    inputTokens = llmResult.usage?.inputTokens ?? 0;
+    outputTokens = llmResult.usage?.outputTokens ?? 0;
+    cachedTokens = llmResult.usage?.inputTokenDetails?.cacheReadTokens ?? 0;
+    rawOutput = llmResult.text ?? null;
+    result = llmResult.output ?? null;
+  } catch (err) {
+    logError = err instanceof Error ? err.message : String(err);
+    if (NoObjectGeneratedError.isInstance(err) && err.text) {
+      rawOutput = err.text;
+      const parsed = activitySuggestionSchema.safeParse(
+        parseJsonWithFallback(err.text.trim()),
+      );
+      if (parsed.success) {
+        result = parsed.data;
+        logError = null;
+      }
+    }
+  }
+
+  const durationMs = Date.now() - startTime;
+
+  await llmUsageService.registerUsage({
+    userId,
+    docId,
+    usageType: "activity_suggestion",
+    provider: "openai",
+    model: MODEL_ACTIVITY_SUGGESTION,
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+  });
+
+  await llmLogService.registerLog({
+    stage: "activity-suggestion",
+    provider: "openai",
+    model: MODEL_ACTIVITY_SUGGESTION,
+    input: { system: ACTIVITY_SUGGESTION_PROMPT, prompt: input },
+    output: rawOutput,
+    parsedOutput: result,
+    success: result !== null,
+    error: logError,
+    inputTokens,
+    outputTokens,
+    cachedTokens,
+    durationMs,
+    userId,
+    docId,
+  });
+
+  return { result, rawOutput, model: MODEL_ACTIVITY_SUGGESTION, error: logError };
 }
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<string> {
