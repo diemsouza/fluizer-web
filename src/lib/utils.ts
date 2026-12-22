@@ -13,9 +13,9 @@ const twMerge = extendTailwindMerge({
       "font-size": [{ text: ["caption", "chat", "chat-meta", "chat-question", "chat-label", "chat-hint"] }],
       rounded: [{ rounded: RADIUS_TOKENS }],
       "rounded-t": [{ "rounded-t": RADIUS_TOKENS }],
-      h: [{ h: ["control", "control-compact", "control-mini", "touch", "composer", "composer-icon", ...CHAT_HEIGHT_TOKENS] }],
+      h: [{ h: ["control", "control-compact", "control-mini", "touch", "composer", "composer-icon", "recommendation", ...CHAT_HEIGHT_TOKENS] }],
       w: [{ w: ["control-mini", "composer", "composer-icon", ...CHAT_SIZE_TOKENS] }],
-      "min-h": [{ "min-h": ["touch", "composer-field"] }],
+      "min-h": [{ "min-h": ["touch", "composer-field", "recommendation"] }],
     },
   },
 });

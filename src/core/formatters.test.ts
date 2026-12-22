@@ -79,6 +79,43 @@ describe("formatActivitySuggestion", () => {
   });
 });
 
+describe("formatActivitySuggestion com sugestao", () => {
+  it("avanco traz a linha, o botao com a atividade de origem e a saida ao lado", () => {
+    const message = formatActivitySuggestion({
+      isIntensiveMode: false,
+      card: { variant: "advance", activityId: "a1", isMastered: true, reasonKey: "new_topic" },
+    });
+    expect(message.text).toContain("Você já domina boa parte");
+    expect(message.text).toContain("Um assunto novo dentro do mesmo objetivo.");
+    expect(message.interactive?.buttons.map((b) => b.id)).toEqual([
+      "suggestion_advance:a1",
+      "new_activity_suggestion",
+      "practice_now",
+    ]);
+  });
+
+  it("reforco nao diz que domina e o botao e de reforcar", () => {
+    const message = formatActivitySuggestion({
+      isIntensiveMode: true,
+      card: { variant: "reinforce", activityId: "a1" },
+    });
+    expect(message.text).toContain("Alguns termos ainda não fixaram.");
+    expect(message.text).not.toContain("domina");
+    expect(message.interactive?.buttons).toEqual([
+      { id: "suggestion_reinforce:a1", label: "Reforçar termos", type: "reply" },
+      { id: "new_activity_suggestion", label: "Nova atividade" },
+    ]);
+  });
+
+  it("avanco abaixo do corte nao diz que domina", () => {
+    const message = formatActivitySuggestion({
+      isIntensiveMode: false,
+      card: { variant: "advance", activityId: "a1", isMastered: false, reasonKey: null },
+    });
+    expect(message.text).not.toContain("domina");
+  });
+});
+
 describe("formatQuestion image_recognition", () => {
   const question = {
     question: "",

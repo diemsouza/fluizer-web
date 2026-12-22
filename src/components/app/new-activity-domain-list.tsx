@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { type DomainId, getDomainLabel } from "@/src/lib/constants";
@@ -30,12 +31,15 @@ function DomainCard({
   );
 }
 
+// Rola quando nao cabe: a opcao Recomendado entra acima dos cinco cards.
 export function NewActivityDomainList({
   domains,
+  recommendation,
   onSelectDomain,
   onSelectOther,
 }: {
   domains: DomainId[];
+  recommendation?: ReactNode;
   onSelectDomain: (domain: DomainId) => void;
   onSelectOther: () => void;
 }) {
@@ -45,6 +49,7 @@ export function NewActivityDomainList({
       aria-label={t("domains_label")}
       className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pt-4 pb-4 sm:px-6"
     >
+      {recommendation}
       {domains.map((domain) => (
         <DomainCard
           key={domain}

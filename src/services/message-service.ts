@@ -159,6 +159,11 @@ import {
   createTextActivity,
   prepareActivityRetry,
 } from "./new-activity-service";
+import {
+  createSuggestedActivity,
+  prepareSuggestedActivity,
+} from "./suggested-activity-service";
+import { parseSuggestionButtonId } from "../core/suggestion-button";
 import { sanitizeText } from "../lib/utils";
 import { DOUBT_USER_INTENT } from "../core/doubt";
 import { answerDoubt, openDoubtThread } from "./doubt-service";
@@ -473,6 +478,20 @@ export async function handleIncomingMessage(
     }
 
     // ─── Fluxo normal ────────────────────────────────────────────────────────
+
+    const suggestionButton = parseSuggestionButtonId(input.buttonId);
+    if (suggestionButton) {
+      await startSuggestedActivity({
+        user,
+        input,
+        text,
+        today,
+        channel,
+        activityId: activeActivity?.id,
+        button: suggestionButton,
+      });
+      return;
+    }
 
     if (input.buttonId === RETRY_NEW_ACTIVITY_BUTTON_ID) {
       await retryActivityCreation({
@@ -2133,6 +2152,47 @@ async function retryActivityCreation(params: {
   const outcome = await prepareActivityRetry(user);
   if (outcome?.status === "created") {
     await createTextActivity(user.id, outcome.request, channel, today);
+    return;
+  }
+  if (outcome?.status === "daily_limit" || outcome?.status === "already_creating") {
+    const message =
+      outcome.status === "daily_limit"
+        ? formatDailyActivityLimitReached()
+        : formatActivityCreationInProgress();
+    await sendAndSaveMessage({ channel, userId: user.id, activityId, message, today });
+    return;
+  }
+  await sendOpenCommand(user.id, "open_create_activity", input.externalId);
+}
+
+// Toque no card do feedback. Sem sugestao util, abre a modal de escolha: quem
+// decidiu continuar nunca trava num erro.
+async function startSuggestedActivity(params: {
+  user: Pick<User, "id" | "planStatus" | "planExpiresAt" | "timezone">;
+  input: IncomingMessage;
+  text: string;
+  today: Date;
+  channel: MessageChannel;
+  activityId?: string;
+  button: NonNullable<ReturnType<typeof parseSuggestionButtonId>>;
+}): Promise<void> {
+  const { user, input, text, today, channel, activityId, button } = params;
+  await saveUserMsg({ userId: user.id, activityId, content: text, intent: "new_activity", input, today });
+  const outcome = await prepareSuggestedActivity(user, {
+    sourceActivityId: button.activityId,
+    purpose: button.purpose,
+  }).catch((err: unknown) => {
+    console.error("[startSuggestedActivity] failed", { userId: user.id, err });
+    return null;
+  });
+  if (outcome?.status === "created") {
+    await createSuggestedActivity({
+      userId: user.id,
+      sourceActivityId: button.activityId,
+      suggestion: outcome.suggestion,
+      channel,
+      today,
+    });
     return;
   }
   if (outcome?.status === "daily_limit" || outcome?.status === "already_creating") {

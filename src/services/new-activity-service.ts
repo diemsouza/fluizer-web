@@ -11,7 +11,11 @@ import { canStartActivity } from "../core/limits";
 import { findFocusLabel } from "../core/focus";
 import { pickSubtopic } from "../core/subtopic-picker";
 import { calculatePoolSize } from "../core/pool-size";
-import { buildContentData } from "../core/content-data";
+import {
+  buildContentData,
+  mixReseedItems,
+  type ReseedSource,
+} from "../core/content-data";
 import type { ContentItem } from "../types/content-item";
 import { ulid } from "ulid";
 import { validateContent } from "../core/validate-content";
@@ -25,6 +29,7 @@ import {
   DEFAULT_MESSAGE_INTERVAL_SEC,
   FIRST_MESSAGE_INTERVAL_MIN,
   MAX_ACTIVITIES_PER_DAY,
+  MAX_ACTIVITY_QUESTIONS,
   NEXT_MESSAGE_INTERVAL_MIN,
   getDomainLabel,
 } from "../lib/constants";
@@ -201,22 +206,50 @@ export async function createTextActivity(
   }
 }
 
-async function generateAndCreateActivity(
+// Atividade vinda de sugestao: subtopicos ja moderados, termos re-semeados e a
+// atividade de origem.
+export type SuggestedCreation = {
+  subtopics: string[];
+  subtopic: string;
+  reseed: ReseedSource[];
+  sourceActivityId: string;
+  purpose: NonNullable<GeneratedDocMetadata["suggestionPurpose"]>;
+};
+
+async function resolveTopicSubtopics(
+  userId: string,
+  request: ResolvedActivityRequest,
+  channel: MessageChannel,
+): Promise<{ subtopics: string[]; subtopic: string } | null> {
+  const { domainKey, topic, level } = request;
+  await channel.notifyTyping(userId);
+  const validated = await generateTopicValidation({
+    level,
+    domain: getDomainLabel(domainKey),
+    topic,
+    userId,
+  });
+  if (validated.status === "error" || validated.subtopics.length === 0) {
+    return null;
+  }
+  const subtopics = validated.subtopics;
+  const subtopic = await resolveSubtopic(userId, domainKey, topic, subtopics);
+  return { subtopics, subtopic };
+}
+
+export async function generateAndCreateActivity(
   userId: string,
   request: ResolvedActivityRequest,
   channel: MessageChannel,
   today: Date,
+  suggested?: SuggestedCreation,
 ): Promise<boolean> {
   const { domainKey, topic, level, focusKeys } = request;
   const domain = getDomainLabel(domainKey);
 
-  await channel.notifyTyping(userId);
-  const validated = await generateTopicValidation({ level, domain, topic, userId });
-  if (validated.status === "error" || validated.subtopics.length === 0) {
-    return false;
-  }
-  const subtopics = validated.subtopics;
-  const subtopic = await resolveSubtopic(userId, domainKey, topic, subtopics);
+  const resolved = suggested ?? (await resolveTopicSubtopics(userId, request, channel));
+  if (!resolved) return false;
+  const { subtopics, subtopic } = resolved;
 
   await channel.notifyTyping(userId);
   const generated = await generateFocusContent({
@@ -229,8 +262,14 @@ async function generateAndCreateActivity(
   });
   if (generated.status === "error") return false;
   const data = generated.data;
-  const contentData = buildContentData(data.items, ulid);
-  if (contentData.length === 0) return false;
+  const generatedItems = buildContentData(data.items, ulid);
+  if (generatedItems.length === 0) return false;
+  const contentData = mixReseedItems({
+    items: generatedItems,
+    reseed: suggested?.reseed ?? [],
+    maxItems: MAX_ACTIVITY_QUESTIONS,
+    createId: ulid,
+  });
 
   const doc = await createGeneratedDoc({
     userId,
@@ -239,6 +278,7 @@ async function generateAndCreateActivity(
     subtopic,
     data,
     contentData,
+    suggestionPurpose: suggested?.purpose,
   });
   await startActivityForDoc({
     userId,
@@ -248,6 +288,7 @@ async function generateAndCreateActivity(
     questionLimit: calculatePoolSize(contentData.length),
     channel,
     today,
+    sourceActivityId: suggested?.sourceActivityId,
   });
   return true;
 }
@@ -261,9 +302,19 @@ export async function startActivityForDoc(params: {
   channel: MessageChannel;
   today: Date;
   listItemCount?: number;
+  sourceActivityId?: string;
 }): Promise<void> {
-  const { userId, doc, level, title, questionLimit, channel, today, listItemCount } =
-    params;
+  const {
+    userId,
+    doc,
+    level,
+    title,
+    questionLimit,
+    channel,
+    today,
+    listItemCount,
+    sourceActivityId,
+  } = params;
   const currentActivity = await findCurrentActivityByUser(userId);
   await archiveOpenActivities(userId);
   const activity = await createActivityForDoc({
@@ -273,6 +324,7 @@ export async function startActivityForDoc(params: {
     title,
     questionLimit,
     date: today,
+    sourceActivityId,
   });
   await sendActivityCreatedConfirmation({
     userId,
@@ -286,7 +338,7 @@ export async function startActivityForDoc(params: {
   await sendFirstQuestionNow(activity, activity.date, channel);
 }
 
-async function sendActivityCreationFailed(
+export async function sendActivityCreationFailed(
   userId: string,
   channel: MessageChannel,
 ): Promise<void> {
@@ -322,8 +374,10 @@ async function createGeneratedDoc(params: {
   subtopic: string;
   data: FocusContentResult;
   contentData: ContentItem[];
+  suggestionPurpose?: GeneratedDocMetadata["suggestionPurpose"];
 }): Promise<Doc> {
-  const { userId, request, subtopics, subtopic, data, contentData } = params;
+  const { userId, request, subtopics, subtopic, data, contentData, suggestionPurpose } =
+    params;
   const metadata: GeneratedDocMetadata = {
     domainKey: request.domainKey,
     domain: getDomainLabel(request.domainKey),
@@ -332,6 +386,7 @@ async function createGeneratedDoc(params: {
     subtopic,
     focusKeys: request.focusKeys,
     focus: request.focusKeys.map((key) => findFocusLabel(key) ?? key),
+    ...(suggestionPurpose ? { suggestionPurpose } : {}),
   };
   return createDoc({
     userId,
@@ -352,8 +407,9 @@ async function createActivityForDoc(params: {
   title: string;
   questionLimit: number;
   date: Date;
+  sourceActivityId?: string;
 }): Promise<Activity> {
-  const { userId, docId, level, title, questionLimit, date } = params;
+  const { userId, docId, level, title, questionLimit, date, sourceActivityId } = params;
   const nextMessageAt = new Date(
     Date.now() + FIRST_MESSAGE_INTERVAL_MIN * 60 * 1000,
   );
@@ -368,6 +424,7 @@ async function createActivityForDoc(params: {
     userLevel: level,
     title,
     questionLimit,
+    sourceActivityId: sourceActivityId ?? null,
   });
 }
 

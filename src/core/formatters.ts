@@ -34,6 +34,8 @@ import { isDomainId } from "./activity-request";
 import { isTermInAnswer } from "./eval-tip";
 import { ACTIVITY_ELIGIBLE_SCORE } from "../lib/activity-score";
 import { createTranslator } from "next-intl";
+import { buildSuggestionButtonId } from "./suggestion-button";
+import type { SuggestionReasonKey } from "./suggestion-reason";
 import ptMessages from "../locales/pt.json";
 
 // Envio roda fora do contexto de request (after, fila), sem next-intl.
@@ -552,33 +554,79 @@ function formatAnswerBreakdown(
   return parts.length ? `${parts.join(", ")} e ${last}` : (last ?? "");
 }
 
-export function formatActivitySuggestion({
-  isIntensiveMode,
-}: {
-  isIntensiveMode: boolean;
-}): FormattedMessage {
+export type ActivitySuggestionCard =
+  | { variant: "plain" }
+  // reasonKey null: sem linha que o modelo nao possa desmentir.
+  | { variant: "advance"; activityId: string; isMastered: boolean; reasonKey: SuggestionReasonKey | null }
+  | { variant: "reinforce"; activityId: string };
+
+const SUGGESTION_REASON_COPY = ptMessages.app.suggestion_reason;
+const SUGGESTION_CARD_COPY = ptMessages.app.suggestion_card;
+const SUGGESTION_TITLE = `${ACTIVITY_SUGGESTION_EMOJI} *Sugestão de nova atividade*`;
+
+function buildSuggestionLead(card: ActivitySuggestionCard): string {
+  if (card.variant === "reinforce") return SUGGESTION_CARD_COPY.reinforce_lead;
+  if (card.variant === "plain" || card.isMastered) {
+    const mastered = SUGGESTION_CARD_COPY.mastered_lead;
+    if (card.variant === "plain" || !card.reasonKey) return mastered;
+    return `${mastered}\n\n${SUGGESTION_REASON_COPY[card.reasonKey]}`;
+  }
+  return card.reasonKey
+    ? SUGGESTION_REASON_COPY[card.reasonKey]
+    : SUGGESTION_CARD_COPY.advance_lead;
+}
+
+function buildSuggestionButtons(
+  card: ActivitySuggestionCard,
+  isIntensiveMode: boolean,
+): FormattedMessageButton[] {
+  const buttons: FormattedMessageButton[] = [];
+  if (card.variant !== "plain") {
+    buttons.push({
+      id: buildSuggestionButtonId(card.variant, card.activityId),
+      label: SUGGESTION_CARD_COPY.buttons[card.variant],
+      type: "reply",
+    });
+  }
+  buttons.push({ id: "new_activity_suggestion", label: "Nova atividade" });
+  if (!isIntensiveMode)
+    buttons.push({ id: "practice_now", label: "Continuar", type: "reply" });
+  return buttons;
+}
+
+// Saida ao lado sempre: o botao da sugestao nunca e o unico caminho.
+function buildSuggestionClosing(
+  card: ActivitySuggestionCard,
+  isIntensiveMode: boolean,
+  newActivity: string,
+): string {
   const closing = isIntensiveMode
     ? "ou apenas aguarde a próxima pergunta."
     : "ou continue praticando.";
-  const buttons: FormattedMessageButton[] = [
-    { id: "new_activity_suggestion", label: "Nova atividade" },
-  ];
-  if (!isIntensiveMode)
-    buttons.push({ id: "practice_now", label: "Continuar", type: "reply" });
-  const text = [
-    `${ACTIVITY_SUGGESTION_EMOJI} *Sugestão de nova atividade*`,
-    "",
-    `Você já domina boa parte do que esse material trouxe. Use ${formatCommand("new_activity")}, envie um material novo, ${closing}`,
-  ].join("\n");
+  if (card.variant === "plain") {
+    return `Use ${newActivity}, envie um material novo, ${closing}`;
+  }
+  const label = SUGGESTION_CARD_COPY.buttons[card.variant];
+  return `Toque em *${label}*, em ${newActivity} para escolher outra, ${closing}`;
+}
+
+export function formatActivitySuggestion({
+  isIntensiveMode,
+  card = { variant: "plain" },
+}: {
+  isIntensiveMode: boolean;
+  card?: ActivitySuggestionCard;
+}): FormattedMessage {
+  const lead = buildSuggestionLead(card);
+  const textClosing = buildSuggestionClosing(card, isIntensiveMode, formatCommand("new_activity"));
+  const bodyClosing = buildSuggestionClosing(card, isIntensiveMode, "*Nova atividade*");
+  const join = (closing: string): string =>
+    card.variant === "plain" ? `${lead} ${closing}` : `${lead}\n\n${closing}`;
   return {
-    text,
+    text: [SUGGESTION_TITLE, "", join(textClosing)].join("\n"),
     interactive: {
-      body: [
-        `${ACTIVITY_SUGGESTION_EMOJI} *Sugestão de nova atividade*`,
-        "",
-        `Você já domina boa parte do que esse material trouxe. Toque em *Nova atividade*, envie um material novo, ${closing}`,
-      ].join("\n"),
-      buttons,
+      body: [SUGGESTION_TITLE, "", join(bodyClosing)].join("\n"),
+      buttons: buildSuggestionButtons(card, isIntensiveMode),
     },
   };
 }

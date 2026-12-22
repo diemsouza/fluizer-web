@@ -181,6 +181,24 @@ export async function countAnsweredQuestions(
   });
 }
 
+// Respondidas na primeira rodada e ainda sem a revisao.
+export async function findUnreviewedAnsweredQuestions(
+  activityId: string,
+  userId: string,
+): Promise<{ contentItemId: string | null; questionFormat: QuestionFormat | null }[]> {
+  return prisma.question.findMany({
+    where: {
+      activityId,
+      userId,
+      deletedAt: null,
+      attemptCount: { gt: 0 },
+      reviewedAt: null,
+    },
+    orderBy: { createdAt: "asc" },
+    select: { contentItemId: true, questionFormat: true },
+  });
+}
+
 export async function countReviewedQuestions(
   activityId: string,
   userId: string,

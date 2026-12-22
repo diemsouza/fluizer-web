@@ -838,7 +838,8 @@ export async function generateQuestionIfPoolNotFull(
     activity,
     await loadLastFormat(activity),
     await loadFormatCounts(activity),
-    [],
+    // Termo re-semeado de outra atividade volta num formato que ainda nao errou.
+    item.avoidFormats ?? [],
     {
       sectionTitle: doc.title ?? "",
       item,

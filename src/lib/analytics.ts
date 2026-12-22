@@ -10,7 +10,7 @@ export type CtaPosition =
   | "pricing"
   | "faq"
   | "floating";
-export type ActivitySource = "text" | "material" | "list";
+export type ActivitySource = "text" | "material" | "list" | "suggestion";
 export type ReminderChannel = "whatsapp" | "email";
 
 export const CHECKOUT_PLAN_BY_INTERVAL: Record<

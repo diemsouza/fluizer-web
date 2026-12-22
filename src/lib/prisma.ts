@@ -38,9 +38,9 @@ export {
   Prisma,
 } from "../../prisma/generated/client";
 
-// Sem summaryData, que o omit global tira de toda leitura: quem precisa dele usa
+// Sem learningData, que o omit global tira de toda leitura: quem precisa dele usa
 // select explicito.
-export type Activity = Omit<ActivityRow, "summaryData">;
+export type Activity = Omit<ActivityRow, "learningData">;
 
 const globalPrisma = globalThis as unknown as {
   prisma: ReturnType<typeof createPrismaClient> | undefined;
@@ -54,7 +54,7 @@ function createPrismaClient() {
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
-    omit: { activity: { summaryData: true } },
+    omit: { activity: { learningData: true } },
   });
 }
 

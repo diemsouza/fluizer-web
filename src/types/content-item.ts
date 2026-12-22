@@ -1,3 +1,5 @@
+import type { QuestionFormat } from "../lib/prisma";
+
 // Item do conteudo da atividade (Doc.contentData). Nao confundir com DocItem,
 // que e cada pedaco de material enviado antes da extracao.
 export type ContentItem = {
@@ -14,6 +16,10 @@ export type ContentItem = {
   // Ausente conta como ativo. Item inativo sai da rotacao, mas segue no Doc
   // para preservar o historico de revisao e de respostas.
   isActive?: boolean;
+  // Termo re-semeado de outra atividade (sugestao da proxima): a volta dele
+  // sai num formato diferente dos que errou ou ficou parcial.
+  avoidFormats?: QuestionFormat[];
+  reseedFrom?: { activityId: string; contentItemId: string };
 };
 
 export type GeneratedContentItem = Pick<

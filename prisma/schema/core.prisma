@@ -221,6 +221,13 @@ model Activity {
     score             Float          @default(0) @map("score")
     roundCompleted    Boolean        @default(false) @map("round_completed")
     activitySuggestedAt DateTime?    @map("activity_suggested_at")
+    // Colunas para consulta, porque JSON nao indexa: gravacao (e regravacao) da
+    // sugestao em learningData.suggestion e criacao de atividade a partir dela.
+    suggestionReadyAt DateTime?      @map("suggestion_ready_at")
+    suggestionUsedAt  DateTime?      @map("suggestion_used_at")
+    // Atividade de onde veio a sugestao que criou esta: mede quantas nasceram de
+    // recomendacao e como foram.
+    sourceActivityId  String?        @map("source_activity_id")
     lastQuestionId    String?        @map("last_question_id")
     summary           String?        @map("summary")
     chartCompletedMediaId String?    @map("chart_completed_media_id")
@@ -228,10 +235,10 @@ model Activity {
     userLevel         Level          @default(basic) @map("user_level")
     title             String         @default("") @map("title")
     metadata          Json?          @map("metadata")
-    // Evidencia do fechamento: aggregates (src/core/activity-aggregates.ts), summary
-    // (activity-summary.ts) e suggestion (activity-suggestion.ts). Fora de todo
-    // select por padrao (omit em src/lib/prisma.ts).
-    summaryData       Json?          @map("summary_data")
+    // aggregates (o que o SQL contou, src/core/activity-aggregates.ts), diagnosis
+    // (a leitura do modelo, activity-summary.ts) e suggestion (o que fazer a seguir,
+    // activity-suggestion.ts). Fora de todo select por padrao (omit em src/lib/prisma.ts).
+    learningData      Json?          @map("learning_data")
     createdAt         DateTime       @default(now()) @map("created_at")
     updatedAt         DateTime       @updatedAt @map("updated_at")
     deletedAt         DateTime?      @map("deleted_at")
@@ -243,9 +250,12 @@ model Activity {
     questionSnapshots QuestionSnapshot[]
     chartCompletedMedia Media? @relation("ActivityChartCompleted", fields: [chartCompletedMediaId], references: [id], onDelete: SetNull)
     chartRoundMedia     Media? @relation("ActivityChartRound", fields: [chartRoundMediaId], references: [id], onDelete: SetNull)
+    sourceActivity      Activity?  @relation("ActivitySuggestionSource", fields: [sourceActivityId], references: [id], onDelete: SetNull)
+    suggestedActivities Activity[] @relation("ActivitySuggestionSource")
 
     @@unique([userId, docId, date])
     @@index([status, nextMessageAt])
+    @@index([sourceActivityId])
     @@map("activities")
 }
 

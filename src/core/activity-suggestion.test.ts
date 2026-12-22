@@ -12,8 +12,14 @@ import {
   buildTopicSuggestionContext,
   completeTopicSuggestion,
   findBlockedFocusKeys,
+  buildReinforceSuggestion,
+  countReinforceStreak,
   hasSuggestionEvidence,
+  isReinforceAllowed,
   isSuggestionCurrent,
+  revalidateTopicSuggestion,
+  toUnreviewedItems,
+  type TopicSuggestion,
   pickReseedTerms,
   resolveReseedCap,
   resolveTopicSuggestion,
@@ -48,7 +54,7 @@ function aggregates(overrides: Partial<ActivityAggregates> = {}): ActivityAggreg
   };
 }
 
-function summary(overrides: Partial<ActivitySummary> = {}): ActivitySummary {
+function diagnosis(overrides: Partial<ActivitySummary> = {}): ActivitySummary {
   return {
     version: 3,
     generatedAt: "2026-12-20T10:01:00.000Z",
@@ -65,12 +71,12 @@ function summary(overrides: Partial<ActivitySummary> = {}): ActivitySummary {
 
 function evidence(
   activityId: string,
-  overrides: { aggregates?: Partial<ActivityAggregates>; summary?: Partial<ActivitySummary> } = {},
+  overrides: { aggregates?: Partial<ActivityAggregates>; diagnosis?: Partial<ActivitySummary> } = {},
 ): SuggestionEvidence {
   return {
     activityId,
     aggregates: aggregates(overrides.aggregates),
-    summary: summary(overrides.summary),
+    diagnosis: diagnosis(overrides.diagnosis),
   };
 }
 
@@ -110,6 +116,7 @@ function context(
   newestFirst: SuggestionEvidence[] = [evidence("a1")],
 ): TopicSuggestionContext {
   const built = buildTopicSuggestionContext({
+    unreviewed: [],
     current: history[0].metadata ?? metadata(),
     history,
     newestFirst,
@@ -129,26 +136,27 @@ describe("piso e frescor", () => {
     expect(hasSuggestionEvidence(null)).toBe(false);
   });
 
-  it("gravada vale so na mesma versao e no mesmo resumo", () => {
+  it("gravada vale so na mesma versao e no mesmo diagnostico", () => {
     const base = evidence("a1");
     const suggestion = buildSourceSuggestion({
-      evidence: evidence("a1", { summary: { reviewTerms: reviewTerms(["c1"]) } }),
+      unreviewed: [],
+      evidence: evidence("a1", { diagnosis: { reviewTerms: reviewTerms(["c1"]) } }),
       docId: "d1",
       activeItemCount: 20,
       level: "basic",
       generatedAt: NOW,
     });
     if (typeof suggestion === "string") throw new Error(suggestion);
-    expect(isSuggestionCurrent({ summary: base.summary, suggestion })).toBe(true);
+    expect(isSuggestionCurrent({ diagnosis: base.diagnosis, suggestion })).toBe(true);
     expect(
       isSuggestionCurrent({
-        summary: { ...base.summary, generatedAt: "2026-12-21T00:00:00.000Z" },
+        diagnosis: { ...base.diagnosis, generatedAt: "2026-12-21T00:00:00.000Z" },
         suggestion,
       }),
     ).toBe(false);
     expect(
       isSuggestionCurrent({
-        summary: base.summary,
+        diagnosis: base.diagnosis,
         suggestion: { ...suggestion, version: ACTIVITY_SUGGESTION_VERSION - 1 },
       }),
     ).toBe(false);
@@ -159,6 +167,7 @@ describe("tipo source", () => {
   it("sem termo para re-semear fica vazio", () => {
     expect(
       buildSourceSuggestion({
+        unreviewed: [],
         evidence: evidence("a1"),
         docId: "d1",
         activeItemCount: 20,
@@ -175,9 +184,10 @@ describe("tipo source", () => {
           { contentItemId: "c1", term: "x", meaning: "y", wrong: 1, partial: 1, formats: ["recall", "recall", "gap_fill"] },
         ],
       },
-      summary: { reviewTerms: reviewTerms(["c1", "c2"]) },
+      diagnosis: { reviewTerms: reviewTerms(["c1", "c2"]) },
     });
     const suggestion = buildSourceSuggestion({
+      unreviewed: [],
       evidence: source,
       docId: "d1",
       activeItemCount: 20,
@@ -196,8 +206,9 @@ describe("tipo source", () => {
   });
 
   it("lista curta segura o reforco em minoria", () => {
-    const source = evidence("a1", { summary: { reviewTerms: reviewTerms(["c1", "c2", "c3"]) } });
+    const source = evidence("a1", { diagnosis: { reviewTerms: reviewTerms(["c1", "c2", "c3"]) } });
     const suggestion = buildSourceSuggestion({
+      unreviewed: [],
       evidence: source,
       docId: "d1",
       activeItemCount: 4,
@@ -217,7 +228,7 @@ describe("reforco", () => {
 
   it("indicados primeiro, completa ate 3 e corta no teto", () => {
     const candidates = buildReseedCandidates([
-      evidence("a1", { summary: { reviewTerms: reviewTerms(["c1", "c2", "c3", "c4"]) } }),
+      evidence("a1", { diagnosis: { reviewTerms: reviewTerms(["c1", "c2", "c3", "c4"]) } }),
     ]);
     expect(pickReseedTerms(candidates, [4, 9], 5).map((t) => t.contentItemId)).toEqual([
       "c4",
@@ -229,8 +240,8 @@ describe("reforco", () => {
 
   it("mesmo termo em duas atividades entra uma vez, pela mais nova", () => {
     const candidates = buildReseedCandidates([
-      evidence("a2", { summary: { reviewTerms: [{ line: 1, contentItemId: "n1", term: "Booking" }] } }),
-      evidence("a1", { summary: { reviewTerms: [{ line: 1, contentItemId: "o1", term: "booking" }] } }),
+      evidence("a2", { diagnosis: { reviewTerms: [{ line: 1, contentItemId: "n1", term: "Booking" }] } }),
+      evidence("a1", { diagnosis: { reviewTerms: [{ line: 1, contentItemId: "o1", term: "booking" }] } }),
     ]);
     expect(candidates).toEqual([
       expect.objectContaining({ index: 1, activityId: "a2", contentItemId: "n1" }),
@@ -372,7 +383,7 @@ describe("travas da chamada 2", () => {
 
   it("termos re-semeados vao junto para o assunto novo", () => {
     const ctx = context(free, [
-      evidence("a1", { summary: { reviewTerms: reviewTerms(["c1", "c2", "c3", "c4"]) } }),
+      evidence("a1", { diagnosis: { reviewTerms: reviewTerms(["c1", "c2", "c3", "c4"]) } }),
     ]);
     const draft = resolveTopicSuggestion(
       result({ topicMode: "new_topic", topic: "Aeroporto", reseedIndexes: [2] }),
@@ -391,7 +402,7 @@ describe("eixos", () => {
     const axes = buildAxes([
       evidence("a1", {
         aggregates: { format: [{ format: "audio_transcription", right: 2, partial: 0, wrong: 3 }] },
-        summary: { gaps: [{ errorClass: "homophone", terms: [] }] },
+        diagnosis: { gaps: [{ errorClass: "homophone", terms: [] }] },
       }),
       evidence("a2", { aggregates: { format: [{ format: "word_order", right: 5, partial: 0, wrong: 0 }] } }),
     ]);
@@ -400,5 +411,130 @@ describe("eixos", () => {
     const homophone = axes.find((a) => a.axis === "error_class" && a.errorClass === "homophone");
     expect(homophone?.byActivity.map((c) => c.practiced)).toEqual([true, false]);
     expect(axes.some((a) => a.axis === "skill" && a.skill === "production")).toBe(false);
+  });
+});
+
+describe("nao revistos", () => {
+  it("entram depois dos que falharam, sem repetir termo, com os formatos que ja tiveram", () => {
+    const candidates = buildReseedCandidates(
+      [evidence("a1", { diagnosis: { reviewTerms: [{ line: 1, contentItemId: "c1", term: "Booking" }] } })],
+      [
+        { contentItemId: "c9", term: "booking", formats: ["choice"] },
+        { contentItemId: "c2", term: "Lobby", formats: ["recall"] },
+      ],
+    );
+    expect(candidates.map((c) => [c.contentItemId, c.avoidFormats])).toEqual([
+      ["c1", []],
+      ["c2", ["recall"]],
+    ]);
+  });
+
+  it("agrupa as perguntas por item e le o termo do conteudo", () => {
+    const items = [
+      { id: "c1", order: 0, term: "lobby", meaning: "saguão", termVariants: [], meaningVariants: [], hint: null, raw: null },
+    ];
+    expect(
+      toUnreviewedItems(
+        [
+          { contentItemId: "c1", questionFormat: "choice" },
+          { contentItemId: "c1", questionFormat: "recall" },
+          { contentItemId: null, questionFormat: "choice" },
+        ],
+        items,
+      ),
+    ).toEqual([{ contentItemId: "c1", term: "lobby", formats: ["choice", "recall"] }]);
+  });
+});
+
+describe("reforco no mesmo assunto", () => {
+  const failing = evidence("a1", { diagnosis: { reviewTerms: reviewTerms(["c1", "c2"]) } });
+
+  it("mesmo assunto e proximo subtopico, sem modelo, mesmo com a trava de assunto", () => {
+    const history = [
+      entry("a1", metadata({ subtopic: "Recepção" })),
+      entry("a0", metadata({ subtopic: "Reserva" })),
+    ];
+    const ctx = context(history, [failing]);
+    expect(ctx.isTopicChangeRequired).toBe(true);
+    const suggestion = buildReinforceSuggestion({ context: ctx, evidence: failing, level: "basic", generatedAt: NOW });
+    expect(suggestion).toEqual(
+      expect.objectContaining({
+        purpose: "reinforce",
+        topicMode: "continue",
+        topic: "Check-in no hotel",
+        subtopic: "Quarto",
+        model: null,
+      }),
+    );
+    expect(typeof suggestion !== "string" && suggestion.reseedTerms).toHaveLength(2);
+  });
+
+  it("sem subtopico novo repete o atual; sem termo recusa", () => {
+    const history = [entry("a1", metadata({ subtopics: ["Recepção"], subtopic: "Recepção" }))];
+    const suggestion = buildReinforceSuggestion({
+      context: context(history, [failing]),
+      evidence: failing,
+      level: "basic",
+      generatedAt: NOW,
+    });
+    expect(typeof suggestion !== "string" && suggestion.subtopic).toBe("Recepção");
+    expect(
+      buildReinforceSuggestion({ context: context(history), evidence: evidence("a1"), level: "basic", generatedAt: NOW }),
+    ).toBe("no_reseed_terms");
+  });
+
+  it("teto de 2 reforcos seguidos no assunto", () => {
+    const reinforced = metadata({ suggestionPurpose: "reinforce" });
+    expect(countReinforceStreak([entry("a2", reinforced), entry("a1", reinforced), entry("a0", metadata())], reinforced)).toBe(2);
+    expect(isReinforceAllowed([entry("a2", reinforced), entry("a1", reinforced)], reinforced)).toBe(false);
+    expect(isReinforceAllowed([entry("a2", reinforced), entry("a1", metadata())], reinforced)).toBe(true);
+    expect(countReinforceStreak([entry("a2", metadata({ topic: "Aeroporto", suggestionPurpose: "reinforce" }))], reinforced)).toBe(0);
+  });
+});
+
+describe("revalidacao no uso", () => {
+  function stored(overrides: Partial<TopicSuggestion> = {}): TopicSuggestion {
+    return {
+      kind: "topic",
+      version: ACTIVITY_SUGGESTION_VERSION,
+      purpose: "advance",
+      generatedAt: NOW.toISOString(),
+      diagnosisGeneratedAt: NOW.toISOString(),
+      level: "basic",
+      reseedTerms: [],
+      model: "m",
+      domainKey: "travel",
+      topicMode: "new_topic",
+      topic: "Aeroporto",
+      subtopics: ["Embarque"],
+      subtopic: "Embarque",
+      focusKeys: ["vocabulary"],
+      ...overrides,
+    };
+  }
+
+  it("assunto praticado a mao depois da sugestao invalida", () => {
+    const history = [
+      entry("a2", metadata({ topic: "Aeroporto", subtopic: "Embarque" })),
+      entry("a1", metadata()),
+    ];
+    const ctx = context([history[1], history[0]]);
+    expect(revalidateTopicSuggestion(stored(), ctx)).toBe("topic_practiced");
+    expect(revalidateTopicSuggestion(stored(), context([entry("a1", metadata())]))).toBeNull();
+  });
+
+  it("continuar com subtopico ja praticado ou foco bloqueado invalida", () => {
+    const continued = stored({ topicMode: "continue", topic: "Check-in no hotel", subtopic: "Reserva" });
+    const practiced = context([entry("a2", metadata({ subtopic: "Reserva" })), entry("a1", metadata())]);
+    expect(revalidateTopicSuggestion(continued, practiced)).toBe("continue_blocked");
+    const once = context([entry("a2", metadata({ topic: "Outro", subtopic: "X" })), entry("a1", metadata({ subtopic: "Reserva" }))]);
+    expect(revalidateTopicSuggestion(stored({ topicMode: "new_topic", topic: "Outro novo", subtopic: "Y", focusKeys: ["phrasal_verbs"] }), {
+      ...once,
+      blockedFocusKeys: ["phrasal_verbs"],
+    })).toBe("focus_blocked");
+  });
+
+  it("reforco nao e revalidado", () => {
+    expect(revalidateTopicSuggestion(stored({ purpose: "reinforce", topic: "Check-in no hotel" }), context([entry("a1", metadata())]))).toBeNull();
   });
 });

@@ -1143,11 +1143,11 @@ Data: 2026-12-15
 - **Conta de teste fora do mundo real.** O `WhatsAppChannel` não envia para a faixa, e o lembrete diário e o relatório de usuários do admin a ignoram.
 - **Liberar revisão só recua `nextRevisionAt`.** `shiftAnsweredQuestionsRevision` não toca em intervalo, fator nem contadores, para o SM-2 ser exercitado de verdade na resposta.
 
-## Agregado da atividade (`Activity.summaryData`)
+## Agregado da atividade (`Activity.learningData`)
 
 Data: 2026-12-19
 
-- **Coluna, não tabela.** É 1 para 1 com a atividade, e a arquivada já preserva o histórico. `aggregates` é a evidência calculada em código; `summary` é a leitura da IA (seção seguinte). `saveActivityAggregates` e `saveActivitySummary` trocam só a própria chave.
+- **Coluna, não tabela.** É 1 para 1 com a atividade, e a arquivada já preserva o histórico. `aggregates` é a evidência calculada em código; `diagnosis` é a leitura da IA (seção seguinte). `saveActivityAggregates` e `saveActivitySummary` trocam só a própria chave.
 - **Fora de toda leitura por padrão.** `omit` global em `src/lib/prisma.ts`; quem precisa usa `select` explícito. O tipo `Activity` exportado não tem o campo, e `createPrismaClient` fica sem retorno anotado, porque `PrismaClient` apagaria o `omit` dos tipos.
 - **Dois fechamentos.** Fim da rodada (`completeRoundZero`), para existir antes da sugestão de troca, e arquivamento (`archiveOrCancelActivity`), que regrava com as revisões. Nos dois a nota é recalculada e gravada antes. Falha é logada e não interrompe o usuário.
 - **Marco intermediário.** `handleAnswerMilestone` (`activity-progress-service.ts`) envia o aviso de metade e depois agenda `trySaveMilestoneAggregates`. O check (`resolveAnswerMilestone`) fica fora das duas, então tirar a mensagem não tira a gravação. Usa `after()` do Next, porque promise solta pode ser cortada pela Vercel no fim do turno. Só `aggregates`, nunca IA.
@@ -1163,7 +1163,7 @@ Data: 2026-12-19
 - **Cobertura.** `attemptsFound` menor que `attemptsCounted` indica tentativa anterior aos snapshots (05/nov). Todos os campos existem desde 06/dez e todas as classes desde 10/dez.
 - **Exceção na guarda de dev.** `GET /api/dev/activity-summary` aceita qualquer conta do banco local, porque só lê e a calibração precisa de atividade real. O `POST` segue a mesma regra, inclusive sem `dryRun`, quando grava nota, agregado e resumo: é assim que atividade já existente é preenchida sem esperar fechamento. As demais rotas de dev seguem só para conta de teste.
 
-## Resumo da atividade (`summaryData.summary`)
+## Resumo da atividade (`learningData.diagnosis`)
 
 Data: 2026-12-19
 
@@ -1188,11 +1188,19 @@ Data: 2026-12-21
 - **`undetermined`.** Classe nova só da saída. O prompt pede inferência só quando a resposta literal sustenta a escolha, e sem isso essa classe, nunca palpite.
 - **Medição das parciais sem classe.** No banco, 6 de 14 antes de 15/dez e 2 de 3 depois. Em `llm_logs`, os 6 nulos de antes são exatamente `spelling` 3 + `none` 3: a avaliação classifica, e o valor se perde ao gravar, porque `EvalTipClass` não tem essas classes e só é gravado com a dica enviada. Por isso o ajuste do prompt da avaliação não mudou a proporção. Gravar `spelling` ficou em aberto.
 
-## Sugestão da próxima atividade (`summaryData.suggestion`, chamada 2)
+## Nomes de `learningData` e datas da sugestão
+
+Data: 2026-12-22
+
+- **`summaryData` virou `learningData`.** A coluna guarda a evidência, o diagnóstico e o que fazer a seguir, não os dados por trás de `summary`. As chaves são `aggregates` (o que o código contou), `diagnosis` (o que o modelo leu disso) e `suggestion`. A chave `summary` virou `diagnosis` porque repetia o nome da coluna `Activity.summary`, que segue sendo só o texto do usuário. Os nomes da chamada 1 (`ActivitySummary`, `generateActivitySummary`, stage `activity-summary`, rota de dev) ficaram, para não quebrar o histórico do `LlmLog`.
+- **Conversão na migration.** `RENAME COLUMN`, não drop e add, e as chaves `summary` e `suggestion.summaryGeneratedAt` renomeadas no JSON das linhas existentes. Por isso `ACTIVITY_SUGGESTION_VERSION` não subiu.
+- **`suggestionReadyAt` e `suggestionUsedAt` em coluna.** JSON não indexa, e as duas datas vão ser consultadas. `saveActivitySuggestion` grava `suggestionReadyAt` na mesma transação da sugestão, e de novo a cada regravação; a migration preenche a das sugestões já gravadas com `suggestion.generatedAt`. `suggestionUsedAt` fica nula até existir criação de atividade a partir da sugestão.
+
+## Sugestão da próxima atividade (`learningData.suggestion`, chamada 2)
 
 Data: 2026-12-21
 
-- **Sob demanda.** Gerada quando é pedida, não no fechamento: no fechamento o modelo seria pago em toda atividade encerrada, inclusive nas que ninguém continua. Já gravada e atual, volta sem chamada. Atual é a mesma `ACTIVITY_SUGGESTION_VERSION` e o mesmo `summary.generatedAt`, porque o arquivamento refaz o resumo.
+- **Sob demanda.** Gerada quando é pedida, não no fechamento: no fechamento o modelo seria pago em toda atividade encerrada, inclusive nas que ninguém continua. Já gravada e atual, volta sem chamada. Atual é a mesma `ACTIVITY_SUGGESTION_VERSION` e o mesmo `diagnosis.generatedAt` (gravado na sugestão como `diagnosisGeneratedAt`), porque o arquivamento refaz o diagnóstico.
 - **Vazio não é gravado.** Abaixo do piso, falha, timeout, trava violada ou moderação reprovada devolvem `null` e não escrevem nada, então o próximo pedido tenta de novo. O piso é checado antes de qualquer chamada. O motivo sai em `SuggestionRejection`, no log e no `dryRun`.
 - **Dois tipos explícitos.** `kind: "topic"` para atividade de texto e `kind: "source"` para lista e material, que não têm objetivo nem assunto: voltam à mesma fonte com os termos errados ou parciais, sem modelo. Nenhum campo de objetivo fica vazio esperando ser lido como erro.
 - **Lista sem janela contra looping.** Os 3 resumos (atual e 2 anteriores com resumo) servem para diagnóstico. O que impede voltar a um assunto é a lista determinística de assuntos e subtópicos de todas as atividades geradas do usuário no objetivo, comparados por `normalizeTopic`. Assunto parafraseado escapa da comparação; o prompt pede para não fazer.
@@ -1203,3 +1211,20 @@ Data: 2026-12-21
 - **Moderação antecipada.** Assunto novo passa por `generateTopicValidation` na sugestão: reprovar quando a pessoa já decidiu continuar seria o pior momento. Os subtópicos devolvidos ficam gravados, e a criação não repete o trabalho. Continuar no assunto atual não modera de novo.
 - **Modelo e timeout.** O mesmo modelo barato do resumo, fora do `AI_PROVIDER`, com `abortSignal` de 20s, porque a sugestão é pedida com a pessoa esperando.
 
+
+## Sugestão ligada no produto: Recomendado na modal e card do feedback
+
+Data: 2026-12-22
+
+- **Duas superfícies, papéis diferentes.** A modal mostra a sugestão não usada para todo mundo, sem corte de score: quem abriu já decidiu criar. O card do feedback só sai na segunda rodada completa e usa o corte de 7 para escolher entre avançar e reforçar, sem corte novo.
+- **Mais recente não usada.** `findLatestUnusedSuggestionActivityId`: `suggestionReadyAt` preenchido e `suggestionUsedAt` vazio, por `createdAt`. A modal primeiro tenta gerar para a atividade mais recente (`getActivitySuggestion`) e depois consulta, então quem criou uma atividade antes de a nova ter sugestão segue vendo a da anterior.
+- **Diagnóstico sob demanda na base parcial.** `ensureDiagnosis` (`activity-suggestion-service.ts`): com `aggregates` gravado (metade da primeira rodada) e sem `diagnosis`, roda `closeActivitySummary` antes da sugestão, com o piso `MIN_VALID_QUESTIONS_FOR_GUIDED_PATH`. Nada agendado: só roda quando alguém pede, na modal ou no toque.
+- **Revalidação no uso.** `revalidateTopicSuggestion` (pura) refaz as travas com o histórico de agora: `continue` com troca obrigatória, assunto novo já praticado, subtópico já praticado e foco bloqueado. Roda ao mostrar na modal e ao criar. Reprovada, `markActivitySuggestionUsed` e some, sem erro. Só o avanço: o reforço é montado na hora do toque.
+- **Reforço por código.** `buildReinforceSuggestion`: `purpose: "reinforce"`, `model: null`, mesmo assunto e foco (menos o bloqueado), próximo subtópico ou o atual. Ignora a trava de assunto repetido, porque reforçar não é looping, mas não a de foco. O teto de 2 reforços seguidos (`SUGGESTION_MAX_REINFORCE_STREAK`, `countReinforceStreak`) lê `GeneratedDocMetadata.suggestionPurpose`, gravado no Doc da atividade criada. Passou do teto, o card oferece o avanço. Lista e material reforçam com a mesma `SourceSuggestion` do avanço.
+- **`purpose` e versão 2.** `SuggestionBase.purpose` e os candidatos não revistos mudaram a sugestão: `ACTIVITY_SUGGESTION_VERSION` foi para 2. Gravadas da versão 1 deixam de valer e são regeradas no próximo pedido.
+- **Linha do porquê sem modelo.** `src/core/suggestion-reason.ts`. `resolveSuggestionReason` sai da sugestão gravada e `resolveGenericReason` do que o código sabe antes do modelo (há candidatos? `isTopicChangeRequired`?). A genérica nunca promete o que a IA pode desmentir: sem troca obrigatória e sem candidatos, fica sem linha. Textos em `app.suggestion_reason` (`pt.json`), lidos pelo servidor (card) e pela modal.
+- **Botão com a atividade de origem.** `suggestion_advance:<id>` e `suggestion_reinforce:<id>` (`src/core/suggestion-button.ts`): o toque pode chegar com outra atividade já ativa. Vai pelo chat com `buttonId`, como o "Tentar de novo". Qualquer recusa responde `open_create_activity`.
+- **Itens não revistos como candidatos.** `findUnreviewedAnsweredQuestions` (`attemptCount > 0` e `reviewedAt` nulo) vira `UnreviewedItem` (`toUnreviewedItems`). Entra em `buildReseedCandidates` depois dos termos do resumo, dentro do mesmo teto, com os formatos que já teve em `avoidFormats`.
+- **Aplicação na criação.** `ContentItem.avoidFormats` e `reseedFrom`, validados em `contentItemSchema`. A primeira pergunta do item passa `avoidFormats` como `termFormats` do `pickNextFormat`. No tipo `topic`, `mixReseedItems` espalha os re-semeados pela rodada e corta o gerado no teto de 25, porque os itens saem em ordem e no fim nunca chegariam. No tipo `source`, `copyItemsWithReseedFirst` cria um Doc novo com os itens ativos e os re-semeados primeiro: o `@@unique([userId, docId, date])` impede uma segunda atividade no mesmo Doc no mesmo dia.
+- **Subtópicos sem nova moderação.** A criação pela sugestão passa `SuggestedCreation` para `generateAndCreateActivity`, que pula `generateTopicValidation`: assunto novo já foi moderado na sugestão e continuar usa os subtópicos do Doc.
+- **`sourceActivityId`.** Coluna em `Activity`, com FK para `Activity` (`onDelete: SetNull`) e índice, para medir por query quantas atividades nasceram de recomendação e como foram. No sucesso da criação, a origem ganha `suggestionUsedAt`.

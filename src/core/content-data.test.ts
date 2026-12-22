@@ -4,7 +4,9 @@ import type { ContentItem } from "../types/content-item";
 import {
   appendContentData,
   buildContentData,
+  copyItemsWithReseedFirst,
   findNextUnusedContentItem,
+  mixReseedItems,
   mergeContentVariants,
   parseContentData,
 } from "./content-data";
@@ -162,5 +164,57 @@ describe("itens inativos e adicao", () => {
       ["a", 0],
       ["id-0", 1],
     ]);
+  });
+});
+
+describe("re-semeadura", () => {
+  const ids = (): (() => string) => {
+    let n = 0;
+    return () => `n${++n}`;
+  };
+  const reseed = (id: string, term: string) => ({
+    activityId: "a1",
+    contentItemId: id,
+    avoidFormats: [QuestionFormat.choice],
+    item: buildItem({ id, term }),
+  });
+
+  it("espalha os re-semeados, sem repetir termo, e corta o gerado no teto", () => {
+    const generated = ["g1", "g2", "g3", "g4"].map((id, order) => buildItem({ id, order, term: id }));
+    const merged = mixReseedItems({
+      items: generated,
+      reseed: [reseed("old1", "lobby"), reseed("old2", "G1")],
+      maxItems: 4,
+      createId: ids(),
+    });
+    expect(merged.map((i) => i.term)).toEqual(["g1", "g2", "lobby", "g3"]);
+    expect(merged[2]).toEqual(
+      expect.objectContaining({
+        id: "n1",
+        avoidFormats: [QuestionFormat.choice],
+        reseedFrom: { activityId: "a1", contentItemId: "old1" },
+      }),
+    );
+    expect(merged.map((i) => i.order)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("sem re-semeado devolve o gerado como veio", () => {
+    const generated = [buildItem({ id: "g1" })];
+    expect(mixReseedItems({ items: generated, reseed: [], maxItems: 1, createId: ids() })).toBe(generated);
+  });
+
+  it("lista copia so os ativos, com os re-semeados primeiro e ids novos", () => {
+    const items = [
+      buildItem({ id: "a", order: 0, term: "a" }),
+      buildItem({ id: "b", order: 1, term: "b", isActive: false }),
+      buildItem({ id: "c", order: 2, term: "c" }),
+    ];
+    const copied = copyItemsWithReseedFirst(items, [reseed("c", "c")], ids());
+    expect(copied.map((i) => [i.id, i.term, i.order])).toEqual([
+      ["n1", "c", 0],
+      ["n2", "a", 1],
+    ]);
+    expect(copied[0].avoidFormats).toEqual([QuestionFormat.choice]);
+    expect(parseContentData(copied)?.[0].reseedFrom).toEqual({ activityId: "a1", contentItemId: "c" });
   });
 });

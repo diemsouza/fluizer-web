@@ -18,6 +18,10 @@ import {
   startMaterialActivity,
 } from "@/src/services/new-activity-service";
 import { createListActivity, prepareListActivity } from "@/src/services/list-service";
+import {
+  createSuggestedActivity,
+  prepareSuggestedActivity,
+} from "@/src/services/suggested-activity-service";
 import { toActivityOutcomeResponse } from "./outcome-status";
 import { ListItemsSchema } from "./list-schema";
 import { startOfUserDay } from "@/src/lib/datetime-utils";
@@ -39,6 +43,11 @@ const CreateActivitySchema = z.discriminatedUnion("source", [
     focusKeys: z
       .array(z.string().refine(isValidFocusKey))
       .max(MAX_ACTIVITY_FOCUS),
+  }),
+  z.object({
+    source: z.literal("suggestion"),
+    activityId: z.string().min(1),
+    purpose: z.enum(["advance", "reinforce"]),
   }),
   z.object({
     source: z.literal("list"),
@@ -81,6 +90,25 @@ export async function POST(request: Request): Promise<Response> {
       const today = startOfUserDay(new Date(), user.timezone);
       after(() =>
         createTextActivity(user.id, outcome.request, resolveChannel(), today),
+      );
+      return toActivityOutcomeResponse({ status: "created" });
+    }
+
+    if (body.source === "suggestion") {
+      const outcome = await prepareSuggestedActivity(user, {
+        sourceActivityId: body.activityId,
+        purpose: body.purpose,
+      });
+      if (outcome.status !== "created") return toActivityOutcomeResponse(outcome);
+      const today = startOfUserDay(new Date(), user.timezone);
+      after(() =>
+        createSuggestedActivity({
+          userId: user.id,
+          sourceActivityId: body.activityId,
+          suggestion: outcome.suggestion,
+          channel: resolveChannel(),
+          today,
+        }),
       );
       return toActivityOutcomeResponse({ status: "created" });
     }

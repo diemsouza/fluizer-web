@@ -6,7 +6,8 @@ export type ActivityOutcomeStatus =
   | "blocked"
   | "needs_more"
   | "insufficient_content"
-  | "invalid_item";
+  | "invalid_item"
+  | "unavailable";
 
 const HTTP_STATUS: Record<ActivityOutcomeStatus, number> = {
   created: 200,
@@ -17,6 +18,7 @@ const HTTP_STATUS: Record<ActivityOutcomeStatus, number> = {
   needs_more: 422,
   insufficient_content: 422,
   invalid_item: 400,
+  unavailable: 409,
 };
 
 export function toActivityOutcomeResponse(

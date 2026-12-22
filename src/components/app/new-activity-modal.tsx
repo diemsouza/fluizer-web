@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Level } from "@/src/lib/prisma";
 import type { DomainId } from "@/src/lib/constants";
@@ -54,6 +54,14 @@ export function NewActivityModal({
     onCreated(level);
   }
 
+  // Botao clicado com o mouse nao fica com o foco. Varios somem no clique
+  // (objetivo, voltar, Pronto do Foco); se o foco estivesse nele, o Radix o
+  // jogaria para a caixa da modal, que o Chrome contorna com um anel claro.
+  function keepFocusOnButtonMouseDown(event: MouseEvent<HTMLDivElement>): void {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("button")) event.preventDefault();
+  }
+
   function paneClass(pane: NewActivityMode): string {
     return cn("flex min-h-0 flex-1 flex-col", mode !== pane && "hidden");
   }
@@ -62,6 +70,7 @@ export function NewActivityModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         onOpenAutoFocus={(e) => skipModalAutoFocus(e, isMobile)}
+        onMouseDown={keepFocusOnButtonMouseDown}
         isFullScreenOnMobile
         className="flex h-[min(820px,var(--modal-max-h))] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
       >
@@ -77,6 +86,7 @@ export function NewActivityModal({
           <NewActivityDomainStep
             initialText={initialText}
             initialDomain={initialDomain}
+            isActive={mode === "domain"}
             level={level}
             onLevelChange={setLevel}
             onCreated={handleCreated}

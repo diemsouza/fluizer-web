@@ -1,6 +1,7 @@
 "use client";
 
 import { ulid } from "ulid";
+import { isSuggestionButtonId } from "@/src/core/suggestion-button";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -762,7 +763,7 @@ export function LiveThreadClient({
       return;
     }
     const target = messagesRef.current.find((m) => m.id === messageId);
-    if (button.id === RETRY_NEW_ACTIVITY_BUTTON_ID) {
+    if (button.id === RETRY_NEW_ACTIVITY_BUTTON_ID || isSuggestionButtonId(button.id)) {
       if (target?.interactive?.disabled || optimisticSelections[messageId]) return;
       void handleSend(button.label, { messageId, buttonId: button.id });
       return;

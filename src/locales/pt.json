@@ -47,6 +47,22 @@
     }
   },
   "app": {
+    "suggestion_reason": {
+      "reinforce_same_topic": "Os termos que ainda não fixaram, em outros formatos.",
+      "new_topic_with_terms": "Um assunto novo, com os pontos que ainda podem melhorar.",
+      "new_topic": "Um assunto novo dentro do mesmo objetivo.",
+      "source_terms": "Os termos da sua lista que ainda não fixaram.",
+      "format_writing": "Mais prática de escrever, que é onde tem espaço para melhorar."
+    },
+    "suggestion_card": {
+      "mastered_lead": "Você já domina boa parte do que esse material trouxe.",
+      "reinforce_lead": "Alguns termos ainda não fixaram. A próxima atividade pode voltar neles.",
+      "advance_lead": "A próxima atividade já pode partir do que foi praticado aqui.",
+      "buttons": {
+        "advance": "Seguir sugestão",
+        "reinforce": "Reforçar termos"
+      }
+    },
     "progress_milestone": {
       "first_round_half": "Metade do caminho. Você já respondeu {x} de {total} nessa primeira rodada.",
       "first_round_end": "🔁 Primeira rodada fechada. Agora os mesmos termos voltam em outros formatos, porque reconhecer é fácil, mas usar é o que fixa.",
@@ -332,6 +348,10 @@
     },
     "new_activity": {
       "title": "Nova atividade",
+      "recommended": {
+        "pill": "Recomendado",
+        "loading": "Carregando a recomendação"
+      },
       "placeholder": "Ex: reunião com meu chefe sobre um atraso no projeto",
       "text_label": "O que você quer praticar",
       "situations_label": "Situações",

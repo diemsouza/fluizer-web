@@ -117,7 +117,7 @@ export type DevActivitySummary = {
   storedScore: number | null;
   recomputedScore: number | null;
   aggregates: ActivityAggregates | null;
-  storedSummaryData: unknown;
+  storedLearningData: unknown;
 };
 
 export async function findDevActivityOwner(
@@ -137,7 +137,7 @@ async function toDevActivitySummary(
     storedScore: stored?.score ?? null,
     recomputedScore: aggregates?.score ?? null,
     aggregates,
-    storedSummaryData: stored?.summaryData ?? null,
+    storedLearningData: stored?.learningData ?? null,
   };
 }
 

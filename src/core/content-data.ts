@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { QuestionFormat } from "../lib/prisma";
+import { QuestionFormat } from "../lib/prisma";
 import { ANSWER_SIDE_BY_FORMAT } from "../lib/constants";
 import type {
   ContentItem,
@@ -17,6 +17,10 @@ const contentItemSchema = z.object({
   hint: z.string().nullable(),
   raw: z.string().nullable(),
   isActive: z.boolean().optional(),
+  avoidFormats: z.array(z.nativeEnum(QuestionFormat)).optional(),
+  reseedFrom: z
+    .object({ activityId: z.string(), contentItemId: z.string() })
+    .optional(),
 });
 
 const contentDataSchema = z.array(contentItemSchema);
@@ -170,4 +174,73 @@ export function mergeContentVariants(
     merged.push(variant);
   }
   return merged;
+}
+
+export type ReseedSource = {
+  activityId: string;
+  contentItemId: string;
+  avoidFormats: QuestionFormat[];
+  item: ContentItem;
+};
+
+function toReseedItem(source: ReseedSource, id: string): ContentItem {
+  const { activityId, contentItemId, avoidFormats, item } = source;
+  return {
+    ...item,
+    id,
+    isActive: true,
+    avoidFormats,
+    reseedFrom: { activityId, contentItemId },
+  };
+}
+
+function interleave(items: ContentItem[], added: ContentItem[]): ContentItem[] {
+  const step = Math.max(1, Math.floor((items.length + added.length) / (added.length + 1)));
+  const result = [...items];
+  added.forEach((item, index) => {
+    result.splice(Math.min(result.length, step * (index + 1)), 0, item);
+  });
+  return result;
+}
+
+// Assunto gerado: re-semeados entram com id novo, espalhados pela rodada (os
+// itens saem em ordem e o pool tem teto, entao no fim nunca chegariam). Termo
+// que ja veio no conteudo gerado nao repete; o gerado perde o excedente.
+export function mixReseedItems(params: {
+  items: ContentItem[];
+  reseed: ReseedSource[];
+  maxItems: number;
+  createId: () => string;
+}): ContentItem[] {
+  const { items, reseed, maxItems, createId } = params;
+  if (reseed.length === 0) return items;
+  const seen = new Set(items.map((item) => toComparable(item.term)));
+  const added: ContentItem[] = [];
+  for (const source of reseed) {
+    const key = toComparable(source.item.term);
+    if (seen.has(key) || added.length >= maxItems) continue;
+    seen.add(key);
+    added.push(toReseedItem(source, createId()));
+  }
+  const kept = items.slice(0, Math.max(0, maxItems - added.length));
+  return interleave(kept, added).map((item, order) => ({ ...item, order }));
+}
+
+// Lista ou material: copia so os itens ativos para um Doc novo, com os
+// re-semeados primeiro, para sairem antes na rodada.
+export function copyItemsWithReseedFirst(
+  items: ContentItem[],
+  reseed: ReseedSource[],
+  createId: () => string,
+): ContentItem[] {
+  const bySourceId = new Map(reseed.map((source) => [source.contentItemId, source]));
+  const active = items.filter(isContentItemActive);
+  const first = active.flatMap((item) => {
+    const source = bySourceId.get(item.id);
+    return source ? [toReseedItem(source, createId())] : [];
+  });
+  const rest = active
+    .filter((item) => !bySourceId.has(item.id))
+    .map((item) => ({ ...item, id: createId() }));
+  return [...first, ...rest].map((item, order) => ({ ...item, order }));
 }

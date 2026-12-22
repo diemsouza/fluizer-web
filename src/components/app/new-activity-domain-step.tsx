@@ -22,6 +22,10 @@ import {
   resolveActivityFeedback,
 } from "./new-activity-outcome";
 import { track } from "@/src/lib/analytics";
+import {
+  NewActivityRecommendation,
+  useActivityRecommendation,
+} from "./new-activity-recommendation";
 
 // Ordem na modal; DOMAINS segue outra ordem (simulador da home).
 const DOMAIN_ORDER: DomainId[] = ["daily_life", "travel", "education", "work"];
@@ -53,12 +57,14 @@ function closeKeyboardOnEnter(
 export function NewActivityDomainStep({
   initialText,
   initialDomain,
+  isActive,
   level,
   onLevelChange,
   onCreated,
 }: {
   initialText: string;
   initialDomain: DomainId | null;
+  isActive: boolean;
   level: Level;
   onLevelChange: (level: Level) => void;
   onCreated: () => void;
@@ -80,6 +86,14 @@ export function NewActivityDomainStep({
   const [isFocusOpen, setIsFocusOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<NewActivityFeedback | null>(null);
+  const [isRecommendedSelected, setIsRecommendedSelected] = useState(false);
+  const recommendation = useActivityRecommendation(isActive);
+  const recommended =
+    recommendation.state.status === "ready"
+      ? recommendation.state.recommendation
+      : null;
+  const isRecommendedChoice =
+    view === "domains" && isRecommendedSelected && recommended !== null;
 
   const situations = activeDomain ? listSituations(activeDomain, level) : [];
   // Marca que sai do filtro ao trocar o nivel deixa de valer.
@@ -95,11 +109,40 @@ export function NewActivityDomainStep({
     : view === "situations"
       ? (situation ?? "")
       : "";
-  const canSubmit = requestText.length > 0 && !isSubmitting;
+  const canSubmit =
+    (requestText.length > 0 || isRecommendedChoice) && !isSubmitting;
 
   function changeView(next: DomainView): void {
     setView(next);
     setFeedback(null);
+  }
+
+  function toggleRecommended(): void {
+    setIsRecommendedSelected((current) => !current);
+    setFeedback(null);
+  }
+
+  // Sugestao que envelheceu ou falhou some sem aviso: fica a lista normal.
+  async function submitRecommended(activityId: string): Promise<void> {
+    setIsSubmitting(true);
+    setFeedback(null);
+    const { ok, body } = await postJson<ActivityOutcomeBody>("/api/app/activities", {
+      source: "suggestion",
+      activityId,
+      purpose: "advance",
+    });
+    setIsSubmitting(false);
+    if (ok) {
+      track("activity_created", { source: "suggestion" });
+      onCreated();
+      return;
+    }
+    if (body.status === "unavailable") {
+      setIsRecommendedSelected(false);
+      recommendation.hide();
+      return;
+    }
+    setFeedback(resolveActivityFeedback(body));
   }
 
   function selectDomain(next: DomainId): void {
@@ -120,6 +163,10 @@ export function NewActivityDomainStep({
 
   async function handleSubmit(): Promise<void> {
     if (!canSubmit) return;
+    if (isRecommendedChoice && recommended) {
+      await submitRecommended(recommended.activityId);
+      return;
+    }
     // Sem objetivo escolhido, o campo livre manda o primeiro como dica; o
     // objetivo extraido do texto prevalece (resolveActivityRequest).
     const domainKey = activeDomain ?? DOMAIN_ORDER[0];
@@ -149,6 +196,13 @@ export function NewActivityDomainStep({
       {view === "domains" && (
         <NewActivityDomainList
           domains={DOMAIN_ORDER}
+          recommendation={
+            <NewActivityRecommendation
+              state={recommendation.state}
+              isSelected={isRecommendedChoice}
+              onSelect={toggleRecommended}
+            />
+          }
           onSelectDomain={selectDomain}
           onSelectOther={() => changeView("custom")}
         />

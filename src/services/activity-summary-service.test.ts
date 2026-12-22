@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.mocked(findActivityAggregateContext).mockResolvedValue(CONTEXT);
   vi.mocked(findQuestionsForAggregates).mockResolvedValue([]);
   vi.mocked(findUserMessagesByActivityIntent).mockResolvedValue([]);
-  tx.activity.findFirst.mockResolvedValue({ summaryData: null });
+  tx.activity.findFirst.mockResolvedValue({ learningData: null });
 });
 
 describe("closeActivityAggregates", () => {
@@ -118,14 +118,14 @@ describe("closeActivityAggregates", () => {
     expect(aggregates?.isPartial).toBe(isPartial);
   });
 
-  it("preserva a chave summary", async () => {
+  it("preserva a chave diagnosis", async () => {
     tx.activity.findFirst.mockResolvedValue({
-      summaryData: { summary: { text: "x" }, aggregates: { version: 0 } },
+      learningData: { diagnosis: { text: "x" }, aggregates: { version: 0 } },
     });
     const aggregates = await closeActivityAggregates("activity_1", "user_1");
     expect(tx.activity.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { summaryData: { summary: { text: "x" }, aggregates } },
+        data: { learningData: { diagnosis: { text: "x" }, aggregates } },
       }),
     );
   });
@@ -170,13 +170,13 @@ describe("resumo da atividade", () => {
     await tryCloseActivityAggregates("activity_1", "user_1");
     expect(generateActivitySummary).not.toHaveBeenCalled();
     tx.activity.findFirst.mockResolvedValue({
-      summaryData: { aggregates: { version: 3 } },
+      learningData: { aggregates: { version: 3 } },
     });
     await runAfterCallback();
     const { data } = tx.activity.updateMany.mock.calls[1][0];
-    expect(data.summaryData).toMatchObject({
+    expect(data.learningData).toMatchObject({
       aggregates: { version: 3 },
-      summary: { model: "cheap-model", confidence: "low" },
+      diagnosis: { model: "cheap-model", confidence: "low" },
     });
   });
 
@@ -210,12 +210,12 @@ describe("resumo da atividade", () => {
   it("closeActivitySummary grava agregado e resumo e devolve o resultado", async () => {
     const closed = await closeActivitySummary("activity_1", "user_1");
     const saved = tx.activity.updateMany.mock.calls.map(
-      ([{ data }]) => data.summaryData,
+      ([{ data }]) => data.learningData,
     );
     expect(closed?.summary?.reviewTerms).toHaveLength(1);
     expect(saved).toEqual([
       { aggregates: closed?.aggregates },
-      { summary: closed?.summary },
+      { diagnosis: closed?.summary },
     ]);
   });
 
@@ -270,7 +270,7 @@ describe("trySaveMilestoneAggregates", () => {
     );
     await trySaveMilestoneAggregates("activity_1", "user_1");
     const { data } = tx.activity.updateMany.mock.calls[0][0];
-    expect(data.summaryData.aggregates).toMatchObject({
+    expect(data.learningData.aggregates).toMatchObject({
       isPartial: true,
       coverage: {
         questionsDelivered: 13,

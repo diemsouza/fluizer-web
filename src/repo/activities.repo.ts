@@ -25,6 +25,7 @@ type CreateActivityData = {
   roundCompleted?: boolean;
   questionCount?: number;
   questionLimit?: number;
+  sourceActivityId?: string | null;
 };
 
 type UpdateActivityData = {
@@ -46,6 +47,7 @@ type UpdateActivityData = {
   questionLimit?: number;
   roundCompleted?: boolean;
   activitySuggestedAt?: Date;
+  suggestionUsedAt?: Date;
   lastQuestionId?: string | null;
   summary?: string | null;
 };
@@ -241,26 +243,27 @@ export async function findActivityAggregateContext(
   });
 }
 
-// Troca so a chave recebida: aggregates, summary e suggestion sao escritas em
+// Troca so a chave recebida: aggregates, diagnosis e suggestion sao escritas em
 // momentos diferentes e uma nunca apaga a outra.
-async function mergeSummaryData(
+async function mergeLearningData(
   id: string,
   userId: string,
   patch:
     | { aggregates: ActivityAggregates }
-    | { summary: ActivitySummary }
+    | { diagnosis: ActivitySummary }
     | { suggestion: ActivitySuggestion },
+  extra: Prisma.ActivityUpdateManyMutationInput = {},
 ): Promise<void> {
   await runSerializable(async (tx) => {
     const activity = await tx.activity.findFirst({
       where: { id, userId, deletedAt: null },
-      select: { summaryData: true },
+      select: { learningData: true },
     });
     if (!activity) return;
-    const current = (activity.summaryData as Prisma.JsonObject | null) ?? {};
+    const current = (activity.learningData as Prisma.JsonObject | null) ?? {};
     await tx.activity.updateMany({
       where: { id, userId, deletedAt: null },
-      data: { summaryData: { ...current, ...patch } },
+      data: { ...extra, learningData: { ...current, ...patch } },
     });
   });
 }
@@ -270,7 +273,7 @@ export async function saveActivityAggregates(
   userId: string,
   aggregates: ActivityAggregates,
 ): Promise<void> {
-  await mergeSummaryData(id, userId, { aggregates });
+  await mergeLearningData(id, userId, { aggregates });
 }
 
 export async function saveActivitySummary(
@@ -278,7 +281,7 @@ export async function saveActivitySummary(
   userId: string,
   summary: ActivitySummary,
 ): Promise<void> {
-  await mergeSummaryData(id, userId, { summary });
+  await mergeLearningData(id, userId, { diagnosis: summary });
 }
 
 export async function saveActivitySuggestion(
@@ -286,7 +289,7 @@ export async function saveActivitySuggestion(
   userId: string,
   suggestion: ActivitySuggestion,
 ): Promise<void> {
-  await mergeSummaryData(id, userId, { suggestion });
+  await mergeLearningData(id, userId, { suggestion }, { suggestionReadyAt: new Date() });
 }
 
 const SUGGESTION_CONTEXT_SELECT = {
@@ -294,8 +297,8 @@ const SUGGESTION_CONTEXT_SELECT = {
   docId: true,
   createdAt: true,
   userLevel: true,
-  summaryData: true,
-  doc: { select: { source: true, metadata: true, contentData: true } },
+  learningData: true,
+  doc: { select: { source: true, title: true, metadata: true, contentData: true } },
 } satisfies Prisma.ActivitySelect;
 
 export async function findActivitySuggestionContext(
@@ -307,6 +310,43 @@ export async function findActivitySuggestionContext(
   return prisma.activity.findFirst({
     where: { id, userId, deletedAt: null },
     select: SUGGESTION_CONTEXT_SELECT,
+  });
+}
+
+export async function findLatestActivityId(userId: string): Promise<string | null> {
+  const activity = await prisma.activity.findFirst({
+    where: { userId, deletedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  return activity?.id ?? null;
+}
+
+// A mais recente com sugestao gravada e ainda nao usada: quem criou uma atividade
+// antes de a nova ter sugestao propria segue vendo a da anterior.
+export async function findLatestUnusedSuggestionActivityId(
+  userId: string,
+): Promise<string | null> {
+  const activity = await prisma.activity.findFirst({
+    where: {
+      userId,
+      deletedAt: null,
+      suggestionReadyAt: { not: null },
+      suggestionUsedAt: null,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  return activity?.id ?? null;
+}
+
+export async function markActivitySuggestionUsed(
+  id: string,
+  userId: string,
+): Promise<void> {
+  await prisma.activity.updateMany({
+    where: { id, userId, deletedAt: null, suggestionUsedAt: null },
+    data: { suggestionUsedAt: new Date() },
   });
 }
 
@@ -322,21 +362,21 @@ export async function findActivityTopicHistory(
   });
 }
 
-export async function findPreviousActivitySummaryData(
+export async function findPreviousActivityLearningData(
   userId: string,
   before: Date,
   take: number,
-): Promise<{ id: string; summaryData: Prisma.JsonValue }[]> {
+): Promise<{ id: string; learningData: Prisma.JsonValue }[]> {
   return prisma.activity.findMany({
     where: {
       userId,
       deletedAt: null,
       createdAt: { lt: before },
-      summaryData: { not: Prisma.DbNull },
+      learningData: { not: Prisma.DbNull },
     },
     orderBy: { createdAt: "desc" },
     take,
-    select: { id: true, summaryData: true },
+    select: { id: true, learningData: true },
   });
 }
 
@@ -352,10 +392,10 @@ export async function findActivityOwnerId(id: string): Promise<string | null> {
 export async function findActivitySummaryState(
   id: string,
   userId: string,
-): Promise<{ score: number; summaryData: Prisma.JsonValue } | null> {
+): Promise<{ score: number; learningData: Prisma.JsonValue } | null> {
   return prisma.activity.findFirst({
     where: { id, userId, deletedAt: null },
-    select: { score: true, summaryData: true },
+    select: { score: true, learningData: true },
   });
 }
 
@@ -489,7 +529,7 @@ const ACTIVITY_DUMP_INCLUDE = {
 
 export type ActivityDump = Prisma.ActivityGetPayload<{
   include: typeof ACTIVITY_DUMP_INCLUDE;
-  omit: { summaryData: true };
+  omit: { learningData: true };
 }>;
 
 export async function findLastActivityDump(

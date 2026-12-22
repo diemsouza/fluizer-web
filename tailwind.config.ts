@@ -99,6 +99,9 @@ export default {
         "chat-option-number": "var(--chat-option-number)",
         "chat-word-piece": "var(--chat-word-piece)",
         "chat-word-field": "var(--chat-word-field)",
+        // Opcao "Recomendado" da modal: o espaco reservado durante a geracao tem
+        // a altura do card pronto, para a lista nao pular.
+        recommendation: "80px",
       },
       width: {
         "control-mini": "32px",
@@ -172,6 +175,7 @@ export default {
         "screen-dvh": "100dvh",
         touch: "44px",
         "composer-field": "var(--composer-field)",
+        recommendation: "80px",
       },
     },
   },

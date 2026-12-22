@@ -31,6 +31,7 @@ import { PentagonSeries } from "../core/pentagon-chart";
 import { buildGaugeChartImage, buildPentagonChartImage } from "./chart-service";
 import {
   formatActivitySuggestion,
+  type ActivitySuggestionCard,
   formatPreviousActivitySummary,
   formatResumeInvitation,
   formatResumeSuccess,
@@ -53,6 +54,7 @@ import {
 import { MessageChannel } from "../types/message-channel";
 import { sendAndSaveMessage, waitBeforeSend } from "./message-sender-service";
 import { tryCloseActivityAggregates } from "./activity-summary-service";
+import { resolveFeedbackOffer } from "./activity-suggestion-service";
 
 export async function archiveOrCancelActivity(
   activity: Activity,
@@ -445,39 +447,49 @@ export async function buildRoundCompletedSummary(
   }
 }
 
-export async function isActivitySuggestionEligible(
-  activityId: string,
-): Promise<boolean> {
-  const questions = await findQuestionScoresByActivity(activityId);
+type SuggestionGate = { isReviewComplete: boolean; mean: number };
 
+// Segunda rodada completa: toda pergunta existente revista (nao questionLimit:
+// material curto pode esgotar antes do limite).
+async function readSuggestionGate(activityId: string): Promise<SuggestionGate | null> {
+  const questions = await findQuestionScoresByActivity(activityId);
   if (questions.length === 0) {
     console.log(
       `[isActivitySuggestionEligible] activityId=${activityId} questions=0 eligible=false reason=no_questions`,
     );
-    return false;
+    return null;
   }
-
   const mean = computeActivityScore(questions.map((q) => q.score));
-  const hasReachedScore = mean >= ACTIVITY_ELIGIBLE_SCORE;
-  // Sobre as perguntas existentes, nao questionLimit: material curto pode
-  // esgotar antes do limite.
   const reviewed = questions.filter((q) => q.reviewedAt !== null).length;
-  const eligible = hasReachedScore && reviewed === questions.length;
-  const reason = eligible
-    ? "eligible"
-    : hasReachedScore
-      ? "review_incomplete"
-      : "below_threshold";
-
+  const isReviewComplete = reviewed === questions.length;
   await updateActivityScore(activityId, mean);
-
   console.log(
     `[isActivitySuggestionEligible] activityId=${activityId} ` +
       `questions=${questions.length} reviewed=${reviewed} mean_score=${mean.toFixed(2)}/${ACTIVITY_ELIGIBLE_SCORE} ` +
-      `eligible=${eligible} reason=${reason}`,
+      `review_complete=${isReviewComplete}`,
   );
+  return { isReviewComplete, mean };
+}
 
-  return eligible;
+export async function isActivitySuggestionEligible(
+  activityId: string,
+): Promise<boolean> {
+  const gate = await readSuggestionGate(activityId);
+  return !!gate && gate.isReviewComplete && gate.mean >= ACTIVITY_ELIGIBLE_SCORE;
+}
+
+// A partir do corte o card avanca; abaixo dele reforca, e sem base para
+// reforcar nao sai card. O 7 decide se o produto sugere avancar.
+async function resolveSuggestionCard(
+  activityId: string,
+  userId: string,
+  mean: number,
+): Promise<ActivitySuggestionCard | null> {
+  const offer = await resolveFeedbackOffer(activityId, userId, mean);
+  const isMastered = mean >= ACTIVITY_ELIGIBLE_SCORE;
+  if (!offer) return isMastered ? { variant: "plain" } : null;
+  if (offer.purpose === "reinforce") return { variant: "reinforce", activityId };
+  return { variant: "advance", activityId, isMastered, reasonKey: offer.reasonKey };
 }
 
 // O ponto de escuta e do audio atual da pergunta: o dela ou, sem ele, o do
@@ -535,8 +547,10 @@ export async function maybeSendActivitySuggestion(
   if (!activity.roundCompleted) return;
   if (activity.activitySuggestedAt !== null) return;
 
-  const eligible = await isActivitySuggestionEligible(activity.id);
-  if (!eligible) return;
+  const gate = await readSuggestionGate(activity.id);
+  if (!gate?.isReviewComplete) return;
+  const card = await resolveSuggestionCard(activity.id, userId, gate.mean);
+  if (!card) return;
 
   await waitBeforeSend(
     channel,
@@ -544,7 +558,7 @@ export async function maybeSendActivitySuggestion(
     AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
     { replyToMessageId },
   );
-  const message = formatActivitySuggestion({ isIntensiveMode });
+  const message = formatActivitySuggestion({ isIntensiveMode, card });
   await sendAndSaveMessage({
     channel,
     userId,
