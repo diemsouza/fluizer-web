@@ -21,6 +21,9 @@ vi.mock("./message-sender-service", () => ({
 vi.mock("./activity-summary-service", () => ({
   tryCloseActivityAggregates: vi.fn(),
 }));
+vi.mock("./activity-suggestion-service", () => ({
+  resolveFeedbackOffer: vi.fn(),
+}));
 
 import { updateActivity, updateActivityScore } from "../repo/activities.repo";
 import {
@@ -29,6 +32,7 @@ import {
 } from "../repo/questions.repo";
 import { sendAndSaveMessage } from "./message-sender-service";
 import { tryCloseActivityAggregates } from "./activity-summary-service";
+import { resolveFeedbackOffer } from "./activity-suggestion-service";
 import {
   archiveOrCancelActivity,
   isActivitySuggestionEligible,
@@ -89,6 +93,7 @@ function mockScoresWithPendingReview(...scores: number[]): void {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.mocked(resolveFeedbackOffer).mockResolvedValue(null);
 });
 
 describe("archiveOrCancelActivity", () => {
@@ -240,6 +245,50 @@ describe("maybeSendActivitySuggestion", () => {
       "user_1",
       expect.objectContaining({ activitySuggestedAt: expect.any(Date) }),
     );
+  });
+
+  async function sendEligible(...scores: number[]): Promise<void> {
+    mockScores(...scores);
+    await maybeSendActivitySuggestion({
+      activity: buildActivity(),
+      userId: "user_1",
+      isLastAnswerCorrect: true,
+      isIntensiveMode: false,
+      channel: fakeChannel,
+      today: new Date(),
+    });
+  }
+
+  function sentButtonIds(): string[] {
+    const { message } = vi.mocked(sendAndSaveMessage).mock.calls[0][0];
+    return (message.interactive?.buttons ?? []).map((button) => button.id);
+  }
+
+  it("oferta de avanco poe o botao da sugestao antes dos de sempre", async () => {
+    vi.mocked(resolveFeedbackOffer).mockResolvedValue({
+      purpose: "advance",
+      reasonKey: null,
+    });
+    await sendEligible(7, 8);
+    expect(resolveFeedbackOffer).toHaveBeenCalledWith("activity_1", "user_1", 7.5);
+    expect(sentButtonIds()).toEqual([
+      "suggestion_advance:activity_1",
+      "new_activity_suggestion",
+      "practice_now",
+    ]);
+  });
+
+  it("abaixo do corte com reforco oferecido manda o card de reforco", async () => {
+    vi.mocked(resolveFeedbackOffer).mockResolvedValue({
+      purpose: "reinforce",
+      reasonKey: "reinforce_same_topic",
+    });
+    await sendEligible(6);
+    expect(sentButtonIds()).toEqual([
+      "suggestion_reinforce:activity_1",
+      "new_activity_suggestion",
+      "practice_now",
+    ]);
   });
 });
 
