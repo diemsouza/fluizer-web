@@ -29,7 +29,6 @@ import {
 } from "../core/activity-suggestion";
 import { countActiveContentItems, parseContentData } from "../core/content-data";
 import {
-  resolveGenericReason,
   resolveSuggestionReason,
   type SuggestionReasonKey,
 } from "../core/suggestion-reason";
@@ -345,15 +344,22 @@ export type ActivityRecommendation = {
   reasonKey: SuggestionReasonKey | null;
 };
 
+function readSuggestionTitle(
+  ctx: SuggestionContext,
+  suggestion: ActivitySuggestion,
+): string | null {
+  const title = suggestion.kind === "topic" ? suggestion.subtopic : ctx.doc.title;
+  return title?.trim() ? title : null;
+}
+
 function toRecommendation(
   ctx: SuggestionContext,
   suggestion: ActivitySuggestion,
   data: StoredLearningData,
 ): ActivityRecommendation {
-  const title = suggestion.kind === "topic" ? suggestion.subtopic : (ctx.doc.title ?? "");
   return {
     activityId: ctx.id,
-    title,
+    title: readSuggestionTitle(ctx, suggestion) ?? "",
     reasonKey: resolveSuggestionReason(suggestion, data.diagnosis ?? null),
   };
 }
@@ -437,7 +443,8 @@ export async function resolveSuggestionForUse(
 
 export type FeedbackOffer = {
   purpose: SuggestionPurpose;
-  reasonKey: SuggestionReasonKey | null;
+  // So da sugestao ja gravada: o card nunca chama o modelo para mostrar titulo.
+  title: string | null;
 };
 
 type OfferState = {
@@ -448,16 +455,12 @@ type OfferState = {
   history: SuggestionHistoryEntry[];
 };
 
-function readGenericReason(state: OfferState): {
-  reasonKey: SuggestionReasonKey | null;
-  hasCandidates: boolean;
-} {
+function hasReinforceCandidates(state: OfferState): boolean {
   const { ctx, evidence, unreviewed, history } = state;
   if (ctx.doc.source !== "generated") {
     const items = parseContentData(ctx.doc.contentData) ?? [];
     const cap = resolveReseedCap(countActiveContentItems(items));
-    const hasCandidates = cap > 0 && buildReseedCandidates([evidence], unreviewed).length > 0;
-    return { hasCandidates, reasonKey: resolveGenericReason({ kind: "source", hasCandidates, mustChangeTopic: false }) };
+    return cap > 0 && buildReseedCandidates([evidence], unreviewed).length > 0;
   }
   const context = buildTopicSuggestionContext({
     current: ctx.doc.metadata as GeneratedDocMetadata,
@@ -466,20 +469,22 @@ function readGenericReason(state: OfferState): {
     unreviewed,
     nextItemCount: MAX_ACTIVITY_QUESTIONS,
   });
-  if (typeof context === "string") return { reasonKey: null, hasCandidates: false };
-  const hasCandidates = context.reseedCap > 0 && context.candidates.length > 0;
-  const mustChangeTopic = context.isTopicChangeRequired;
-  return { hasCandidates, reasonKey: resolveGenericReason({ kind: "topic", hasCandidates, mustChangeTopic }) };
+  if (typeof context === "string") return false;
+  return context.reseedCap > 0 && context.candidates.length > 0;
 }
 
-function resolveAdvanceReason(state: OfferState): SuggestionReasonKey | null {
-  const stored = isSuggestionCurrent(state.data) ? readUsableSuggestion(state.data) : null;
-  if (stored) return resolveSuggestionReason(stored, state.data.diagnosis ?? null);
-  return readGenericReason(state).reasonKey;
+function readCurrentSuggestion(state: OfferState): ActivitySuggestion | null {
+  return isSuggestionCurrent(state.data) ? readUsableSuggestion(state.data) : null;
+}
+
+function readOfferTitle(state: OfferState, purpose: SuggestionPurpose): string | null {
+  const stored = readCurrentSuggestion(state);
+  if (!stored || stored.purpose !== purpose) return null;
+  return readSuggestionTitle(state.ctx, stored);
 }
 
 function isReinforceOffered(state: OfferState): boolean {
-  if (!readGenericReason(state).hasCandidates) return false;
+  if (!hasReinforceCandidates(state)) return false;
   if (state.ctx.doc.source !== "generated") return true;
   return isReinforceAllowed(state.history, state.ctx.doc.metadata as GeneratedDocMetadata);
 }
@@ -509,9 +514,9 @@ export async function resolveFeedbackOffer(
     const state = await loadOfferState(activityId, userId);
     if (!state) return null;
     if (mean < ACTIVITY_ELIGIBLE_SCORE && isReinforceOffered(state)) {
-      return { purpose: "reinforce", reasonKey: "reinforce_same_topic" };
+      return { purpose: "reinforce", title: readOfferTitle(state, "reinforce") };
     }
-    return { purpose: "advance", reasonKey: resolveAdvanceReason(state) };
+    return { purpose: "advance", title: readOfferTitle(state, "advance") };
   } catch (err) {
     console.error("[resolveFeedbackOffer] failed", { activityId, err });
     return null;

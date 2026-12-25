@@ -32,10 +32,12 @@ export function PracticeActionsRow({
   onContinue,
   onOpenDoubt,
   isRatingVisible,
+  isContinueSecondary,
 }: {
   onContinue: () => void;
   onOpenDoubt: () => void;
   isRatingVisible: boolean;
+  isContinueSecondary: boolean;
 }) {
   const t = useTranslations("app.practice_actions");
   const tErrors = useTranslations("app.errors");
@@ -60,7 +62,11 @@ export function PracticeActionsRow({
         className="flex min-w-fit max-w-full items-center gap-2"
         style={{ width: cardWidth }}
       >
-        <Button size="compact" onClick={handleContinue}>
+        <Button
+          size="compact"
+          variant={isContinueSecondary ? "secondary" : "default"}
+          onClick={handleContinue}
+        >
           {t("continue")}
         </Button>
         {isRatingVisible && <QuestionRatingControls />}

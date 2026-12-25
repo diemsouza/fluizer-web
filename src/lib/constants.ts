@@ -157,6 +157,7 @@ export const INTENSIVE_UNTIL_MIN = 15;
 // a pergunta chegando sozinha depois do feedback. Pode ser removida no futuro.
 // Ao voltar para true, rever os pontos que citam esta constante:
 // - message-service.ts: parada depois do feedback e pausas antes dela
+// - message-service.ts: aviso formatIntensiveModeActivated no /praticar
 // - formatters.ts: formatGuideAfterFirstFeedback volta a citar Praticar
 // - practice-pill.ts: canContinue fica sempre false, so os icones aparecem
 // - limits.ts: canPracticeToday volta a aplicar o teto INTENSIVE_LIMIT
@@ -315,8 +316,6 @@ export const ANSWER_EMOJI = {
   partial: "⚠️",
   wrong: "❌",
 } as const;
-
-export const ACTIVITY_SUGGESTION_EMOJI = "🔄";
 
 export const MAX_RETRY_ATTEMPTS = 3;
 export const RETRY_DELAY_MS = 1000;

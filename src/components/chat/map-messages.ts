@@ -138,6 +138,7 @@ function toMessage(
     ...message,
     isStudy,
     isQuestion,
+    isSuggestionCard: row.intent === "activity_suggestion",
     questionRating,
     ...questionPresentation,
     ...(isStudy && hasAudioNext(row.metadata) && { hasAudioNext: true }),
@@ -208,6 +209,7 @@ function buildMessage(
       imageHeight: staticImage.height,
       caption: row.content,
       externalId: row.externalId ?? undefined,
+      interactive,
     };
   }
 

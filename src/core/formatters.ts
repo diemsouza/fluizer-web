@@ -1,6 +1,5 @@
 import { ActivityStatus, Level, PlanCode, QuestionFormat } from "../lib/prisma";
 import {
-  ACTIVITY_SUGGESTION_EMOJI,
   ANSWER_EMOJI,
   AUDIO_QUESTION_FORMATS,
   CREATE_ACTIVITY_BUTTON_ID,
@@ -28,14 +27,13 @@ import type {
 import type { GeneratedDocMetadata } from "../types/domain";
 import type { EngagementReminder } from "./engagement-reminder";
 import { buildActivityReadyText } from "./activity-ready";
-import type { ProgressImageMilestone } from "./activity-progress";
+import type { HalfMilestone } from "./activity-progress";
 import type { AnswerLanguage } from "./answer-language";
 import { isDomainId } from "./activity-request";
 import { isTermInAnswer } from "./eval-tip";
 import { ACTIVITY_ELIGIBLE_SCORE } from "../lib/activity-score";
 import { createTranslator } from "next-intl";
 import { buildSuggestionButtonId } from "./suggestion-button";
-import type { SuggestionReasonKey } from "./suggestion-reason";
 import ptMessages from "../locales/pt.json";
 
 // Envio roda fora do contexto de request (after, fila), sem next-intl.
@@ -396,7 +394,7 @@ export function formatReviewUpToDate(): FormattedMessage {
 }
 
 export function formatProgressMilestone(params: {
-  milestone: ProgressImageMilestone;
+  milestone: HalfMilestone;
   answered: number;
   total: number;
 }): FormattedMessage {
@@ -556,77 +554,61 @@ function formatAnswerBreakdown(
 
 export type ActivitySuggestionCard =
   | { variant: "plain" }
-  // reasonKey null: sem linha que o modelo nao possa desmentir.
-  | { variant: "advance"; activityId: string; isMastered: boolean; reasonKey: SuggestionReasonKey | null }
-  | { variant: "reinforce"; activityId: string };
+  | { variant: "advance"; activityId: string; isMastered: boolean; title: string | null }
+  | { variant: "reinforce"; activityId: string; title: string | null };
 
-const SUGGESTION_REASON_COPY = ptMessages.app.suggestion_reason;
 const SUGGESTION_CARD_COPY = ptMessages.app.suggestion_card;
-const SUGGESTION_TITLE = `${ACTIVITY_SUGGESTION_EMOJI} *Sugestão de nova atividade*`;
+const NEW_ACTIVITY_SUGGESTION_BUTTON_ID = "new_activity_suggestion";
 
-function buildSuggestionLead(card: ActivitySuggestionCard): string {
-  if (card.variant === "reinforce") return SUGGESTION_CARD_COPY.reinforce_lead;
-  if (card.variant === "plain" || card.isMastered) {
-    const mastered = SUGGESTION_CARD_COPY.mastered_lead;
-    if (card.variant === "plain" || !card.reasonKey) return mastered;
-    return `${mastered}\n\n${SUGGESTION_REASON_COPY[card.reasonKey]}`;
-  }
-  return card.reasonKey
-    ? SUGGESTION_REASON_COPY[card.reasonKey]
-    : SUGGESTION_CARD_COPY.advance_lead;
+const tSuggestionCard = createTranslator({
+  locale: "pt",
+  messages: ptMessages,
+  namespace: "app.suggestion_card",
+});
+
+function buildSuggestionHeadline(card: ActivitySuggestionCard): string {
+  if (card.variant === "reinforce") return SUGGESTION_CARD_COPY.reinforce_headline;
+  if (card.variant === "advance" && card.isMastered) return SUGGESTION_CARD_COPY.mastered_headline;
+  return SUGGESTION_CARD_COPY.plain_headline;
 }
 
-function buildSuggestionButtons(
-  card: ActivitySuggestionCard,
-  isIntensiveMode: boolean,
-): FormattedMessageButton[] {
-  const buttons: FormattedMessageButton[] = [];
-  if (card.variant !== "plain") {
-    buttons.push({
-      id: buildSuggestionButtonId(card.variant, card.activityId),
-      label: SUGGESTION_CARD_COPY.buttons[card.variant],
-      type: "reply",
-    });
+function buildSuggestionLine(card: ActivitySuggestionCard): string {
+  if (card.variant === "plain") return SUGGESTION_CARD_COPY.plain_line;
+  const { title } = card;
+  if (card.variant === "reinforce") {
+    return title
+      ? tSuggestionCard("reinforce_line_titled", { title })
+      : SUGGESTION_CARD_COPY.reinforce_line;
   }
-  buttons.push({ id: "new_activity_suggestion", label: "Nova atividade" });
-  if (!isIntensiveMode)
-    buttons.push({ id: "practice_now", label: "Continuar", type: "reply" });
-  return buttons;
+  return title
+    ? tSuggestionCard("advance_line_titled", { title })
+    : SUGGESTION_CARD_COPY.advance_line;
 }
 
-// Saida ao lado sempre: o botao da sugestao nunca e o unico caminho.
-function buildSuggestionClosing(
-  card: ActivitySuggestionCard,
-  isIntensiveMode: boolean,
-  newActivity: string,
-): string {
-  const closing = isIntensiveMode
-    ? "ou apenas aguarde a próxima pergunta."
-    : "ou continue praticando.";
+// Sem sugestao o unico caminho e a modal: o "Comecar" abre ela, sem link ao lado.
+function buildSuggestionButtons(card: ActivitySuggestionCard): FormattedMessageButton[] {
+  const start = SUGGESTION_CARD_COPY.buttons.start;
   if (card.variant === "plain") {
-    return `Use ${newActivity}, envie um material novo, ${closing}`;
+    return [{ id: NEW_ACTIVITY_SUGGESTION_BUTTON_ID, label: start }];
   }
-  const label = SUGGESTION_CARD_COPY.buttons[card.variant];
-  return `Toque em *${label}*, em ${newActivity} para escolher outra, ${closing}`;
+  return [
+    { id: buildSuggestionButtonId(card.variant, card.activityId), label: start, type: "reply" },
+    { id: NEW_ACTIVITY_SUGGESTION_BUTTON_ID, label: SUGGESTION_CARD_COPY.buttons.choose_other },
+  ];
 }
 
-export function formatActivitySuggestion({
-  isIntensiveMode,
-  card = { variant: "plain" },
-}: {
-  isIntensiveMode: boolean;
-  card?: ActivitySuggestionCard;
-}): FormattedMessage {
-  const lead = buildSuggestionLead(card);
-  const textClosing = buildSuggestionClosing(card, isIntensiveMode, formatCommand("new_activity"));
-  const bodyClosing = buildSuggestionClosing(card, isIntensiveMode, "*Nova atividade*");
-  const join = (closing: string): string =>
-    card.variant === "plain" ? `${lead} ${closing}` : `${lead}\n\n${closing}`;
+export function formatActivitySuggestion(
+  card: ActivitySuggestionCard = { variant: "plain" },
+): FormattedMessage {
+  const body = `*${buildSuggestionHeadline(card)}*\n\n${buildSuggestionLine(card)}`;
+  const hint = tSuggestionCard("text_hint", { command: formatCommand("new_activity") });
   return {
-    text: [SUGGESTION_TITLE, "", join(textClosing)].join("\n"),
+    text: `${body}\n\n${hint}`,
+    progressMilestone: "activity_suggestion",
     interactive: {
-      body: [SUGGESTION_TITLE, "", join(bodyClosing)].join("\n"),
-      buttons: buildSuggestionButtons(card, isIntensiveMode),
+      body,
+      buttons: buildSuggestionButtons(card),
+      isCallToAction: true,
     },
   };
 }

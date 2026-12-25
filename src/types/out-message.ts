@@ -48,5 +48,8 @@ export type FormattedMessage = {
     // avaliacao junto com disabled.
     isWordOrder?: boolean;
     orderedIds?: string[];
+    // Primeiro botao em destaque e os demais como link discreto. So a web le;
+    // o WhatsApp manda os botoes de resposta de sempre.
+    isCallToAction?: boolean;
   };
 };

@@ -488,8 +488,9 @@ async function resolveSuggestionCard(
   const offer = await resolveFeedbackOffer(activityId, userId, mean);
   const isMastered = mean >= ACTIVITY_ELIGIBLE_SCORE;
   if (!offer) return isMastered ? { variant: "plain" } : null;
-  if (offer.purpose === "reinforce") return { variant: "reinforce", activityId };
-  return { variant: "advance", activityId, isMastered, reasonKey: offer.reasonKey };
+  const { title } = offer;
+  if (offer.purpose === "reinforce") return { variant: "reinforce", activityId, title };
+  return { variant: "advance", activityId, isMastered, title };
 }
 
 // O ponto de escuta e do audio atual da pergunta: o dela ou, sem ele, o do
@@ -525,7 +526,6 @@ type MaybeSendActivitySuggestionParams = {
   activity: Activity;
   userId: string;
   isLastAnswerCorrect: boolean;
-  isIntensiveMode: boolean;
   channel: MessageChannel;
   today: Date;
   replyToMessageId?: string;
@@ -538,7 +538,6 @@ export async function maybeSendActivitySuggestion(
     activity,
     userId,
     isLastAnswerCorrect,
-    isIntensiveMode,
     channel,
     today,
     replyToMessageId,
@@ -558,7 +557,7 @@ export async function maybeSendActivitySuggestion(
     AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
     { replyToMessageId },
   );
-  const message = formatActivitySuggestion({ isIntensiveMode, card });
+  const message = formatActivitySuggestion(card);
   await sendAndSaveMessage({
     channel,
     userId,

@@ -16,7 +16,10 @@ import type {
 } from "@/src/components/chat/types";
 import { resolveCommand } from "@/src/lib/commands";
 import { getJson, postForm, postJson } from "@/src/lib/api-client";
-import { useRealtimeMessages } from "@/src/hooks/use-realtime-messages";
+import {
+  useRealtimeMessages,
+  type MessageChangeEvent,
+} from "@/src/hooks/use-realtime-messages";
 import { useIsMobile } from "@/src/hooks/use-is-mobile";
 import { setupAudioUnlock } from "@/src/lib/audio-unlock";
 import { findThreadEndIds } from "@/src/core/doubt";
@@ -450,6 +453,7 @@ export function LiveThreadClient({
 
   const handleRealtimeEvent = (
     record: Record<string, unknown> | undefined,
+    event: MessageChangeEvent,
   ): void => {
     lastRealtimeEventAtRef.current = Date.now();
     if (!record) {
@@ -468,7 +472,7 @@ export function LiveThreadClient({
           next[idx] = mergeServerMessage(next[idx], mapped);
           return next;
         }
-        return [...prev, mapped];
+        return event === "UPDATE" ? prev : [...prev, mapped];
       });
       // O servidor grava o estado da lista de opcoes antes de salvar a
       // mensagem do usuario: a partir daqui o refresh ja traz o estado final.
@@ -487,6 +491,9 @@ export function LiveThreadClient({
       );
       return;
     }
+    // UPDATE de mensagem fora da memoria e de outro dia (ex.: reopenQuestion
+    // liga o snapshotId ao voto antigo): entra so quando carregar as antigas.
+    if (event === "UPDATE") return;
 
     // Atividade nova e criada de forma assincrona (after() da criacao, onboarding):
     // o sidebar vem do server layout e so atualiza com refresh.
@@ -910,6 +917,7 @@ export function LiveThreadClient({
             onContinue={handleContinue}
             onOpenDoubt={handleOpenDoubt}
             isRatingVisible={isRatingBesideContinue}
+            isContinueSecondary={Boolean(visibleMessages.at(-1)?.isSuggestionCard)}
           />
         ) : null
       }

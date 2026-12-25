@@ -156,7 +156,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity: buildActivity(),
       userId: "user_1",
       isLastAnswerCorrect: false,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -168,7 +167,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity: buildActivity({ roundCompleted: false }),
       userId: "user_1",
       isLastAnswerCorrect: true,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -180,7 +178,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity: buildActivity({ activitySuggestedAt: new Date() }),
       userId: "user_1",
       isLastAnswerCorrect: true,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -193,7 +190,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity: buildActivity(),
       userId: "user_1",
       isLastAnswerCorrect: true,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -207,7 +203,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity: buildActivity(),
       userId: "user_1",
       isLastAnswerCorrect: true,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -222,7 +217,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity,
       userId: "user_1",
       isLastAnswerCorrect: true,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -232,10 +226,7 @@ describe("maybeSendActivitySuggestion", () => {
         intent: "activity_suggestion",
         message: expect.objectContaining({
           interactive: expect.objectContaining({
-            buttons: [
-              { id: "new_activity_suggestion", label: "Nova atividade" },
-              { id: "practice_now", label: "Continuar", type: "reply" },
-            ],
+            buttons: [{ id: "new_activity_suggestion", label: "Começar" }],
           }),
         }),
       }),
@@ -253,7 +244,6 @@ describe("maybeSendActivitySuggestion", () => {
       activity: buildActivity(),
       userId: "user_1",
       isLastAnswerCorrect: true,
-      isIntensiveMode: false,
       channel: fakeChannel,
       today: new Date(),
     });
@@ -264,30 +254,28 @@ describe("maybeSendActivitySuggestion", () => {
     return (message.interactive?.buttons ?? []).map((button) => button.id);
   }
 
-  it("oferta de avanco poe o botao da sugestao antes dos de sempre", async () => {
+  it("oferta de avanco poe o botao da sugestao antes do Escolher outra", async () => {
     vi.mocked(resolveFeedbackOffer).mockResolvedValue({
       purpose: "advance",
-      reasonKey: null,
+      title: null,
     });
     await sendEligible(7, 8);
     expect(resolveFeedbackOffer).toHaveBeenCalledWith("activity_1", "user_1", 7.5);
     expect(sentButtonIds()).toEqual([
       "suggestion_advance:activity_1",
       "new_activity_suggestion",
-      "practice_now",
     ]);
   });
 
   it("abaixo do corte com reforco oferecido manda o card de reforco", async () => {
     vi.mocked(resolveFeedbackOffer).mockResolvedValue({
       purpose: "reinforce",
-      reasonKey: "reinforce_same_topic",
+      title: null,
     });
     await sendEligible(6);
     expect(sentButtonIds()).toEqual([
       "suggestion_reinforce:activity_1",
       "new_activity_suggestion",
-      "practice_now",
     ]);
   });
 });

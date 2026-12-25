@@ -73,6 +73,9 @@ export const COMMANDS: Command[] = [
       "mudar de atividade",
       "criar atividade",
       "criar nova atividade",
+      // Botoes do card de sugestao: o toque envia "/" + rotulo.
+      "escolher outra",
+      "começar",
     ],
     description: "Cria uma atividade com tema escolhido por você",
   },

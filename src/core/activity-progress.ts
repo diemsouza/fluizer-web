@@ -6,16 +6,19 @@ export const PROGRESS_IMAGE_HEIGHT = 640;
 export const PROGRESS_IMAGE_MILESTONES = [
   "first_round_half",
   "review_half",
+  "activity_suggestion",
 ] as const;
 
 export type ProgressImageMilestone = (typeof PROGRESS_IMAGE_MILESTONES)[number];
+// So as metades viram aviso de progresso; a imagem da sugestao vai no card dela.
+export type HalfMilestone = Exclude<ProgressImageMilestone, "activity_suggestion">;
 export type ProgressRound = "first_round" | "review";
 
 export function resolveHalfMilestone(params: {
   round: ProgressRound;
   answered: number;
   total: number;
-}): ProgressImageMilestone | null {
+}): HalfMilestone | null {
   const { round, answered, total } = params;
   if (total <= PROGRESS_HALF_MIN_TOTAL) return null;
   // O contador sobe de 1 em 1 so na ocorrencia base: a igualdade acontece uma

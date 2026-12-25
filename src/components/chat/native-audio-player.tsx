@@ -43,6 +43,39 @@ let activeStopper: (() => void) | null = null;
 let playingCount = 0;
 let decodeQueue: Promise<void> = Promise.resolve();
 
+// TODO: diagnostico temporario do audio que para no iOS depois de rolar o
+// historico. Remover antes do commit, com os logs [audio-debug].
+const AUDIO_DEBUG_NO_DECODE_KEY = "fz_audio_debug_no_decode";
+let debugDecodeCount = 0;
+
+function isDecodeDisabledForDebug(): boolean {
+  return window.localStorage.getItem(AUDIO_DEBUG_NO_DECODE_KEY) === "1";
+}
+
+function countLoadedAudios(): number {
+  return Array.from(document.querySelectorAll("audio")).filter(
+    (audio) => audio.readyState > 0,
+  ).length;
+}
+
+function describeAudio(audio: HTMLAudioElement | null): Record<string, unknown> {
+  return {
+    code: audio?.error?.code,
+    message: audio?.error?.message,
+    networkState: audio?.networkState,
+    readyState: audio?.readyState,
+    host: audio?.currentSrc ? new URL(audio.currentSrc).host : "",
+    loadedAudios: countLoadedAudios(),
+    decodes: debugDecodeCount,
+  };
+}
+
+function describeError(err: unknown): Record<string, unknown> {
+  return err instanceof Error
+    ? { name: err.name, message: err.message }
+    : { value: String(err) };
+}
+
 // Um decode por vez e nunca durante reproducao: varios players na conversa
 // disputando rede e CPU com o audio tocado causavam travadas no iOS.
 function enqueueDecode(
@@ -112,6 +145,7 @@ async function decodeAudio(bytes: ArrayBuffer): Promise<AudioBuffer> {
       }
     ).webkitOfflineAudioContext;
   const ctx = new Ctor(1, 1, 44100);
+  debugDecodeCount += 1;
   return ctx.decodeAudioData(bytes);
 }
 
@@ -209,6 +243,7 @@ export function NativeAudioPlayer({
     const decode = async (): Promise<void> => {
       if (hasDecodeStartedRef.current) return;
       hasDecodeStartedRef.current = true;
+      if (isDecodeDisabledForDebug()) return;
       try {
         const res = await fetch(audioUrl, { signal: controller.signal });
         if (!res.ok) throw new Error(`fetch failed: ${res.status}`);
@@ -221,6 +256,10 @@ export function NativeAudioPlayer({
       } catch (err) {
         if (controller.signal.aborted) return;
         console.error("[NativeAudioPlayer] decode failed", err);
+        console.error("[audio-debug] decode", {
+          ...describeError(err),
+          ...describeAudio(audioRef.current),
+        });
       }
     };
     decodeRef.current = decode;
@@ -251,6 +290,7 @@ export function NativeAudioPlayer({
   const handleError = useCallback((): void => {
     const code = audioRef.current?.error?.code;
     console.error("[NativeAudioPlayer] media error", code);
+    console.error("[audio-debug] media error", describeAudio(audioRef.current));
     setState("error");
     if (code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) onUnsupported?.();
   }, [onUnsupported]);
@@ -321,11 +361,15 @@ export function NativeAudioPlayer({
 
   const handlePlayPause = useCallback(() => {
     const audio = audioRef.current;
+    if (!audio) return;
+    // Tocar num audio com erro carrega de novo: o load() dentro do toque vale
+    // como gesto no iOS e o play() logo depois toca quando terminar.
     if (state === "error") {
       setShowErrorHint(true);
-      return;
+      setState("ready");
+      setIsReady(false);
+      audio.load();
     }
-    if (!audio) return;
 
     if (!audio.paused && !audio.ended) {
       audio.pause();
@@ -345,6 +389,10 @@ export function NativeAudioPlayer({
     activeStopper = interruptPlayback;
     audio.play().catch((err: unknown) => {
       console.error("[NativeAudioPlayer] playback", err);
+      console.error("[audio-debug] play", {
+        ...describeError(err),
+        ...describeAudio(audio),
+      });
       setState("error");
     });
   }, [state, decoded, externalId, onPlay, interruptPlayback]);

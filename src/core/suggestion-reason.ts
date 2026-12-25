@@ -38,16 +38,3 @@ export function resolveSuggestionReason(
   }
   return hasTerms ? "reinforce_same_topic" : null;
 }
-
-// Antes do modelo: so o que o codigo ja sabe. Sem troca obrigatoria e sem termo,
-// o modelo pode continuar ou trocar, e qualquer linha poderia ser desmentida.
-export function resolveGenericReason(params: {
-  kind: ActivitySuggestion["kind"];
-  hasCandidates: boolean;
-  mustChangeTopic: boolean;
-}): SuggestionReasonKey | null {
-  const { kind, hasCandidates, mustChangeTopic } = params;
-  if (kind === "source") return hasCandidates ? "source_terms" : null;
-  if (mustChangeTopic) return hasCandidates ? "new_topic_with_terms" : "new_topic";
-  return hasCandidates ? "reinforce_same_topic" : null;
-}

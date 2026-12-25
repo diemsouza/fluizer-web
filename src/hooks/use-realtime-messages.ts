@@ -11,6 +11,8 @@ import {
 
 type BroadcastRow = Record<string, unknown>;
 
+export type MessageChangeEvent = "INSERT" | "UPDATE";
+
 type BroadcastPayload = {
   payload?: { record?: BroadcastRow; old_record?: BroadcastRow };
 };
@@ -41,7 +43,7 @@ async function fetchRealtimeToken(): Promise<string | null> {
 
 export function useRealtimeMessages(
   userId: string,
-  onEvent: (record: BroadcastRow | undefined) => void,
+  onEvent: (record: BroadcastRow | undefined, event: MessageChangeEvent) => void,
   onReconnect: () => void,
   onReady?: () => void,
   onTyping?: (isActive: boolean) => void,
@@ -133,13 +135,15 @@ export function useRealtimeMessages(
       await supabase.realtime.setAuth(token);
       scheduleTokenRefresh();
 
-      const handleBroadcast = (payload: BroadcastPayload): void => {
-        onEventRef.current(payload?.payload?.record);
-      };
+      const handleBroadcast =
+        (event: MessageChangeEvent) =>
+        (payload: BroadcastPayload): void => {
+          onEventRef.current(payload?.payload?.record, event);
+        };
       const channel = supabase
         .channel(topic, { config: { private: true } })
-        .on("broadcast", { event: "INSERT" }, handleBroadcast)
-        .on("broadcast", { event: "UPDATE" }, handleBroadcast)
+        .on("broadcast", { event: "INSERT" }, handleBroadcast("INSERT"))
+        .on("broadcast", { event: "UPDATE" }, handleBroadcast("UPDATE"))
         .on("broadcast", { event: REALTIME_TYPING_EVENT.START }, () =>
           onTypingRef.current?.(true),
         )

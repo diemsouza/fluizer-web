@@ -43,6 +43,9 @@ export interface Message {
   // "Voce respondeu sua primeira pergunta dessa atividade": pausa usada para
   // pedir o numero em conta sem telefone.
   isFirstFeedbackGuide?: boolean;
+  // Card de sugestao de nova atividade: enquanto for o ultimo, o Continuar de
+  // baixo fica secundario.
+  isSuggestionCard?: boolean;
   // Mensagem de comando (null = action desconhecida): nunca vira balao.
   command?: ClientCommand | null;
   // Voto gravado nesta mensagem: true like, false dislike.

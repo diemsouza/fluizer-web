@@ -55,64 +55,72 @@ describe("formatDocProcessed", () => {
 });
 
 describe("formatActivitySuggestion", () => {
-  it("fora do intensivo sugere continuar praticando e traz botão Continuar", () => {
-    const message = formatActivitySuggestion({ isIntensiveMode: false });
-    expect(message.text).toContain("🔄");
+  it("sem sugestao convida a escolher, com o Comecar abrindo a modal e sem link", () => {
+    const message = formatActivitySuggestion();
+    expect(message.interactive?.body).toBe(
+      "*Que tal um assunto novo?*\n\nEscolha o que você quer praticar agora.",
+    );
     expect(message.text).toContain("`/nova atividade`");
-    expect(message.text).toContain("ou continue praticando.");
-    expect(message.text).not.toContain("aguarde");
+    expect(message.progressMilestone).toBe("activity_suggestion");
+    expect(message.interactive?.isCallToAction).toBe(true);
     expect(message.interactive?.buttons).toEqual([
-      { id: "new_activity_suggestion", label: "Nova atividade" },
-      { id: "practice_now", label: "Continuar", type: "reply" },
+      { id: "new_activity_suggestion", label: "Começar" },
     ]);
   });
 
-  it("no intensivo sugere aguardar a próxima pergunta, sem botão Continuar", () => {
-    const message = formatActivitySuggestion({ isIntensiveMode: true });
-    expect(message.text).toContain("ou apenas aguarde a próxima pergunta.");
-    expect(message.interactive?.body).toContain(
-      "ou apenas aguarde a próxima pergunta.",
+  it("dominio com titulo cita a atividade e nunca traz Continuar", () => {
+    const message = formatActivitySuggestion({
+      variant: "advance",
+      activityId: "a1",
+      isMastered: true,
+      title: "Pedindo comida",
+    });
+    expect(message.interactive?.body).toBe(
+      '*Você já domina boa parte disso 🎉*\n\nComece a praticar "Pedindo comida", uma nova atividade com base no que você praticou.',
     );
     expect(message.interactive?.buttons).toEqual([
-      { id: "new_activity_suggestion", label: "Nova atividade" },
-    ]);
-  });
-});
-
-describe("formatActivitySuggestion com sugestao", () => {
-  it("avanco traz a linha, o botao com a atividade de origem e a saida ao lado", () => {
-    const message = formatActivitySuggestion({
-      isIntensiveMode: false,
-      card: { variant: "advance", activityId: "a1", isMastered: true, reasonKey: "new_topic" },
-    });
-    expect(message.text).toContain("Você já domina boa parte");
-    expect(message.text).toContain("Um assunto novo dentro do mesmo objetivo.");
-    expect(message.interactive?.buttons.map((b) => b.id)).toEqual([
-      "suggestion_advance:a1",
-      "new_activity_suggestion",
-      "practice_now",
+      { id: "suggestion_advance:a1", label: "Começar", type: "reply" },
+      { id: "new_activity_suggestion", label: "Escolher outra" },
     ]);
   });
 
-  it("reforco nao diz que domina e o botao e de reforcar", () => {
+  it("dominio sem titulo usa a frase generica", () => {
     const message = formatActivitySuggestion({
-      isIntensiveMode: true,
-      card: { variant: "reinforce", activityId: "a1" },
+      variant: "advance",
+      activityId: "a1",
+      isMastered: true,
+      title: null,
     });
-    expect(message.text).toContain("Alguns termos ainda não fixaram.");
-    expect(message.text).not.toContain("domina");
-    expect(message.interactive?.buttons).toEqual([
-      { id: "suggestion_reinforce:a1", label: "Reforçar termos", type: "reply" },
-      { id: "new_activity_suggestion", label: "Nova atividade" },
-    ]);
+    expect(message.interactive?.body).toContain(
+      "Comece uma nova atividade com base no que você praticou.",
+    );
+  });
+
+  it("reforco nao diz que domina e o Comecar e o de reforcar", () => {
+    const titled = formatActivitySuggestion({ variant: "reinforce", activityId: "a1", title: "Viagem" });
+    expect(titled.interactive?.body).toBe(
+      '*Alguns termos ainda não fixaram 💪*\n\nComece a reforçar com "Viagem", uma nova atividade com base no que você praticou.',
+    );
+    expect(titled.interactive?.buttons[0]).toEqual({
+      id: "suggestion_reinforce:a1",
+      label: "Começar",
+      type: "reply",
+    });
+    const untitled = formatActivitySuggestion({ variant: "reinforce", activityId: "a1", title: null });
+    expect(untitled.interactive?.body).toContain(
+      "Comece uma nova atividade para reforçar o que você praticou.",
+    );
   });
 
   it("avanco abaixo do corte nao diz que domina", () => {
     const message = formatActivitySuggestion({
-      isIntensiveMode: false,
-      card: { variant: "advance", activityId: "a1", isMastered: false, reasonKey: null },
+      variant: "advance",
+      activityId: "a1",
+      isMastered: false,
+      title: null,
     });
     expect(message.text).not.toContain("domina");
+    expect(message.text).toContain("Que tal um assunto novo?");
   });
 });
 

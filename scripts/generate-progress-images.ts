@@ -25,16 +25,30 @@ const CHARACTER =
 const STYLE =
   "Corporate Memphis illustration style (also called Alegria or flat human style): flat vector shapes, no outlines, no shading or gradients, solid bold colors, exaggerated stretched limbs, small heads, simplified faces, people with unnatural skin colors such as purple, blue, orange and pink. Limited palette: mint green, navy blue, coral, purple and warm yellow, on a warm off-white background, with a soft terracotta running track. Scenery kept simple: the track, the marker described and the crowd described, no buildings. The runner is the clear main subject, in the foreground, larger than the crowd figures: the whole runner, from the top of the hair to the soles of the shoes, fits inside the middle 60% of the image height. The crowd sits behind the track at mid height, never above the runner's head line. Keep a band of plain background above (at least 20% of the height) and a band of empty track below the feet (at least 20% of the height). Nothing important near the top or bottom edges, because the image will be cropped to a wide 2:1 banner. Wide landscape composition. Absolutely no text, numbers, letters, logos, banners or signs anywhere in the image.";
 
-const SCENES: Record<ProgressImageMilestone, string> = {
+const RUNNER_SCENES = {
   first_round_half:
     "The runner jogging at a steady, relaxed pace along the track, seen from the side, moving to the right. Just behind the runner, on the left, a simple coral flag on a short pole marks the halfway point of the course. Calm, focused expression, light smile. In the background, behind a low barrier, a small crowd of spectators in the same style watches and cheers calmly, some clapping, some waving.",
   review_half:
     "The runner sprinting with energy along the track, seen from the side, moving to the right, leaning forward with a big smile. Just ahead of the runner, on the right, the finish line painted across the track with a coral ribbon stretched between two short posts, about to be crossed. In the background, behind a low barrier, a crowd of spectators in the same style celebrates the victory: arms raised, jumping, cheering. Colorful confetti (mint, coral, purple, yellow, navy) falls across the whole scene.",
 };
 
-function buildPrompt(milestone: ProgressImageMilestone): string {
-  return `${SCENES[milestone]}\n\n${CHARACTER}\n\n${STYLE}`;
+function withRunner(scene: string): string {
+  return `${scene}\n\n${CHARACTER}\n\n${STYLE}`;
 }
+
+// Card de sugestao de nova atividade: cena propria, sem a pista do corredor, com
+// o mesmo traco Corporate Memphis e o mesmo cuidado com o corte para 2:1.
+const ACTIVITY_SUGGESTION_PROMPT = [
+  "Flat vector illustration, wide 2:1. A cheerful person with short curly hair, purple-toned skin, mint green t-shirt, navy shorts and white sneakers steps through an open door into a bright new landscape with a winding path, small hills and a rising sun. The person looks forward, smiling, one hand on the door. A few colorful confetti pieces float around. Warm cream background, muted palette of terracotta, coral, mint green, mustard yellow, lavender and navy. Simple geometric shapes, no outlines, soft minimal shadows, generous empty space. No text, no letters, no logos.",
+  "Corporate Memphis illustration style: a small head, long elongated arms and legs, oversized hands and feet and a minimal face.",
+  "The person and the door are the clear main subject, in the foreground: the whole person, from the top of the hair to the soles of the shoes, and the whole door fit inside the middle 60% of the image height. Keep a band of plain background above (at least 20% of the height) and below (at least 20% of the height). Nothing important near the top or bottom edges, because the image will be cropped to a wide 2:1 banner. Wide landscape composition.",
+].join("\n\n");
+
+const PROMPTS: Record<ProgressImageMilestone, string> = {
+  first_round_half: withRunner(RUNNER_SCENES.first_round_half),
+  review_half: withRunner(RUNNER_SCENES.review_half),
+  activity_suggestion: ACTIVITY_SUGGESTION_PROMPT,
+};
 
 function candidatePath(milestone: ProgressImageMilestone, variation: number): string {
   return path.join(CANDIDATES_DIR, `${milestone}-${variation}.webp`);
@@ -54,7 +68,7 @@ async function generateCandidate(
   variation: number,
 ): Promise<void> {
   const label = `${milestone}-${variation}`;
-  const { result } = await requestImage(buildPrompt(milestone), {
+  const { result } = await requestImage(PROMPTS[milestone], {
     model: IMAGE_MODEL,
     quality: "medium",
     outputFormat: "webp",
@@ -76,7 +90,7 @@ async function generateCandidate(
 async function generateCandidates(isForce: boolean): Promise<void> {
   await mkdir(CANDIDATES_DIR, { recursive: true });
 
-  for (const milestone of Object.keys(SCENES) as ProgressImageMilestone[]) {
+  for (const milestone of Object.keys(PROMPTS) as ProgressImageMilestone[]) {
     for (let variation = 1; variation <= VARIATIONS; variation++) {
       if (!isForce && (await fileExists(candidatePath(milestone, variation)))) {
         console.log(`[${milestone}-${variation}] ja existe, pulando`);

@@ -84,8 +84,10 @@ export function MessageBubble({
   ) : null;
 
   const audioInstruction = message.questionBody ?? message.caption ?? "";
-  // A lista de opcoes encerra a mensagem: o horario vem depois da ultima.
-  const isTimeAfterOptions = Boolean(message.interactive?.isOptionList);
+  // Lista de opcoes ou chamada para acao encerram a mensagem: horario depois.
+  const isTimeAfterOptions = Boolean(
+    message.interactive?.isOptionList || message.interactive?.isCallToAction,
+  );
   // Montar a frase: o horario fica no rodape do card, ao lado do Responder.
   const isWordOrder = Boolean(message.interactive?.isWordOrder);
   // Ouvir e montar sobra distratora: Responder com qualquer peca no campo.

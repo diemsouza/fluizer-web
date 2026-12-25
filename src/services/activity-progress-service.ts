@@ -3,7 +3,7 @@ import { PROGRESS_HALF_MIN_TOTAL } from "../lib/constants";
 import type { Activity } from "../lib/prisma";
 import {
   resolveHalfMilestone,
-  type ProgressImageMilestone,
+  type HalfMilestone,
   type ProgressRound,
 } from "../core/activity-progress";
 import { formatProgressMilestone } from "../core/formatters";
@@ -18,7 +18,7 @@ import {
 } from "./message-sender-service";
 
 export type AnswerMilestone = {
-  milestone: ProgressImageMilestone;
+  milestone: HalfMilestone;
   answered: number;
   total: number;
 };

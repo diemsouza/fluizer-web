@@ -25,16 +25,15 @@ import type { FormattedMessageButton, Message } from "./types";
 
 const JUMP_BUTTON_PX = 32;
 const JUMP_BUTTON_GAP_PX = 8;
-// gap-3 entre a ultima mensagem e o slot do digitando; tambem e a folga
-// abaixo da lista, acima do composer.
+// Espaco abaixo da lista para o botao "ir para o final" nunca cobrir conteudo.
+const JUMP_SPACE_PX = JUMP_BUTTON_GAP_PX + JUMP_BUTTON_PX + JUMP_BUTTON_GAP_PX;
+// gap-3 entre a ultima mensagem e o slot do digitando.
 const CONTENT_GAP_PX = 12;
-// Ate essa distancia do fim a ultima mensagem aparece inteira e o botao "ir
-// para o final" fica escondido, entao ele nunca cobre a lista parada no fim.
-const NEAR_BOTTOM_PX =
-  JUMP_BUTTON_GAP_PX * 2 + JUMP_BUTTON_PX + TYPING_SLOT_PX + CONTENT_GAP_PX;
-// Card do audio de feedback (com "Ver traducao") + gap-3: espaco reservado
-// abaixo do feedback para o audio entrar sem mover a tela.
-const FEEDBACK_AUDIO_SPACE_PX = 139 + CONTENT_GAP_PX;
+// Ate essa distancia do fim a ultima mensagem aparece inteira.
+const NEAR_BOTTOM_PX = JUMP_SPACE_PX + TYPING_SLOT_PX + CONTENT_GAP_PX;
+// Card do audio de feedback (com "Ver traducao"): espaco reservado entre o
+// feedback e o slot do digitando; o gap-3 da lista completa a folga.
+const FEEDBACK_AUDIO_CARD_PX = 139;
 
 function msgKey(m: Message): string {
   return m.externalId ?? m.id;
@@ -115,6 +114,9 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
     const [composerHeight, setComposerHeight] = useState(0);
     const [mounted, setMounted] = useState(false);
     const [isThreadReady, setIsThreadReady] = useState(false);
+    // Feedback que sera seguido de audio: vale so enquanto ele e a ultima.
+    const [audioReserveKey, setAudioReserveKey] = useState<string | null>(null);
+    const audioReserveKeyRef = useRef<string | null>(null);
     const composerWrapperRef = useRef<HTMLDivElement>(null);
     const topRef = useRef<HTMLDivElement>(null);
     const hasMountedRef = useRef(false);
@@ -196,10 +198,11 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       const prevTail = prevTailRef.current;
       prevTailRef.current = tail;
       if (!tail || (prevTail && msgKey(prevTail) === msgKey(tail))) return;
-      // A reserva do audio vale so ate a proxima mensagem: depois dela sobraria
-      // espaco vazio no fim do chat.
-      const contentEl = contentRef.current;
-      if (contentEl) contentEl.style.minHeight = "";
+      const isFillingAudioReserve =
+        tail.type === "audio" &&
+        prevTail !== undefined &&
+        audioReserveKeyRef.current === msgKey(prevTail);
+      audioReserveKeyRef.current = null;
       if (tail.from === "user") {
         isAutoScrollOnRef.current = true;
         isUserScrolledUpRef.current = false;
@@ -207,19 +210,22 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
         scrollToBottom("smooth");
         return;
       }
+      // O audio entra no espaco reservado: quem estava no fim continua nele,
+      // e o observer corrige qualquer diferenca de altura do card.
+      if (isFillingAudioReserve) return;
       const startsStudy =
         Boolean(tail.isStudy) &&
         (!prevTail?.isStudy || Boolean(tail.isQuestion));
       const shouldScroll = startsStudy || isAutoScrollOnRef.current;
       if (startsStudy) isAutoScrollOnRef.current = false;
       if (shouldScroll && !isUserScrolledUpRef.current) {
-        if (contentEl && tail.hasAudioNext) {
-          contentEl.style.minHeight = `${contentEl.offsetHeight + FEEDBACK_AUDIO_SPACE_PX}px`;
+        if (tail.hasAudioNext) {
+          audioReserveKeyRef.current = msgKey(tail);
+          setAudioReserveKey(msgKey(tail));
         }
-        const bubbles =
-          contentEl?.querySelectorAll<HTMLElement>(
-            "[data-message-bubble]",
-          );
+        const bubbles = contentRef.current?.querySelectorAll<HTMLElement>(
+          "[data-message-bubble]",
+        );
         const tailEl = bubbles?.[bubbles.length - 1];
         if (tailEl) scrollToMessage(tailEl);
         else scrollToBottom("smooth");
@@ -237,6 +243,11 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
       isUserScrolledUpRef,
       contentRef,
     ]);
+
+    const tailKey =
+      messages.length > 0 ? msgKey(messages[messages.length - 1]) : undefined;
+    const isAudioReserved =
+      audioReserveKey !== null && audioReserveKey === tailKey;
 
     useEffect(() => {
       messages.forEach((message) => seenIdsRef.current.add(msgKey(message)));
@@ -285,7 +296,6 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
     }
 
     const bottomInset = showComposer ? composerHeight + vvOffset : 0;
-    const isAwaitingAnswer = Boolean(messages[messages.length - 1]?.isQuestion);
     const showJumpButton = !isAtBottom && !isPinned;
 
     return (
@@ -298,13 +308,13 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
             style={{
               overflowAnchor: "none",
               paddingTop: "calc(var(--app-header-h, 0px) + 1rem)",
-              paddingBottom: bottomInset + CONTENT_GAP_PX,
+              paddingBottom: bottomInset + JUMP_SPACE_PX,
             }}
           >
             <div
               ref={contentRef}
               className={cn(
-                "mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-3 transition-opacity duration-150",
+                "mx-auto flex w-full max-w-3xl flex-col gap-3 transition-opacity duration-150",
                 isThreadReady ? "opacity-100" : "opacity-0",
               )}
             >
@@ -346,10 +356,14 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
                   </Fragment>
                 );
               })}
-              <TypingIndicatorSlot
-                isVisible={Boolean(isTyping)}
-                isCollapsed={isAwaitingAnswer}
-              >
+              {isAudioReserved && (
+                <div
+                  aria-hidden
+                  className="shrink-0"
+                  style={{ height: FEEDBACK_AUDIO_CARD_PX }}
+                />
+              )}
+              <TypingIndicatorSlot isVisible={Boolean(isTyping)}>
                 {actions}
               </TypingIndicatorSlot>
             </div>

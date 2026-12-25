@@ -730,23 +730,25 @@ export async function handleIncomingMessage(
             input,
             today,
           });
-          const pendingReply = formatIntensiveModeActivated({
-            isIntensiveMode,
-            hasPendingQuestion: true,
-          });
-          await sendAndSaveMessage({
-            channel,
-            userId: user.id,
-            activityId: activeActivity.id,
-            message: pendingReply,
-            today,
-          });
-          await waitBeforeSend(
-            channel,
-            user.id,
-            DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
-            { replyToMessageId: messageId },
-          );
+          if (AUTO_QUESTION_ENABLED) {
+            const pendingReply = formatIntensiveModeActivated({
+              isIntensiveMode,
+              hasPendingQuestion: true,
+            });
+            await sendAndSaveMessage({
+              channel,
+              userId: user.id,
+              activityId: activeActivity.id,
+              message: pendingReply,
+              today,
+            });
+            await waitBeforeSend(
+              channel,
+              user.id,
+              DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
+              { replyToMessageId: messageId },
+            );
+          }
           const pendingQuestionMsg = formatQuestion(alreadyPending, {
             level: activeActivity.userLevel,
           });
@@ -794,23 +796,24 @@ export async function handleIncomingMessage(
           input,
           today,
         });
-        const replyActivation = formatIntensiveModeActivated({
-          isIntensiveMode,
-        });
-        await sendAndSaveMessage({
-          channel,
-          userId: user.id,
-          activityId: activeActivity.id,
-          message: replyActivation,
-          today,
-        });
-
-        await waitBeforeSend(
-          channel,
-          user.id,
-          DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
-          { replyToMessageId: messageId },
-        );
+        if (AUTO_QUESTION_ENABLED) {
+          const replyActivation = formatIntensiveModeActivated({
+            isIntensiveMode,
+          });
+          await sendAndSaveMessage({
+            channel,
+            userId: user.id,
+            activityId: activeActivity.id,
+            message: replyActivation,
+            today,
+          });
+          await waitBeforeSend(
+            channel,
+            user.id,
+            DEFAULT_MESSAGE_INTERVAL_SEC * 1000,
+            { replyToMessageId: messageId },
+          );
+        }
         await handleIntensiveNextQuestion(
           activeActivity,
           user.id,
@@ -1396,7 +1399,6 @@ export async function handleIncomingMessage(
                   activity: activeActivity,
                   userId: user.id,
                   isLastAnswerCorrect: evalStatus === "right",
-                  isIntensiveMode: hasAutoNextQuestion,
                   channel,
                   today,
                   replyToMessageId: messageId,
@@ -1582,7 +1584,6 @@ export async function handleIncomingMessage(
                   activity: activeActivity,
                   userId: user.id,
                   isLastAnswerCorrect: evalStatus === "right",
-                  isIntensiveMode: hasAutoNextQuestion,
                   channel,
                   today,
                   replyToMessageId: messageId,

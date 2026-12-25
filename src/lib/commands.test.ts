@@ -29,6 +29,11 @@ describe("resolveCommand", () => {
     expect(resolveCommand("/parar")).toBe("pause");
   });
 
+  it("botoes do card de sugestao abrem nova atividade", () => {
+    expect(resolveCommand("/escolher outra")).toBe("new_activity");
+    expect(resolveCommand("/começar")).toBe("new_activity");
+  });
+
   it("ignora espacos nas bordas", () => {
     expect(resolveCommand("  /cancelar  ")).toBe("cancel");
   });

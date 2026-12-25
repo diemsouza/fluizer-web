@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { Button } from "@/src/components/ui/button";
 import { cn, isAppUrl } from "@/src/lib/utils";
 import type { FormattedMessage } from "@/src/types/out-message";
 import type { FormattedMessageButton } from "./types";
@@ -15,6 +16,11 @@ export function InteractiveButtonList({
   if (interactive.isOptionList) {
     return (
       <OptionList interactive={interactive} onButtonClick={onButtonClick} />
+    );
+  }
+  if (interactive.isCallToAction) {
+    return (
+      <CallToAction interactive={interactive} onButtonClick={onButtonClick} />
     );
   }
 
@@ -51,6 +57,36 @@ export function InteractiveButtonList({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// Uma acao principal e as alternativas como link discreto embaixo.
+function CallToAction({
+  interactive,
+  onButtonClick,
+}: {
+  interactive: Interactive;
+  onButtonClick?: (button: FormattedMessageButton) => void;
+}) {
+  const [primary, ...others] = interactive.buttons;
+  if (!primary) return null;
+  return (
+    <div className="mt-3 flex flex-col items-center gap-1 pb-1">
+      <Button className="w-full" onClick={() => onButtonClick?.(primary)}>
+        {primary.label}
+      </Button>
+      {others.map((button) => (
+        <Button
+          key={button.id}
+          variant="link"
+          size="compact"
+          className="font-normal text-muted-foreground"
+          onClick={() => onButtonClick?.(button)}
+        >
+          {button.label}
+        </Button>
+      ))}
     </div>
   );
 }

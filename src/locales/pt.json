@@ -55,12 +55,18 @@
       "format_writing": "Mais prática de escrever, que é onde tem espaço para melhorar."
     },
     "suggestion_card": {
-      "mastered_lead": "Você já domina boa parte do que esse material trouxe.",
-      "reinforce_lead": "Alguns termos ainda não fixaram. A próxima atividade pode voltar neles.",
-      "advance_lead": "A próxima atividade já pode partir do que foi praticado aqui.",
+      "mastered_headline": "Você já domina boa parte disso 🎉",
+      "reinforce_headline": "Alguns termos ainda não fixaram 💪",
+      "plain_headline": "Que tal um assunto novo?",
+      "advance_line": "Comece uma nova atividade com base no que você praticou.",
+      "advance_line_titled": "Comece a praticar \"{title}\", uma nova atividade com base no que você praticou.",
+      "reinforce_line": "Comece uma nova atividade para reforçar o que você praticou.",
+      "reinforce_line_titled": "Comece a reforçar com \"{title}\", uma nova atividade com base no que você praticou.",
+      "plain_line": "Escolha o que você quer praticar agora.",
+      "text_hint": "Para escolher outra, use {command}.",
       "buttons": {
-        "advance": "Seguir sugestão",
-        "reinforce": "Reforçar termos"
+        "start": "Começar",
+        "choose_other": "Escolher outra"
       }
     },
     "progress_milestone": {
