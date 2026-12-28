@@ -194,53 +194,67 @@ function toReseedItem(source: ReseedSource, id: string): ContentItem {
   };
 }
 
-function interleave(items: ContentItem[], added: ContentItem[]): ContentItem[] {
-  const step = Math.max(1, Math.floor((items.length + added.length) / (added.length + 1)));
+// De cada 10 itens seguidos, no maximo 3 vem dos erros.
+const ERROR_ITEMS_PER_WINDOW = 3;
+const ERROR_ITEMS_WINDOW = 10;
+
+export function resolveErrorItemCap(itemCount: number): number {
+  return Math.floor((itemCount * ERROR_ITEMS_PER_WINDOW) / ERROR_ITEMS_WINDOW);
+}
+
+// Espalha pela rodada toda, porque os itens saem em ordem. O passo minimo e o
+// que garante a janela de 10.
+function spreadErrorItems(items: ContentItem[], added: ContentItem[]): ContentItem[] {
+  const total = items.length + added.length;
+  const step = Math.max(
+    ERROR_ITEMS_WINDOW / ERROR_ITEMS_PER_WINDOW,
+    total / (added.length + 1),
+  );
   const result = [...items];
   added.forEach((item, index) => {
-    result.splice(Math.min(result.length, step * (index + 1)), 0, item);
+    result.splice(Math.floor(step * (index + 1)) - 1, 0, item);
   });
   return result;
 }
 
-// Assunto gerado: re-semeados entram com id novo, espalhados pela rodada (os
-// itens saem em ordem e o pool tem teto, entao no fim nunca chegariam). Termo
-// que ja veio no conteudo gerado nao repete; o gerado perde o excedente.
-export function mixReseedItems(params: {
+function alternate<T>(first: T[], second: T[]): T[] {
+  const length = Math.max(first.length, second.length);
+  return Array.from({ length }, (_, i) => [first[i], second[i]])
+    .flat()
+    .filter((item) => item !== undefined);
+}
+
+function uniqueByTerm(items: ContentItem[]): ContentItem[] {
+  const seen = new Set<string>();
+  return items.filter(({ term }) => {
+    const key = toComparable(term);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// Termos errados voltam com id novo, junto dos itens do padrao de erro. O que o
+// conteudo gerado repetir deles sai do gerado: erro so entra pela cota.
+export function mixErrorItems(params: {
   items: ContentItem[];
   reseed: ReseedSource[];
+  patternItems: ContentItem[];
   maxItems: number;
   createId: () => string;
 }): ContentItem[] {
-  const { items, reseed, maxItems, createId } = params;
-  if (reseed.length === 0) return items;
-  const seen = new Set(items.map((item) => toComparable(item.term)));
-  const added: ContentItem[] = [];
-  for (const source of reseed) {
-    const key = toComparable(source.item.term);
-    if (seen.has(key) || added.length >= maxItems) continue;
-    seen.add(key);
-    added.push(toReseedItem(source, createId()));
-  }
-  const kept = items.slice(0, Math.max(0, maxItems - added.length));
-  return interleave(kept, added).map((item, order) => ({ ...item, order }));
-}
-
-// Lista ou material: copia so os itens ativos para um Doc novo, com os
-// re-semeados primeiro, para sairem antes na rodada.
-export function copyItemsWithReseedFirst(
-  items: ContentItem[],
-  reseed: ReseedSource[],
-  createId: () => string,
-): ContentItem[] {
-  const bySourceId = new Map(reseed.map((source) => [source.contentItemId, source]));
-  const active = items.filter(isContentItemActive);
-  const first = active.flatMap((item) => {
-    const source = bySourceId.get(item.id);
-    return source ? [toReseedItem(source, createId())] : [];
-  });
-  const rest = active
-    .filter((item) => !bySourceId.has(item.id))
-    .map((item) => ({ ...item, id: createId() }));
-  return [...first, ...rest].map((item, order) => ({ ...item, order }));
+  const { items, reseed, patternItems, maxItems, createId } = params;
+  const candidates = uniqueByTerm(
+    alternate(
+      patternItems,
+      reseed.map((source) => toReseedItem(source, createId())),
+    ),
+  );
+  const errorTerms = new Set(candidates.map(({ term }) => toComparable(term)));
+  const fresh = items.filter(({ term }) => !errorTerms.has(toComparable(term)));
+  const total = Math.min(maxItems, fresh.length + candidates.length);
+  const added = candidates.slice(0, resolveErrorItemCap(total));
+  if (added.length === 0) return items;
+  const kept = fresh.slice(0, maxItems - added.length);
+  return spreadErrorItems(kept, added).map((item, order) => ({ ...item, order }));
 }

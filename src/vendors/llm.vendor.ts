@@ -1,3 +1,4 @@
+import type { SuggestionErrorPattern } from "../core/activity-suggestion";
 import {
   generateText,
   ModelMessage,
@@ -298,11 +299,12 @@ export async function generateFocusContent(params: {
   subtopic: string;
   focusKeys: string[];
   userId: string;
+  errorPattern?: SuggestionErrorPattern | null;
 }): Promise<
   | { status: "content"; data: FocusContentResult }
   | { status: "error"; reason: string }
 > {
-  const { level, domain, topic, subtopic, focusKeys, userId } = params;
+  const { level, domain, topic, subtopic, focusKeys, userId, errorPattern } = params;
   let inputTokens = 0;
   let outputTokens = 0;
   let cachedTokens = 0;
@@ -318,10 +320,10 @@ export async function generateFocusContent(params: {
     .replace("{focus_enum}", getFocusEnumPromptText())
     .replace("{focus_keys}", focusKeys.join(", "));
 
-  const userPrompt = `Variação: {variation_seed}`.replace(
-    "{variation_seed}",
-    String(Math.floor(Math.random() * 1000)),
-  );
+  const variation = `Variação: ${Math.floor(Math.random() * 1000)}`;
+  const userPrompt = errorPattern
+    ? `${variation}\n\nPadrão de erro: ${JSON.stringify(errorPattern)}`
+    : variation;
 
   try {
     const llmResult = await generateText({

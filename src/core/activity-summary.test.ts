@@ -29,6 +29,8 @@ function question(overrides: Partial<AggregateQuestion> = {}): AggregateQuestion
     status: "right",
     evalTipClass: null,
     answer: "boring",
+    answerKeys: ["boring"],
+    feedbackText: null,
     rating: null,
     ratingKind: null,
     metadata: null,

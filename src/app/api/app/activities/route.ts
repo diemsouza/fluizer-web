@@ -47,7 +47,6 @@ const CreateActivitySchema = z.discriminatedUnion("source", [
   z.object({
     source: z.literal("suggestion"),
     activityId: z.string().min(1),
-    purpose: z.enum(["advance", "reinforce"]),
   }),
   z.object({
     source: z.literal("list"),
@@ -95,10 +94,7 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (body.source === "suggestion") {
-      const outcome = await prepareSuggestedActivity(user, {
-        sourceActivityId: body.activityId,
-        purpose: body.purpose,
-      });
+      const outcome = await prepareSuggestedActivity(user, body.activityId);
       if (outcome.status !== "created") return toActivityOutcomeResponse(outcome);
       const today = startOfUserDay(new Date(), user.timezone);
       after(() =>

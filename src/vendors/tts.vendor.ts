@@ -49,7 +49,8 @@ export async function generateSpeechByOpenAi(
           pace === "slow"
             ? `${OPENAI_TTS_SLOW_INSTRUCTIONS}\n\n${OPENAI_TTS_INSTRUCTIONS}\n\n${OPENAI_TTS_SLOW_INSTRUCTIONS}`
             : OPENAI_TTS_INSTRUCTIONS + OPENAI_TTS_NORMAL_INSTRUCTIONS,
-        input: `TEXTO PARA LER:\n"${text.replace(/"/g, '\\"')}\n\n"`,
+        // Tudo que vai em input pode ser falado: rotulo ou orientacao, so em instructions.
+        input: text,
         response_format: "aac",
       }),
     });

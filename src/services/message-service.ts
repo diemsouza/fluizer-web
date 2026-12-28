@@ -479,8 +479,8 @@ export async function handleIncomingMessage(
 
     // ─── Fluxo normal ────────────────────────────────────────────────────────
 
-    const suggestionButton = parseSuggestionButtonId(input.buttonId);
-    if (suggestionButton) {
+    const suggestionSourceId = parseSuggestionButtonId(input.buttonId);
+    if (suggestionSourceId) {
       await startSuggestedActivity({
         user,
         input,
@@ -488,7 +488,7 @@ export async function handleIncomingMessage(
         today,
         channel,
         activityId: activeActivity?.id,
-        button: suggestionButton,
+        sourceActivityId: suggestionSourceId,
       });
       return;
     }
@@ -2175,21 +2175,18 @@ async function startSuggestedActivity(params: {
   today: Date;
   channel: MessageChannel;
   activityId?: string;
-  button: NonNullable<ReturnType<typeof parseSuggestionButtonId>>;
+  sourceActivityId: string;
 }): Promise<void> {
-  const { user, input, text, today, channel, activityId, button } = params;
+  const { user, input, text, today, channel, activityId, sourceActivityId } = params;
   await saveUserMsg({ userId: user.id, activityId, content: text, intent: "new_activity", input, today });
-  const outcome = await prepareSuggestedActivity(user, {
-    sourceActivityId: button.activityId,
-    purpose: button.purpose,
-  }).catch((err: unknown) => {
+  const outcome = await prepareSuggestedActivity(user, sourceActivityId).catch((err: unknown) => {
     console.error("[startSuggestedActivity] failed", { userId: user.id, err });
     return null;
   });
   if (outcome?.status === "created") {
     await createSuggestedActivity({
       userId: user.id,
-      sourceActivityId: button.activityId,
+      sourceActivityId,
       suggestion: outcome.suggestion,
       channel,
       today,

@@ -5,10 +5,6 @@ import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { getJson } from "@/src/lib/api-client";
 import { cn } from "@/src/lib/utils";
-import {
-  isSuggestionReasonKey,
-  type SuggestionReasonKey,
-} from "@/src/core/suggestion-reason";
 
 // A sugestao pode passar por dois modelos (diagnostico e sugestao): passou
 // disso, a opcao some e fica a lista normal.
@@ -17,7 +13,7 @@ const RECOMMENDATION_TIMEOUT_MS = 30_000;
 export type NewActivityRecommendationData = {
   activityId: string;
   title: string;
-  reasonKey: SuggestionReasonKey | null;
+  hasErrors: boolean;
 };
 
 export type RecommendationState =
@@ -29,7 +25,7 @@ type RecommendationBody = {
   recommendation?: {
     activityId?: unknown;
     title?: unknown;
-    reasonKey?: unknown;
+    hasErrors?: unknown;
   } | null;
 };
 
@@ -42,7 +38,7 @@ function parseRecommendation(body: RecommendationBody): NewActivityRecommendatio
   return {
     activityId: rec.activityId,
     title: rec.title,
-    reasonKey: isSuggestionReasonKey(rec.reasonKey) ? rec.reasonKey : null,
+    hasErrors: rec.hasErrors === true,
   };
 }
 
@@ -95,7 +91,6 @@ export function NewActivityRecommendation({
   onSelect: () => void;
 }) {
   const t = useTranslations("app.new_activity.recommended");
-  const tReason = useTranslations("app.suggestion_reason");
   if (state.status === "hidden") return null;
   if (state.status === "loading") {
     return (
@@ -108,7 +103,7 @@ export function NewActivityRecommendation({
       </div>
     );
   }
-  const { title, reasonKey } = state.recommendation;
+  const { title, hasErrors } = state.recommendation;
   return (
     <button
       type="button"
@@ -123,9 +118,9 @@ export function NewActivityRecommendation({
         {t("pill")}
       </span>
       <span className="block text-base font-semibold">{title}</span>
-      {reasonKey && (
-        <span className="block text-sm text-muted-foreground">{tReason(reasonKey)}</span>
-      )}
+      <span className="block text-sm text-muted-foreground">
+        {t(hasErrors ? "with_errors" : "without_errors")}
+      </span>
     </button>
   );
 }

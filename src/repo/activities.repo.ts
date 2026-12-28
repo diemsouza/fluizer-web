@@ -297,6 +297,7 @@ const SUGGESTION_CONTEXT_SELECT = {
   docId: true,
   createdAt: true,
   userLevel: true,
+  activitySuggestedAt: true,
   learningData: true,
   doc: { select: { source: true, title: true, metadata: true, contentData: true } },
 } satisfies Prisma.ActivitySelect;

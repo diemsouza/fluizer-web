@@ -183,6 +183,9 @@ Decisões:
   instrução anterior (português, "110 palavras por minuto") dava 180 palavras
   por minuto, igual ao `normal`; a atual dá 149, sem áudio abaixo de 97. Versão
   mais enfática em português chegou a 66 num áudio e foi descartada.
+- **`input` leva só a frase.** Até 2026-12-28 ela ia com o rótulo "TEXTO PARA
+  LER:", e o modelo às vezes o falava no áudio. Orientação vai só em
+  `instructions`.
 - **Google ignora o pace.** A voz atual não aceita instructions; o parâmetro
   existe na assinatura só para manter a interface igual.
 - **Sem backfill.** Áudios já gerados continuam como estão; o áudio de pergunta
@@ -995,7 +998,7 @@ Data: 2026-11-09
 
 - **Rolagem animada própria:** `scrollToBottom("smooth")` e o novo `scrollToMessage` (`use-scroll-to-bottom.tsx`) animam `scrollTop` por `requestAnimationFrame`, recalculando o alvo a cada frame. O `scrollTo` suave nativo era cancelado pelo `snapToBottom` instantâneo que o `ResizeObserver` dispara quando a mensagem nova cresce o conteúdo, o que parecia um piscar. Enquanto anima (`isAnimating`), o observer e o ajuste por altura do composer não fazem snap. `wheel`, `touchstart` e `keydown` cancelam. `scrollToMessage` termina fora do fim (`setPinned(false)`) quando a mensagem é maior que a área visível. O keyframe `message-in` é só opacidade, para a mensagem nascer no lugar. Ao tocar em Continuar, a bandeja de revisões só some quando a mensagem nova entra (`isHidingReviewOnNextMessageRef`), porque encolher o composer empurrava a última mensagem para baixo.
 
-- **Espaço do áudio de feedback (2026-12-19, revisto em 2026-12-25):** o áudio chegava cerca de 4 s depois do feedback e ficava cortado atrás do composer. Rolar de novo por tempo (3 ou 5 s) foi descartado: a pausa do servidor já passa de 3 s, e rolar depois move a tela com a pessoa lendo. O servidor grava `Message.metadata.hasAudioNext` no feedback. Quando esse feedback rola, o `thread.tsx` guarda a chave dele (`audioReserveKey`) e desenha um bloco vazio de `FEEDBACK_AUDIO_CARD_PX` entre a última mensagem e o slot do digitando, só enquanto o feedback é a última mensagem. O áudio chega e o bloco sai no mesmo render, então a altura não muda, nunca sobra vão e o digitando e o Continuar ficam parados embaixo. O áudio que ocupa a reserva não solta o fim (`setPinned(false)` pulado): se o card tiver alguns px a mais, o `ResizeObserver` corrige e o Continuar continua visível. A primeira versão aplicava `min-height` no conteúdo, o que punha o espaço abaixo do slot (o digitando pulava), exigia `shrink-0` e recolhia o slot sob a pergunta (`isCollapsed`); tudo isso saiu. Mudou a altura do card de áudio, ajustar a constante. O slot do digitando tem altura fixa (`TYPING_SLOT_PX` por `style`; o antigo `min-h-9` não existe no Tailwind 3.3 e não gerava CSS), sempre, inclusive abaixo da pergunta, para a tela não pular quando o digitando aparece e some.
+- **Espaço do áudio de feedback (2026-12-19, revisto em 2026-12-25):** o áudio chegava cerca de 4 s depois do feedback e ficava cortado atrás do composer. Rolar de novo por tempo (3 ou 5 s) foi descartado: a pausa do servidor já passa de 3 s, e rolar depois move a tela com a pessoa lendo. O servidor grava `Message.metadata.hasAudioNext` no feedback. Quando esse feedback rola, o `thread.tsx` guarda a chave dele (`audioReserveKey`) e desenha um bloco de `FEEDBACK_AUDIO_CARD_PX` entre a última mensagem e o slot de baixo, só enquanto o feedback é a última mensagem. O digitando aparece no topo desse bloco, logo abaixo do feedback (2026-12-28; antes ficava no slot de baixo, com um vão no meio), e o slot de baixo segue montado, sem os pontos. O áudio chega e o bloco sai no mesmo render, então a altura não muda, nunca sobra vão e o Continuar entra no slot de baixo sem mover a tela. O áudio que ocupa a reserva não solta o fim (`setPinned(false)` pulado): se o card tiver alguns px a mais, o `ResizeObserver` corrige e o Continuar continua visível. A primeira versão aplicava `min-height` no conteúdo, o que punha o espaço abaixo do slot (o digitando pulava), exigia `shrink-0` e recolhia o slot sob a pergunta (`isCollapsed`); tudo isso saiu. Mudou a altura do card de áudio, ajustar a constante. O slot do digitando tem altura fixa (`TYPING_SLOT_PX` por `style`; o antigo `min-h-9` não existe no Tailwind 3.3 e não gerava CSS), sempre, inclusive abaixo da pergunta, para a tela não pular quando o digitando aparece e some.
 
 ## Permissão do microfone por plataforma e carrossel da home
 
@@ -1206,7 +1209,7 @@ Data: 2026-12-22
 
 ## Sugestão da próxima atividade (`learningData.suggestion`, chamada 2)
 
-Data: 2026-12-21
+Data: 2026-12-21. Os dois tipos (`kind`), `topicMode` e o reforço em minoria de 5 saíram em 2026-12-28 ("Um tipo só de sugestão", no fim).
 
 - **Sob demanda.** Gerada quando é pedida, não no fechamento: no fechamento o modelo seria pago em toda atividade encerrada, inclusive nas que ninguém continua. Já gravada e atual, volta sem chamada. Atual é a mesma `ACTIVITY_SUGGESTION_VERSION` e o mesmo `diagnosis.generatedAt` (gravado na sugestão como `diagnosisGeneratedAt`), porque o arquivamento refaz o diagnóstico.
 - **Vazio não é gravado.** Abaixo do piso, falha, timeout, trava violada ou moderação reprovada devolvem `null` e não escrevem nada, então o próximo pedido tenta de novo. O piso é checado antes de qualquer chamada. O motivo sai em `SuggestionRejection`, no log e no `dryRun`.
@@ -1222,7 +1225,7 @@ Data: 2026-12-21
 
 ## Sugestão ligada no produto: Recomendado na modal e card do feedback
 
-Data: 2026-12-22
+Data: 2026-12-22. `purpose`, o reforço por código, a linha do porquê, os itens não revistos e `copyItemsWithReseedFirst` saíram em 2026-12-28 ("Um tipo só de sugestão", no fim).
 
 - **Duas superfícies, papéis diferentes.** A modal mostra a sugestão não usada para todo mundo, sem corte de score: quem abriu já decidiu criar. O card do feedback só sai na segunda rodada completa e usa o corte de 7 para escolher entre avançar e reforçar, sem corte novo.
 - **Mais recente não usada.** `findLatestUnusedSuggestionActivityId`: `suggestionReadyAt` preenchido e `suggestionUsedAt` vazio, por `createdAt`. A modal primeiro tenta gerar para a atividade mais recente (`getActivitySuggestion`) e depois consulta, então quem criou uma atividade antes de a nova ter sugestão segue vendo a da anterior.
@@ -1236,3 +1239,21 @@ Data: 2026-12-22
 - **Aplicação na criação.** `ContentItem.avoidFormats` e `reseedFrom`, validados em `contentItemSchema`. A primeira pergunta do item passa `avoidFormats` como `termFormats` do `pickNextFormat`. No tipo `topic`, `mixReseedItems` espalha os re-semeados pela rodada e corta o gerado no teto de 25, porque os itens saem em ordem e no fim nunca chegariam. No tipo `source`, `copyItemsWithReseedFirst` cria um Doc novo com os itens ativos e os re-semeados primeiro: o `@@unique([userId, docId, date])` impede uma segunda atividade no mesmo Doc no mesmo dia.
 - **Subtópicos sem nova moderação.** A criação pela sugestão passa `SuggestedCreation` para `generateAndCreateActivity`, que pula `generateTopicValidation`: assunto novo já foi moderado na sugestão e continuar usa os subtópicos do Doc.
 - **`sourceActivityId`.** Coluna em `Activity`, com FK para `Activity` (`onDelete: SetNull`) e índice, para medir por query quantas atividades nasceram de recomendação e como foram. No sucesso da criação, a origem ganha `suggestionUsedAt`.
+
+## Um tipo só de sugestão, com padrão de erro e título único
+
+Data: 2026-12-28
+
+- **Por que um tipo só.** A modal pedia sempre `advance` e o card pedia `reinforce` abaixo de 7: a mesma atividade mostrava dois títulos. Saíram `purpose`, `topicMode`, `kind` e os tetos de sequência. `ActivitySuggestion` é sempre assunto novo com os erros dentro. `ACTIVITY_SUGGESTION_VERSION` 3 invalida as antigas; `suggestion_reinforce:<id>` de card antigo segue aceito por `parseSuggestionButtonId`.
+- **Lista e material passam pelo modelo.** Vão o título e até 15 termos, com `domainOptions`; `domainKey` só é lido da saída nesse caso. Nas demais o código fixa o objetivo.
+- **Card gera, modal lê.** `resolveCardSuggestion` refaz o agregado em código (o gravado era do fim da primeira rodada, sem os erros da revisão), gera e grava. O diagnóstico não é refeito ali: seria uma terceira chamada com a pessoa esperando. Com `activitySuggestedAt` preenchido, `isSuggestionCurrent` ignora `diagnosisGeneratedAt`, porque o arquivamento refaz o diagnóstico e trocaria um título já visto. No toque vale sempre a gravada.
+- **Limite de 15 s no card.** Medido em 30 execuções locais: 3,1 a 6,1 s somando sugestão e moderação. Passou do limite, sai o card sem título e `saveLateSuggestion` grava em `after()`, só se ninguém tiver gravado outra. Se já existia uma gravada, o card mostra ela e a atrasada é descartada. A pausa entre feedback e card desconta o tempo da geração.
+- **Exemplos no agregado, não no diagnóstico.** O diagnóstico só devolve enums, então a sugestão nunca via o que a pessoa escreveu. `aggregates.errorSamples` (versão 4) guarda até 10 erros por atividade, um por termo, com resposta e correção (`feedbackText`, senão `answerKeys[0]`), 80 caracteres cada, lidos também dos snapshots. Ficar no agregado evita reler as perguntas das atividades anteriores. Agregado antigo não tem o campo e conta como vazio.
+- **Entrada de tamanho estável.** Tetos: 15 exemplos, 15 candidatos, 30 assuntos praticados. A trava de assunto repetido em código segue contra o histórico inteiro.
+- **Padrão em texto livre.** `errorPattern.description` não é enum: uma lista fixa limitaria o que dá para achar. O modelo aponta os exemplos por número e `resolveErrorPattern` exige 2 termos diferentes. Calibrado com in/on/at, this/that/these/those, before/after/between/behind, make/do, some/any e terceira pessoa, mais casos sem padrão (erros sem relação, um erro só, palavras desconhecidas).
+- **Itens do padrão saem da geração de conteúdo.** `generateFocusContent` recebe o padrão na mensagem do usuário e devolve `patternItems` à parte, para o código poder contar e espalhar. Na criação normal a lista vem vazia e é ignorada.
+- **3 em 10 no código.** `mixErrorItems` corta em `resolveErrorItemCap` (30% do total) e espalha com passo mínimo de 10/3, o que garante a janela de 10. Vale para a ordem da primeira rodada; na revisão quem ordena é o SM-2. Termo errado que a geração repetir sai do gerado e só entra pela cota.
+- **Foco não repete o padrão.** No teste local a IA escolheu o foco de preposições junto do padrão de preposições, e mais da metade da atividade virou o erro. O prompt da sugestão proíbe foco do mesmo ponto; não há trava em código, porque o padrão é texto livre.
+- **Não revistos saíram.** Termo acertado e sem segunda passada não é erro nem é novo, então não cabe nos 3 nem nos 7.
+- **Título é o tema.** `topic` (até 6 palavras, recusado em `title_too_long`) é também o recorte passado à geração e o título do Doc e da atividade. Os subtópicos da moderação seguem gravados no Doc, para quem escolher o mesmo assunto à mão depois.
+- **"Recomendado" virou "Feito pra você".** A troca nunca tinha sido implementada: o texto não existia em nenhum commit.

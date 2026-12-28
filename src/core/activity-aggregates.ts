@@ -5,12 +5,19 @@ import type {
   QuestionRatingKind,
   QuestionStatus,
 } from "../lib/prisma";
+import { ANSWER_LANGUAGE_BY_FORMAT } from "../lib/constants";
 import type { ScoreMetadata } from "../lib/activity-score";
 import type { GeneratedDocMetadata } from "../types/domain";
+import { isUnknownAnswerText } from "./answer-language";
 import { shouldRegenerateQuestion } from "./question-rating";
 
 // Subir a cada mudanca de regra: diz de qual versao saiu cada linha do banco.
-export const ACTIVITY_AGGREGATES_VERSION = 3;
+export const ACTIVITY_AGGREGATES_VERSION = 4;
+
+// Poucos exemplos e curtos: sao o que a sugestao le para achar o que se repete,
+// e a entrada dela tem tamanho estavel.
+export const ERROR_SAMPLES_MAX = 10;
+export const ERROR_SAMPLE_MAX_CHARS = 80;
 
 type GradedStatus = Exclude<QuestionStatus, "pending">;
 
@@ -27,6 +34,8 @@ export type AttemptState = {
   status: QuestionStatus | null;
   evalTipClass: EvalTipClass | null;
   answer: string | null;
+  answerKeys: string[];
+  feedbackText: string | null;
   rating: boolean | null;
   ratingKind: QuestionRatingKind | null;
   metadata: unknown;
@@ -73,6 +82,13 @@ export type LexicalAggregate = {
   formats: QuestionFormat[];
 };
 
+export type ErrorSample = {
+  term: string | null;
+  errorClass: EvalTipClass | null;
+  answer: string;
+  correction: string;
+};
+
 export type ActivityAggregates = {
   version: number;
   generatedAt: string;
@@ -98,6 +114,8 @@ export type ActivityAggregates = {
     partial: number;
     wrong: number;
   }[];
+  // Ausente em agregado gravado antes da versao 4.
+  errorSamples?: ErrorSample[];
   doubts: {
     questionId: string;
     text: string;
@@ -129,6 +147,7 @@ export type Attempt = {
   status: GradedStatus;
   evalTipClass: EvalTipClass | null;
   answer: string | null;
+  correction: string | null;
   reasons: ExclusionReason[];
 };
 
@@ -181,6 +200,7 @@ function toAttempt(
     status,
     evalTipClass: state.evalTipClass,
     answer: state.answer,
+    correction: state.feedbackText?.trim() || state.answerKeys[0] || null,
     reasons: findExclusionReasons(state),
   };
 }
@@ -196,6 +216,8 @@ function readSnapshotState(
     rating: snapshot.rating,
     evalTipClass: data.evalTipClass ?? null,
     answer: data.answer ?? null,
+    answerKeys: data.answerKeys ?? [],
+    feedbackText: data.feedbackText ?? null,
     ratingKind: data.ratingKind ?? null,
     metadata: data.metadata ?? null,
   };
@@ -243,6 +265,44 @@ function aggregateLexical(misses: Attempt[]): LexicalAggregate[] {
       };
     })
     .sort((a, b) => b.wrong + b.partial - (a.wrong + a.partial));
+}
+
+// Resposta em portugues nao mostra erro de ingles. As opcoes do audio_choice sao
+// em portugues, mas o mapa nao marca o idioma dele.
+function isEnglishAnswer(format: QuestionFormat | null): boolean {
+  if (!format || format === "audio_choice") return false;
+  return ANSWER_LANGUAGE_BY_FORMAT[format] !== "pt";
+}
+
+function toSampleText(value: string): string {
+  const plain = value.replace(/[*_~]/g, "").replace(/\s+/g, " ").trim();
+  return plain.slice(0, ERROR_SAMPLE_MAX_CHARS);
+}
+
+function toErrorSample(attempt: Attempt): ErrorSample | null {
+  const { question, format, evalTipClass, answer, correction } = attempt;
+  if (!answer?.trim() || !correction || !isEnglishAnswer(format)) return null;
+  if (isUnknownAnswerText(answer)) return null;
+  return {
+    term: question.term,
+    errorClass: evalTipClass,
+    answer: toSampleText(answer),
+    correction: toSampleText(correction),
+  };
+}
+
+// Um por termo, o erro mais recente. Com classe gravada primeiro: diz mais que
+// uma resposta sem relacao com o termo.
+function collectErrorSamples(misses: Attempt[]): ErrorSample[] {
+  const byTerm = new Map<string, ErrorSample>();
+  for (const attempt of [...misses].reverse()) {
+    const key = attempt.question.contentItemId ?? attempt.question.id;
+    const sample = byTerm.has(key) ? null : toErrorSample(attempt);
+    if (sample) byTerm.set(key, sample);
+  }
+  return Array.from(byTerm.values())
+    .sort((a, b) => Number(!a.errorClass) - Number(!b.errorClass))
+    .slice(0, ERROR_SAMPLES_MAX);
 }
 
 function aggregateForm(misses: Attempt[]): ActivityAggregates["form"] {
@@ -341,6 +401,7 @@ export function aggregateActivity(
     lexical: aggregateLexical(misses),
     form: aggregateForm(misses),
     format: aggregateFormat(included),
+    errorSamples: collectErrorSamples(misses),
     doubts,
     excluded: attempts
       .filter((attempt) => !isValidAttempt(attempt))

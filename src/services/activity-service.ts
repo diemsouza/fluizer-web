@@ -54,7 +54,7 @@ import {
 import { MessageChannel } from "../types/message-channel";
 import { sendAndSaveMessage, waitBeforeSend } from "./message-sender-service";
 import { tryCloseActivityAggregates } from "./activity-summary-service";
-import { resolveFeedbackOffer } from "./activity-suggestion-service";
+import { resolveCardSuggestion } from "./activity-suggestion-service";
 
 export async function archiveOrCancelActivity(
   activity: Activity,
@@ -478,19 +478,16 @@ export async function isActivitySuggestionEligible(
   return !!gate && gate.isReviewComplete && gate.mean >= ACTIVITY_ELIGIBLE_SCORE;
 }
 
-// A partir do corte o card avanca; abaixo dele reforca, e sem base para
-// reforcar nao sai card. O 7 decide se o produto sugere avancar.
+// Um tipo so de sugestao, com qualquer media. Sem base para sugerir, o 7 decide
+// se sai o card simples ou nenhum.
 async function resolveSuggestionCard(
   activityId: string,
   userId: string,
   mean: number,
 ): Promise<ActivitySuggestionCard | null> {
-  const offer = await resolveFeedbackOffer(activityId, userId, mean);
-  const isMastered = mean >= ACTIVITY_ELIGIBLE_SCORE;
-  if (!offer) return isMastered ? { variant: "plain" } : null;
-  const { title } = offer;
-  if (offer.purpose === "reinforce") return { variant: "reinforce", activityId, title };
-  return { variant: "advance", activityId, isMastered, title };
+  const preview = await resolveCardSuggestion(activityId, userId);
+  if (preview) return { variant: "suggestion", activityId, ...preview };
+  return mean >= ACTIVITY_ELIGIBLE_SCORE ? { variant: "plain" } : null;
 }
 
 // O ponto de escuta e do audio atual da pergunta: o dela ou, sem ele, o do
@@ -548,15 +545,16 @@ export async function maybeSendActivitySuggestion(
 
   const gate = await readSuggestionGate(activity.id);
   if (!gate?.isReviewComplete) return;
+  const startedAt = Date.now();
+  await channel.notifyTyping(userId, { replyToMessageId });
   const card = await resolveSuggestionCard(activity.id, userId, gate.mean);
   if (!card) return;
 
-  await waitBeforeSend(
-    channel,
-    userId,
-    AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000,
-    { replyToMessageId },
-  );
+  // A geracao ja separou o card do feedback: so completa a pausa que faltar.
+  const pauseMs = AFTER_FEEDBACK_MESSAGE_INTERVAL_SEC * 1000 - (Date.now() - startedAt);
+  if (pauseMs > 0) {
+    await waitBeforeSend(channel, userId, pauseMs, { replyToMessageId });
+  }
   const message = formatActivitySuggestion(card);
   await sendAndSaveMessage({
     channel,

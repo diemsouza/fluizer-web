@@ -31,8 +31,8 @@ const JUMP_SPACE_PX = JUMP_BUTTON_GAP_PX + JUMP_BUTTON_PX + JUMP_BUTTON_GAP_PX;
 const CONTENT_GAP_PX = 12;
 // Ate essa distancia do fim a ultima mensagem aparece inteira.
 const NEAR_BOTTOM_PX = JUMP_SPACE_PX + TYPING_SLOT_PX + CONTENT_GAP_PX;
-// Card do audio de feedback (com "Ver traducao"): espaco reservado entre o
-// feedback e o slot do digitando; o gap-3 da lista completa a folga.
+// Card do audio de feedback (com "Ver traducao"): espaco reservado logo
+// abaixo do feedback, com o digitando no topo ate o audio entrar no lugar.
 const FEEDBACK_AUDIO_CARD_PX = 139;
 
 function msgKey(m: Message): string {
@@ -358,12 +358,17 @@ export const ChatThread = forwardRef<ComposerHandle, ChatThreadProps>(
               })}
               {isAudioReserved && (
                 <div
-                  aria-hidden
                   className="shrink-0"
                   style={{ height: FEEDBACK_AUDIO_CARD_PX }}
-                />
+                >
+                  <TypingIndicatorSlot
+                    isVisible={Boolean(isTyping) && !actions}
+                  />
+                </div>
               )}
-              <TypingIndicatorSlot isVisible={Boolean(isTyping)}>
+              <TypingIndicatorSlot
+                isVisible={Boolean(isTyping) && !isAudioReserved}
+              >
                 {actions}
               </TypingIndicatorSlot>
             </div>

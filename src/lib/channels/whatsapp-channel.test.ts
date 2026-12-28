@@ -32,6 +32,7 @@ import {
   sendWhatsAppTemplate,
   sendWhatsAppTypingIndicator,
 } from "../../vendors/whatsapp.vendor";
+import { formatActivitySuggestion } from "../../core/formatters";
 import { WhatsAppChannel } from "./whatsapp-channel";
 
 describe("WhatsAppChannel.sendMessage", () => {
@@ -69,6 +70,24 @@ describe("WhatsAppChannel.sendMessage", () => {
       [{ id: "new_activity_suggestion", title: "Nova atividade" }],
     );
     expect(result).toEqual({ externalId: "wamid_interactive" });
+  });
+
+  it("card de sugestao sai com o texto e os dois botoes de resposta", async () => {
+    const card = formatActivitySuggestion({
+      variant: "suggestion",
+      activityId: "01ABC",
+      title: "Cozinhar em casa",
+      hasErrors: true,
+    });
+    await channel.sendMessage("5511999999999", card);
+    expect(sendWhatsAppInteractiveButtons).toHaveBeenCalledWith(
+      "5511999999999",
+      expect.stringContaining('"Cozinhar em casa"'),
+      [
+        { id: "suggestion_advance:01ABC", title: "Começar" },
+        { id: "new_activity_suggestion", title: "Escolher outra" },
+      ],
+    );
   });
 
   it("interactive com isOptionList envia o text com lista numerada, sem botões", async () => {

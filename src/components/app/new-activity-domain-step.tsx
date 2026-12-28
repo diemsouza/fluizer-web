@@ -129,7 +129,6 @@ export function NewActivityDomainStep({
     const { ok, body } = await postJson<ActivityOutcomeBody>("/api/app/activities", {
       source: "suggestion",
       activityId,
-      purpose: "advance",
     });
     setIsSubmitting(false);
     if (ok) {

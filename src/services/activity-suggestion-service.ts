@@ -1,38 +1,28 @@
+import { after } from "next/server";
 import { MIN_VALID_QUESTIONS_FOR_GUIDED_PATH } from "../core/activity-aggregates";
 import {
   ACTIVITY_SUGGESTION_VERSION,
-  buildReinforceSuggestion,
-  buildReseedCandidates,
-  buildSourceSuggestion,
-  buildTopicSuggestionContext,
-  buildTopicSuggestionInput,
-  completeTopicSuggestion,
+  buildSuggestionContext,
+  buildSuggestionInput,
+  completeSuggestion,
+  hasSuggestionErrors,
   hasSuggestionEvidence,
-  isReinforceAllowed,
   isSuggestionCurrent,
   readLearningData,
-  resolveReseedCap,
-  resolveTopicSuggestion,
-  revalidateTopicSuggestion,
+  resolveSuggestionDraft,
+  revalidateSuggestion,
   SUGGESTION_PREVIOUS_SUMMARIES,
   toSuggestionEvidence,
-  toUnreviewedItems,
   type ActivitySuggestion,
   type StoredLearningData,
+  type SuggestionContext,
   type SuggestionEvidence,
   type SuggestionHistoryEntry,
-  type SuggestionPurpose,
+  type SuggestionInput,
   type SuggestionRejection,
-  type TopicSuggestionContext,
-  type TopicSuggestionInput,
-  type UnreviewedItem,
+  type SuggestionSource,
 } from "../core/activity-suggestion";
-import { countActiveContentItems, parseContentData } from "../core/content-data";
-import {
-  resolveSuggestionReason,
-  type SuggestionReasonKey,
-} from "../core/suggestion-reason";
-import { ACTIVITY_ELIGIBLE_SCORE } from "../lib/activity-score";
+import { isContentItemActive, parseContentData } from "../core/content-data";
 import { getDomainLabel, MAX_ACTIVITY_QUESTIONS } from "../lib/constants";
 import type { Level } from "../lib/prisma";
 import {
@@ -44,26 +34,29 @@ import {
   markActivitySuggestionUsed,
   saveActivitySuggestion,
 } from "../repo/activities.repo";
-import { findUnreviewedAnsweredQuestions } from "../repo/questions.repo";
 import { findUserById } from "../repo/users.repo";
-import { closeActivitySummary } from "./activity-summary-service";
 import type { GeneratedDocMetadata } from "../types/domain";
 import {
   generateActivitySuggestion,
   generateTopicValidation,
 } from "../vendors/llm.vendor";
+import {
+  buildActivityAggregates,
+  closeActivityAggregates,
+  closeActivitySummary,
+} from "./activity-summary-service";
 
 // Para o dry run da rota de dev: com o que entrou e saiu do modelo.
 export type ActivitySuggestionRun = {
   suggestion: ActivitySuggestion | null;
   rejection: SuggestionRejection | null;
   isStored: boolean;
-  input: TopicSuggestionInput | null;
+  input: SuggestionInput | null;
   rawOutput: string | null;
   error: string | null;
 };
 
-type SuggestionContext = NonNullable<
+type ActivityContext = NonNullable<
   Awaited<ReturnType<typeof findActivitySuggestionContext>>
 >;
 
@@ -79,6 +72,9 @@ const EMPTY_RUN: ActivitySuggestionRun = {
 // Quem pula atividade sem resumo nao some da janela: busca alem das 2.
 const PREVIOUS_SUMMARY_LOOKUP = 10;
 
+// O card e o Continuar esperam a geracao: passou disso, sai sem titulo.
+const CARD_SUGGESTION_TIMEOUT_MS = 15_000;
+
 function rejected(
   rejection: SuggestionRejection,
   extra: Partial<ActivitySuggestionRun> = {},
@@ -89,33 +85,6 @@ function rejected(
 async function resolveLevel(userId: string, fallback: Level): Promise<Level> {
   const user = await findUserById(userId);
   return user?.level ?? fallback;
-}
-
-async function loadUnreviewed(
-  ctx: SuggestionContext,
-  userId: string,
-): Promise<UnreviewedItem[]> {
-  const questions = await findUnreviewedAnsweredQuestions(ctx.id, userId);
-  return toUnreviewedItems(questions, parseContentData(ctx.doc.contentData) ?? []);
-}
-
-function buildSourceRun(
-  ctx: SuggestionContext,
-  evidence: SuggestionEvidence,
-  unreviewed: UnreviewedItem[],
-  level: Level,
-): ActivitySuggestionRun {
-  const items = parseContentData(ctx.doc.contentData) ?? [];
-  const result = buildSourceSuggestion({
-    evidence,
-    unreviewed,
-    docId: ctx.docId,
-    activeItemCount: countActiveContentItems(items),
-    level,
-    generatedAt: new Date(),
-  });
-  if (typeof result === "string") return rejected(result);
-  return { ...EMPTY_RUN, suggestion: result };
 }
 
 async function loadPreviousEvidence(
@@ -145,49 +114,33 @@ async function loadHistory(
   }));
 }
 
-// Moderacao so do assunto novo: o atual ja passou por ela na criacao.
+function readSource({ doc }: ActivityContext): SuggestionSource {
+  const items = parseContentData(doc.contentData) ?? [];
+  return {
+    metadata:
+      doc.source === "generated" ? (doc.metadata as GeneratedDocMetadata | null) : null,
+    title: doc.title,
+    terms: items.filter(isContentItemActive).map(({ term }) => term),
+  };
+}
+
 async function moderateTopic(
-  topic: string,
-  context: TopicSuggestionContext,
+  draft: { domainKey: string; topic: string },
   level: Level,
   userId: string,
 ): Promise<string[] | null> {
   const validated = await generateTopicValidation({
     level,
-    domain: getDomainLabel(context.domainKey),
-    topic,
+    domain: getDomainLabel(draft.domainKey),
+    topic: draft.topic,
     userId,
   });
   return validated.status === "valid" ? validated.subtopics : null;
 }
 
-async function buildTopicRun(
-  ctx: SuggestionContext,
-  evidence: SuggestionEvidence,
-  unreviewed: UnreviewedItem[],
-  level: Level,
-  userId: string,
-): Promise<ActivitySuggestionRun> {
-  const [previous, history] = await Promise.all([
-    loadPreviousEvidence(userId, ctx.createdAt),
-    loadHistory(userId, ctx.createdAt),
-  ]);
-  const newestFirst = [evidence, ...previous];
-  const context = buildTopicSuggestionContext({
-    current: ctx.doc.metadata as GeneratedDocMetadata,
-    history,
-    newestFirst,
-    unreviewed,
-    nextItemCount: MAX_ACTIVITY_QUESTIONS,
-  });
-  if (typeof context === "string") return rejected(context);
-  const input = buildTopicSuggestionInput(context, newestFirst);
-  return generateTopicRun({ input, context, evidence, level, userId, docId: ctx.docId });
-}
-
-async function generateTopicRun(params: {
-  input: TopicSuggestionInput;
-  context: TopicSuggestionContext;
+async function generateRun(params: {
+  input: SuggestionInput;
+  context: SuggestionContext;
   evidence: SuggestionEvidence;
   level: Level;
   userId: string;
@@ -201,16 +154,11 @@ async function generateTopicRun(params: {
   });
   const trace = { input, rawOutput, error };
   if (!result) return rejected("generation_failed", trace);
-  const draft = resolveTopicSuggestion(result, context);
+  const draft = resolveSuggestionDraft(result, context);
   if (typeof draft === "string") return rejected(draft, trace);
-  const moderatedSubtopics =
-    draft.topicMode === "new_topic"
-      ? await moderateTopic(draft.topic, context, level, userId)
-      : null;
-  const suggestion = completeTopicSuggestion({
+  const suggestion = completeSuggestion({
     draft,
-    context,
-    moderatedSubtopics,
+    subtopics: await moderateTopic(draft, level, userId),
     evidence,
     level,
     model,
@@ -221,29 +169,39 @@ async function generateTopicRun(params: {
 }
 
 async function runSuggestion(
-  ctx: SuggestionContext,
+  ctx: ActivityContext,
   userId: string,
 ): Promise<ActivitySuggestionRun> {
   const evidence = toSuggestionEvidence(ctx.id, readLearningData(ctx.learningData));
   if (!evidence || !hasSuggestionEvidence(evidence)) {
     return rejected("below_evidence_floor");
   }
-  const [level, unreviewed] = await Promise.all([
+  const [level, previous, history] = await Promise.all([
     resolveLevel(userId, ctx.userLevel),
-    loadUnreviewed(ctx, userId),
+    loadPreviousEvidence(userId, ctx.createdAt),
+    loadHistory(userId, ctx.createdAt),
   ]);
-  if (ctx.doc.source !== "generated") {
-    return buildSourceRun(ctx, evidence, unreviewed, level);
-  }
-  return buildTopicRun(ctx, evidence, unreviewed, level, userId);
+  const newestFirst = [evidence, ...previous];
+  const context = buildSuggestionContext({
+    source: readSource(ctx),
+    history,
+    newestFirst,
+    nextItemCount: MAX_ACTIVITY_QUESTIONS,
+  });
+  const input = buildSuggestionInput(context, newestFirst);
+  return generateRun({ input, context, evidence, level, userId, docId: ctx.docId });
+}
+
+function logRejection(activityId: string, { rejection }: ActivitySuggestionRun): void {
+  if (rejection) console.warn("[activity-suggestion] empty", { activityId, rejection });
 }
 
 // Base parcial (agregado da metade da rodada, sem diagnostico): roda a chamada 1
 // sob demanda, sem nada agendado. Abaixo do piso nem chama.
 async function ensureDiagnosis(
-  ctx: SuggestionContext,
+  ctx: ActivityContext,
   userId: string,
-): Promise<SuggestionContext | null> {
+): Promise<ActivityContext | null> {
   const { aggregates, diagnosis } = readLearningData(ctx.learningData);
   if (!aggregates || diagnosis) return ctx;
   if (aggregates.coverage.validQuestions < MIN_VALID_QUESTIONS_FOR_GUIDED_PATH) {
@@ -263,121 +221,86 @@ export async function requestActivitySuggestion(
   const ctx = loaded && (await ensureDiagnosis(loaded, userId));
   if (!ctx) return null;
   const data = readLearningData(ctx.learningData);
-  if (isSuggestionCurrent(data) && data.suggestion) {
+  const isCardSent = ctx.activitySuggestedAt !== null;
+  if (data.suggestion && isSuggestionCurrent(data, isCardSent)) {
     return { ...EMPTY_RUN, suggestion: data.suggestion, isStored: true };
   }
   const run = await runSuggestion(ctx, userId);
   if (run.suggestion) {
     await saveActivitySuggestion(activityId, userId, run.suggestion);
   }
-  if (run.rejection) {
-    console.warn("[activity-suggestion] empty", { activityId, rejection: run.rejection });
-  }
+  logRejection(activityId, run);
   return run;
 }
 
-// Para calibrar: gera sempre, ignora a gravada e nao grava.
+// Para calibrar: gera sempre, ignora a gravada e nao grava. Refaz o agregado
+// antes, como o card.
 export async function previewActivitySuggestion(
   activityId: string,
   userId: string,
 ): Promise<ActivitySuggestionRun | null> {
   const ctx = await findActivitySuggestionContext(activityId, userId);
   if (!ctx) return null;
-  return runSuggestion(ctx, userId);
-}
-
-// Ponto de entrada do produto: falha, demora ou reprovacao viram campo vazio,
-// nunca erro para o usuario.
-export async function getActivitySuggestion(
-  activityId: string,
-  userId: string,
-): Promise<ActivitySuggestion | null> {
-  try {
-    const run = await requestActivitySuggestion(activityId, userId);
-    return run?.suggestion ?? null;
-  } catch (err) {
-    console.error("[getActivitySuggestion] failed", { activityId, err });
-    return null;
-  }
-}
-
-async function buildRevalidationContext(
-  ctx: SuggestionContext,
-  userId: string,
-): Promise<TopicSuggestionContext | SuggestionRejection> {
-  return buildTopicSuggestionContext({
-    current: ctx.doc.metadata as GeneratedDocMetadata,
-    history: await loadHistory(userId, new Date()),
-    newestFirst: [],
-    unreviewed: [],
-    nextItemCount: MAX_ACTIVITY_QUESTIONS,
-  });
+  const aggregates = await buildActivityAggregates(activityId, userId);
+  const learningData = {
+    ...readLearningData(ctx.learningData),
+    ...(aggregates ? { aggregates } : {}),
+  };
+  return runSuggestion({ ...ctx, learningData }, userId);
 }
 
 // Reprovada no uso: marca como usada e some, sem erro para a pessoa.
 async function revalidateStored(
-  ctx: SuggestionContext,
+  activityId: string,
   suggestion: ActivitySuggestion,
   userId: string,
 ): Promise<boolean> {
-  if (suggestion.kind === "source") return true;
-  const context = await buildRevalidationContext(ctx, userId);
-  const rejection =
-    typeof context === "string"
-      ? context
-      : revalidateTopicSuggestion(suggestion, context);
+  const history = await loadHistory(userId, new Date());
+  const rejection = revalidateSuggestion(suggestion, history);
   if (!rejection) return true;
-  console.warn("[activity-suggestion] stale", { activityId: ctx.id, rejection });
-  await markActivitySuggestionUsed(ctx.id, userId);
+  console.warn("[activity-suggestion] stale", { activityId, rejection });
+  await markActivitySuggestionUsed(activityId, userId);
   return false;
 }
 
 function readUsableSuggestion(data: StoredLearningData): ActivitySuggestion | null {
   const { suggestion } = data;
-  if (!suggestion || suggestion.version !== ACTIVITY_SUGGESTION_VERSION) return null;
-  return suggestion;
+  return suggestion?.version === ACTIVITY_SUGGESTION_VERSION ? suggestion : null;
 }
 
-export type ActivityRecommendation = {
-  activityId: string;
-  title: string;
-  reasonKey: SuggestionReasonKey | null;
-};
+// O que card e modal mostram, sempre da mesma sugestao gravada.
+export type SuggestionPreview = { title: string | null; hasErrors: boolean };
 
-function readSuggestionTitle(
-  ctx: SuggestionContext,
-  suggestion: ActivitySuggestion,
-): string | null {
-  const title = suggestion.kind === "topic" ? suggestion.subtopic : ctx.doc.title;
-  return title?.trim() ? title : null;
-}
-
-function toRecommendation(
-  ctx: SuggestionContext,
-  suggestion: ActivitySuggestion,
-  data: StoredLearningData,
-): ActivityRecommendation {
+function toPreview(suggestion: ActivitySuggestion | null): SuggestionPreview {
   return {
-    activityId: ctx.id,
-    title: readSuggestionTitle(ctx, suggestion) ?? "",
-    reasonKey: resolveSuggestionReason(suggestion, data.diagnosis ?? null),
+    title: suggestion?.topic ?? null,
+    hasErrors: !!suggestion && hasSuggestionErrors(suggestion),
   };
+}
+
+export type ActivityRecommendation = SuggestionPreview & { activityId: string };
+
+async function tryRequestSuggestion(activityId: string, userId: string): Promise<void> {
+  try {
+    await requestActivitySuggestion(activityId, userId);
+  } catch (err) {
+    console.error("[tryRequestSuggestion] failed", { activityId, err });
+  }
 }
 
 async function findRecommendation(userId: string): Promise<ActivityRecommendation | null> {
   const latestId = await findLatestActivityId(userId);
-  if (latestId) await getActivitySuggestion(latestId, userId);
+  if (latestId) await tryRequestSuggestion(latestId, userId);
   const activityId = await findLatestUnusedSuggestionActivityId(userId);
   if (!activityId) return null;
   const ctx = await findActivitySuggestionContext(activityId, userId);
   if (!ctx) return null;
-  const data = readLearningData(ctx.learningData);
-  const suggestion = readUsableSuggestion(data);
-  if (!suggestion || !(await revalidateStored(ctx, suggestion, userId))) return null;
-  return toRecommendation(ctx, suggestion, data);
+  const suggestion = readUsableSuggestion(readLearningData(ctx.learningData));
+  if (!suggestion || !(await revalidateStored(activityId, suggestion, userId))) return null;
+  return { activityId, ...toPreview(suggestion) };
 }
 
-// Opcao "Recomendado" da modal: gera para a atividade mais recente e devolve a
+// Opcao "Feito pra voce" da modal: gera para a atividade mais recente e devolve a
 // mais recente nao usada. Qualquer falha vira null, nunca erro.
 export async function getActivityRecommendation(
   userId: string,
@@ -390,135 +313,88 @@ export async function getActivityRecommendation(
   }
 }
 
-async function buildReinforce(
-  ctx: SuggestionContext,
-  evidence: SuggestionEvidence,
-  userId: string,
-): Promise<ActivitySuggestion | null> {
-  const [level, unreviewed, history] = await Promise.all([
-    resolveLevel(userId, ctx.userLevel),
-    loadUnreviewed(ctx, userId),
-    loadHistory(userId, ctx.createdAt),
-  ]);
-  if (ctx.doc.source !== "generated") {
-    return buildSourceRun(ctx, evidence, unreviewed, level).suggestion;
-  }
-  const current = ctx.doc.metadata as GeneratedDocMetadata;
-  if (!isReinforceAllowed(history, current)) return null;
-  const context = buildTopicSuggestionContext({
-    current,
-    history,
-    newestFirst: [evidence],
-    unreviewed,
-    nextItemCount: MAX_ACTIVITY_QUESTIONS,
-  });
-  if (typeof context === "string") return null;
-  const result = buildReinforceSuggestion({ context, evidence, level, generatedAt: new Date() });
-  return typeof result === "string" ? null : result;
-}
-
-async function buildAdvance(
-  ctx: SuggestionContext,
-  userId: string,
-): Promise<ActivitySuggestion | null> {
-  const run = await requestActivitySuggestion(ctx.id, userId);
-  const suggestion = run?.suggestion ?? null;
-  if (!suggestion) return null;
-  return (await revalidateStored(ctx, suggestion, userId)) ? suggestion : null;
-}
-
-// No toque (card ou modal): o modelo so roda aqui. null cai no fluxo normal.
+// No toque (card ou modal): usa a gravada, que e a do titulo mostrado, e so gera
+// se ela faltar. null cai no fluxo normal.
 export async function resolveSuggestionForUse(
   activityId: string,
   userId: string,
-  purpose: SuggestionPurpose,
 ): Promise<ActivitySuggestion | null> {
   const ctx = await findActivitySuggestionContext(activityId, userId);
   if (!ctx) return null;
-  if (purpose === "advance") return buildAdvance(ctx, userId);
-  const evidence = toSuggestionEvidence(ctx.id, readLearningData(ctx.learningData));
-  if (!evidence) return null;
-  return buildReinforce(ctx, evidence, userId);
+  const stored = readUsableSuggestion(readLearningData(ctx.learningData));
+  const suggestion =
+    stored ?? (await requestActivitySuggestion(activityId, userId))?.suggestion ?? null;
+  if (!suggestion) return null;
+  return (await revalidateStored(activityId, suggestion, userId)) ? suggestion : null;
 }
 
-export type FeedbackOffer = {
-  purpose: SuggestionPurpose;
-  // So da sugestao ja gravada: o card nunca chama o modelo para mostrar titulo.
-  title: string | null;
-};
-
-type OfferState = {
-  ctx: SuggestionContext;
-  data: StoredLearningData;
-  evidence: SuggestionEvidence;
-  unreviewed: UnreviewedItem[];
-  history: SuggestionHistoryEntry[];
-};
-
-function hasReinforceCandidates(state: OfferState): boolean {
-  const { ctx, evidence, unreviewed, history } = state;
-  if (ctx.doc.source !== "generated") {
-    const items = parseContentData(ctx.doc.contentData) ?? [];
-    const cap = resolveReseedCap(countActiveContentItems(items));
-    return cap > 0 && buildReseedCandidates([evidence], unreviewed).length > 0;
-  }
-  const context = buildTopicSuggestionContext({
-    current: ctx.doc.metadata as GeneratedDocMetadata,
-    history,
-    newestFirst: [evidence],
-    unreviewed,
-    nextItemCount: MAX_ACTIVITY_QUESTIONS,
+async function waitForCard<T>(promise: Promise<T>): Promise<T | "timeout"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), CARD_SUGGESTION_TIMEOUT_MS);
   });
-  if (typeof context === "string") return false;
-  return context.reseedCap > 0 && context.candidates.length > 0;
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-function readCurrentSuggestion(state: OfferState): ActivitySuggestion | null {
-  return isSuggestionCurrent(state.data) ? readUsableSuggestion(state.data) : null;
-}
-
-function readOfferTitle(state: OfferState, purpose: SuggestionPurpose): string | null {
-  const stored = readCurrentSuggestion(state);
-  if (!stored || stored.purpose !== purpose) return null;
-  return readSuggestionTitle(state.ctx, stored);
-}
-
-function isReinforceOffered(state: OfferState): boolean {
-  if (!hasReinforceCandidates(state)) return false;
-  if (state.ctx.doc.source !== "generated") return true;
-  return isReinforceAllowed(state.history, state.ctx.doc.metadata as GeneratedDocMetadata);
-}
-
-async function loadOfferState(activityId: string, userId: string): Promise<OfferState | null> {
-  const ctx = await findActivitySuggestionContext(activityId, userId);
-  if (!ctx) return null;
-  const data = readLearningData(ctx.learningData);
-  const evidence = toSuggestionEvidence(ctx.id, data);
-  if (!evidence || !hasSuggestionEvidence(evidence)) return null;
-  const [unreviewed, history] = await Promise.all([
-    loadUnreviewed(ctx, userId),
-    loadHistory(userId, ctx.createdAt),
-  ]);
-  return { ctx, data, evidence, unreviewed, history };
-}
-
-// Card do feedback na segunda rodada completa, sem modelo: abaixo do corte
-// reforca, a partir dele (ou com o teto de reforco atingido) avanca. null: sem
-// base para sugerir, fica o card de sempre.
-export async function resolveFeedbackOffer(
+// Demorou para o card: grava depois, para o botao e a modal. Se alguem ja gerou
+// outra nesse meio tempo, fica a que a pessoa pode ter visto.
+async function saveLateSuggestion(
   activityId: string,
   userId: string,
-  mean: number,
-): Promise<FeedbackOffer | null> {
+  pending: Promise<ActivitySuggestionRun>,
+): Promise<void> {
   try {
-    const state = await loadOfferState(activityId, userId);
-    if (!state) return null;
-    if (mean < ACTIVITY_ELIGIBLE_SCORE && isReinforceOffered(state)) {
-      return { purpose: "reinforce", title: readOfferTitle(state, "reinforce") };
-    }
-    return { purpose: "advance", title: readOfferTitle(state, "advance") };
+    const run = await pending;
+    logRejection(activityId, run);
+    const ctx = await findActivitySuggestionContext(activityId, userId);
+    if (!run.suggestion || !ctx) return;
+    if (readUsableSuggestion(readLearningData(ctx.learningData))) return;
+    await saveActivitySuggestion(activityId, userId, run.suggestion);
   } catch (err) {
-    console.error("[resolveFeedbackOffer] failed", { activityId, err });
+    console.error("[saveLateSuggestion] failed", { activityId, err });
+  }
+}
+
+async function generateForCard(
+  ctx: ActivityContext,
+  userId: string,
+): Promise<ActivitySuggestion | null> {
+  const stored = readUsableSuggestion(readLearningData(ctx.learningData));
+  const pending = runSuggestion(ctx, userId).catch((err: unknown) => {
+    console.error("[generateForCard] failed", { activityId: ctx.id, err });
+    return rejected("generation_failed");
+  });
+  const run = await waitForCard(pending);
+  if (run === "timeout") {
+    if (!stored) after(() => saveLateSuggestion(ctx.id, userId, pending));
+    return stored;
+  }
+  logRejection(ctx.id, run);
+  if (!run.suggestion) return stored;
+  await saveActivitySuggestion(ctx.id, userId, run.suggestion);
+  return run.suggestion;
+}
+
+// Card do feedback na segunda rodada completa. Refaz o agregado antes, para a
+// sugestao ler os erros da revisao, e gera a definitiva. null: sem base para
+// sugerir. title null: a geracao falhou ou demorou.
+export async function resolveCardSuggestion(
+  activityId: string,
+  userId: string,
+): Promise<SuggestionPreview | null> {
+  try {
+    await closeActivityAggregates(activityId, userId);
+    const ctx = await findActivitySuggestionContext(activityId, userId);
+    if (!ctx) return null;
+    const evidence = toSuggestionEvidence(ctx.id, readLearningData(ctx.learningData));
+    if (!hasSuggestionEvidence(evidence)) return null;
+    return toPreview(await generateForCard(ctx, userId));
+  } catch (err) {
+    console.error("[resolveCardSuggestion] failed", { activityId, err });
     return null;
   }
 }

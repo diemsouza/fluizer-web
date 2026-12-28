@@ -68,6 +68,8 @@ function answeredRows(count: number): AggregateRow[] {
     status: "right",
     evalTipClass: null,
     answer: null,
+    answerKeys: [],
+    feedbackText: null,
     rating: null,
     ratingKind: null,
     metadata: null,

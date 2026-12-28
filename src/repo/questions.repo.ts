@@ -104,6 +104,8 @@ const AGGREGATE_SELECT = {
   status: true,
   evalTipClass: true,
   answer: true,
+  answerKeys: true,
+  feedbackText: true,
   rating: true,
   ratingKind: true,
   metadata: true,
@@ -178,24 +180,6 @@ export async function countAnsweredQuestions(
 ): Promise<number> {
   return prisma.question.count({
     where: { activityId, userId, deletedAt: null, attemptCount: { gt: 0 } },
-  });
-}
-
-// Respondidas na primeira rodada e ainda sem a revisao.
-export async function findUnreviewedAnsweredQuestions(
-  activityId: string,
-  userId: string,
-): Promise<{ contentItemId: string | null; questionFormat: QuestionFormat | null }[]> {
-  return prisma.question.findMany({
-    where: {
-      activityId,
-      userId,
-      deletedAt: null,
-      attemptCount: { gt: 0 },
-      reviewedAt: null,
-    },
-    orderBy: { createdAt: "asc" },
-    select: { contentItemId: true, questionFormat: true },
   });
 }
 

@@ -1,4 +1,5 @@
 import {
+  DOMAINS,
   EVAL_TIP_CLASSES_BY_FORMAT,
   FOCUS_ENUM,
   MAX_ACTIVITY_FOCUS,
@@ -11,29 +12,33 @@ import {
   type SummarySkill,
 } from "../lib/llm-schemas";
 import type { Level, QuestionFormat } from "../lib/prisma";
-import type { ContentItem } from "../types/content-item";
 import type { GeneratedDocMetadata } from "../types/domain";
 import {
   MIN_VALID_QUESTIONS_FOR_GUIDED_PATH,
   type ActivityAggregates,
+  type ErrorSample,
 } from "./activity-aggregates";
 import { DEFAULT_FOCUS_KEY, isDomainId } from "./activity-request";
 import { SKILL_BY_FORMAT, type ActivitySummary } from "./activity-summary";
+import { resolveErrorItemCap } from "./content-data";
 import { isValidFocusKey } from "./focus";
 
 // Subir a cada mudanca de prompt, entrada, saida ou trava.
-export const ACTIVITY_SUGGESTION_VERSION = 2;
+export const ACTIVITY_SUGGESTION_VERSION = 3;
 
-export const SUGGESTION_MIN_RESEED_TERMS = 3;
-export const SUGGESTION_MAX_RESEED_TERMS = 5;
-// Com 2 seguidas no mesmo assunto, a proxima troca.
-export const SUGGESTION_MAX_TOPIC_STREAK = 2;
 export const SUGGESTION_MAX_FOCUS_STREAK = 2;
-// Reforco no mesmo assunto: com 2 seguidas, a proxima avanca mesmo sem dominio,
-// para quem esta travado nao ficar preso no assunto.
-export const SUGGESTION_MAX_REINFORCE_STREAK = 2;
 // Quantas atividades anteriores com resumo entram no diagnostico.
 export const SUGGESTION_PREVIOUS_SUMMARIES = 2;
+export const SUGGESTION_MAX_TITLE_WORDS = 6;
+// Um erro sozinho nao e padrao.
+export const SUGGESTION_MIN_PATTERN_EXAMPLES = 2;
+// O mesmo numero esta escrito em prompts/gen-content.md.
+export const SUGGESTION_PATTERN_ITEMS = 3;
+// Tetos da entrada: ela nao cresce com o uso.
+export const SUGGESTION_MAX_SAMPLES = 15;
+export const SUGGESTION_MAX_CANDIDATES = 15;
+export const SUGGESTION_MAX_TOPICS_IN_PROMPT = 30;
+export const SUGGESTION_MAX_SOURCE_TERMS = 15;
 // Vocabulario geral e o foco padrao de quase toda atividade, nao um reforco:
 // fica fora do teto de focos seguidos.
 const FOCUS_STREAK_EXEMPT_KEYS = [DEFAULT_FOCUS_KEY];
@@ -46,40 +51,28 @@ export type ReseedTerm = {
   avoidFormats: QuestionFormat[];
 };
 
-// advance: proxima pelo aprendizado (modelo); reinforce: os termos que nao
-// fixaram, no mesmo assunto, montada so por codigo.
-export type SuggestionPurpose = "advance" | "reinforce";
+// Confusao que se repete, de qualquer tipo, descrita pelo modelo em texto livre.
+export type SuggestionErrorPattern = {
+  description: string;
+  examples: { answer: string; correction: string }[];
+};
 
-type SuggestionBase = {
+// Um tipo so: assunto novo, com os erros dentro. topic e o titulo do card, da
+// modal e da atividade criada, e o tema da geracao de conteudo.
+export type ActivitySuggestion = {
   version: number;
-  purpose: SuggestionPurpose;
   generatedAt: string;
   // Diagnostico de onde saiu: diferente do gravado, a sugestao ficou para tras.
   diagnosisGeneratedAt: string;
   level: Level;
-  reseedTerms: ReseedTerm[];
-};
-
-// Atividade de texto: outro assunto ou subtopico dentro do mesmo objetivo.
-export type TopicSuggestion = SuggestionBase & {
-  kind: "topic";
-  // null no reforco, que nao passa por modelo.
-  model: string | null;
+  model: string;
   domainKey: DomainId;
-  topicMode: ActivitySuggestionResult["topicMode"];
   topic: string;
   subtopics: string[];
-  subtopic: string;
   focusKeys: string[];
+  reseedTerms: ReseedTerm[];
+  errorPattern: SuggestionErrorPattern | null;
 };
-
-// Lista ou material: nao tem objetivo nem assunto, volta a mesma fonte.
-export type SourceSuggestion = SuggestionBase & {
-  kind: "source";
-  docId: string;
-};
-
-export type ActivitySuggestion = TopicSuggestion | SourceSuggestion;
 
 export type StoredLearningData = {
   aggregates?: ActivityAggregates;
@@ -100,29 +93,25 @@ export type SuggestionHistoryEntry = {
   metadata: GeneratedDocMetadata | null;
 };
 
-export type PracticedTopic = { topic: string; subtopics: string[] };
+// Lista ou material nao tem objetivo nem assunto: o modelo le o titulo e os
+// termos e escolhe o objetivo.
+export type SuggestionSource = {
+  metadata: GeneratedDocMetadata | null;
+  title: string | null;
+  terms: string[];
+};
 
 export type ReseedCandidate = ReseedTerm & { index: number };
 
-// Item respondido na primeira rodada que nao teve a segunda passada: quem sai no
-// meio leva ele para a proxima. formats: os que ele ja teve.
-export type UnreviewedItem = {
-  contentItemId: string;
-  term: string | null;
-  formats: QuestionFormat[];
-};
-
 export type SuggestionRejection =
   | "below_evidence_floor"
-  | "no_domain"
-  | "no_reseed_terms"
   | "generation_failed"
-  | "continue_blocked"
+  | "no_domain"
   | "missing_topic"
+  | "title_too_long"
   | "topic_practiced"
   | "no_focus"
   | "moderation_rejected"
-  | "subtopic_practiced"
   | "focus_blocked";
 
 export function readLearningData(value: unknown): StoredLearningData {
@@ -145,14 +134,20 @@ export function hasSuggestionEvidence(evidence: SuggestionEvidence | null): bool
   return validQuestions >= MIN_VALID_QUESTIONS_FOR_GUIDED_PATH;
 }
 
-// Gravada de outra versao ou de outro diagnostico nao vale: o arquivamento refaz o diagnostico.
-export function isSuggestionCurrent(data: StoredLearningData): boolean {
+// Gravada de outra versao ou de outro diagnostico nao vale. Depois que o card
+// saiu ela fica fixa: a modal mostra o mesmo titulo que a pessoa ja viu.
+export function isSuggestionCurrent(
+  data: StoredLearningData,
+  isCardSent: boolean,
+): boolean {
   const { suggestion, diagnosis } = data;
-  if (!suggestion || !diagnosis) return false;
-  return (
-    suggestion.version === ACTIVITY_SUGGESTION_VERSION &&
-    suggestion.diagnosisGeneratedAt === diagnosis.generatedAt
-  );
+  if (suggestion?.version !== ACTIVITY_SUGGESTION_VERSION) return false;
+  if (isCardSent) return true;
+  return !!diagnosis && suggestion.diagnosisGeneratedAt === diagnosis.generatedAt;
+}
+
+export function hasSuggestionErrors(suggestion: ActivitySuggestion): boolean {
+  return suggestion.reseedTerms.length > 0 || suggestion.errorPattern !== null;
 }
 
 export function normalizeTopic(value: string): string {
@@ -167,50 +162,16 @@ export function normalizeTopic(value: string): string {
   );
 }
 
-function isSameTopic(
-  metadata: GeneratedDocMetadata | null,
-  current: GeneratedDocMetadata,
-): boolean {
-  return (
-    metadata?.domainKey === current.domainKey &&
-    normalizeTopic(metadata.topic) === normalizeTopic(current.topic)
-  );
-}
-
-// Sem janela: e o que impede o looping, a janela dos resumos so diagnostica.
-export function buildPracticedTopics(
-  history: SuggestionHistoryEntry[],
-  domainKey: string,
-): PracticedTopic[] {
-  const byTopic = new Map<string, PracticedTopic>();
+// Sem janela: e o que impede a repeticao, a janela dos resumos so diagnostica.
+// Da mais nova para a mais antiga.
+export function listPracticedTopics(history: SuggestionHistoryEntry[]): string[] {
+  const byKey = new Map<string, string>();
   for (const { metadata } of history) {
-    if (metadata?.domainKey !== domainKey || !metadata.topic) continue;
+    if (!metadata?.topic) continue;
     const key = normalizeTopic(metadata.topic);
-    const entry = byTopic.get(key) ?? { topic: metadata.topic, subtopics: [] };
-    if (metadata.subtopic && !entry.subtopics.includes(metadata.subtopic)) {
-      entry.subtopics.push(metadata.subtopic);
-    }
-    byTopic.set(key, entry);
+    if (!byKey.has(key)) byKey.set(key, metadata.topic);
   }
-  return Array.from(byTopic.values());
-}
-
-export function listRemainingSubtopics(
-  current: GeneratedDocMetadata,
-  practiced: PracticedTopic[],
-): string[] {
-  const key = normalizeTopic(current.topic);
-  const done = practiced.find(({ topic }) => normalizeTopic(topic) === key);
-  const used = new Set((done?.subtopics ?? []).map(normalizeTopic));
-  return (current.subtopics ?? []).filter((s) => !used.has(normalizeTopic(s)));
-}
-
-export function countTopicStreak(
-  history: SuggestionHistoryEntry[],
-  current: GeneratedDocMetadata,
-): number {
-  const breakAt = history.findIndex(({ metadata }) => !isSameTopic(metadata, current));
-  return breakAt === -1 ? history.length : breakAt;
+  return Array.from(byKey.values());
 }
 
 export function findBlockedFocusKeys(history: SuggestionHistoryEntry[]): string[] {
@@ -221,15 +182,6 @@ export function findBlockedFocusKeys(history: SuggestionHistoryEntry[]): string[
     (key) =>
       !FOCUS_STREAK_EXEMPT_KEYS.includes(key) &&
       rest.every((keys) => keys.includes(key)),
-  );
-}
-
-export function isTopicChangeRequired(
-  remainingSubtopics: string[],
-  topicStreak: number,
-): boolean {
-  return (
-    remainingSubtopics.length === 0 || topicStreak >= SUGGESTION_MAX_TOPIC_STREAK
   );
 }
 
@@ -313,55 +265,26 @@ export function buildAxes(oldestFirst: SuggestionEvidence[]): SuggestionAxis[] {
   );
 }
 
-function findAvoidFormats(
-  contentItemId: string,
-  aggregates: ActivityAggregates,
-): QuestionFormat[] {
-  const lexical = aggregates.lexical.find((l) => l.contentItemId === contentItemId);
-  return Array.from(new Set(lexical?.formats ?? []));
-}
-
-function createCandidateList(): {
-  candidates: ReseedCandidate[];
-  push: (term: ReseedTerm) => void;
-} {
-  const candidates: ReseedCandidate[] = [];
-  const seen = new Set<string>();
-  const push = (reseed: ReseedTerm): void => {
-    const key = reseed.term ? normalizeTopic(reseed.term) : reseed.contentItemId;
-    if (seen.has(key)) return;
-    seen.add(key);
-    candidates.push({ index: candidates.length + 1, ...reseed });
-  };
-  return { candidates, push };
-}
-
-// Atual primeiro; o mesmo termo em duas atividades entra uma vez, pela mais nova.
-// Os nao revistos da atual entram depois dos que falharam.
+// Atual primeiro. O termo de uma anterior que ja voltou na atual nao volta de
+// novo, e o mesmo termo em duas atividades entra uma vez, pela mais nova.
 export function buildReseedCandidates(
   newestFirst: SuggestionEvidence[],
-  unreviewed: UnreviewedItem[] = [],
+  currentTerms: string[],
 ): ReseedCandidate[] {
-  const { candidates, push } = createCandidateList();
-  for (const { activityId, aggregates, diagnosis } of newestFirst) {
-    for (const { contentItemId, term } of diagnosis.reviewTerms) {
+  const candidates: ReseedCandidate[] = [];
+  const current = new Set(currentTerms.map(normalizeTopic));
+  const seen = new Set<string>();
+  newestFirst.forEach(({ activityId, aggregates }, position) => {
+    for (const { contentItemId, term, formats } of aggregates.lexical) {
       if (!contentItemId) continue;
-      const avoidFormats = findAvoidFormats(contentItemId, aggregates);
-      push({ activityId, contentItemId, term, avoidFormats });
+      const key = term ? normalizeTopic(term) : contentItemId;
+      if (seen.has(key) || (position > 0 && current.has(key))) continue;
+      seen.add(key);
+      const index = candidates.length + 1;
+      candidates.push({ index, activityId, contentItemId, term, avoidFormats: formats });
     }
-  }
-  const currentId = newestFirst[0]?.activityId;
-  if (!currentId) return candidates;
-  for (const { contentItemId, term, formats } of unreviewed) {
-    push({ activityId: currentId, contentItemId, term, avoidFormats: formats });
-  }
-  return candidates;
-}
-
-// Reforco e sempre minoria do que a proxima atividade vai ter.
-export function resolveReseedCap(nextItemCount: number): number {
-  const minority = Math.max(0, Math.floor((nextItemCount - 1) / 2));
-  return Math.min(SUGGESTION_MAX_RESEED_TERMS, minority);
+  });
+  return candidates.slice(0, SUGGESTION_MAX_CANDIDATES);
 }
 
 function toReseedTerm(candidate: ReseedCandidate): ReseedTerm {
@@ -369,87 +292,51 @@ function toReseedTerm(candidate: ReseedCandidate): ReseedTerm {
   return { activityId, contentItemId, term, avoidFormats };
 }
 
-// Os indicados vem primeiro; faltando para o minimo, completa pela ordem.
+// Os indicados vem primeiro; depois completa o teto pela ordem.
 export function pickReseedTerms(
   candidates: ReseedCandidate[],
   indexes: number[],
   cap: number,
 ): ReseedTerm[] {
-  const picked: ReseedCandidate[] = [];
-  for (const index of indexes) {
-    const candidate = candidates[index - 1];
-    if (candidate && !picked.includes(candidate)) picked.push(candidate);
-  }
-  const minimum = Math.min(SUGGESTION_MIN_RESEED_TERMS, cap);
-  for (const candidate of candidates) {
-    if (picked.length >= minimum) break;
-    if (!picked.includes(candidate)) picked.push(candidate);
-  }
-  return picked.slice(0, cap).map(toReseedTerm);
+  const indicated = indexes.flatMap((index) => candidates[index - 1] ?? []);
+  return Array.from(new Set([...indicated, ...candidates]))
+    .slice(0, cap)
+    .map(toReseedTerm);
 }
 
-export function buildSourceSuggestion(params: {
-  evidence: SuggestionEvidence;
-  unreviewed: UnreviewedItem[];
-  docId: string;
-  activeItemCount: number;
-  level: Level;
-  generatedAt: Date;
-}): SourceSuggestion | SuggestionRejection {
-  const { evidence, unreviewed, docId, activeItemCount, level, generatedAt } = params;
-  const candidates = buildReseedCandidates([evidence], unreviewed);
-  const reseedTerms = pickReseedTerms(
-    candidates,
-    [],
-    resolveReseedCap(activeItemCount),
-  );
-  if (reseedTerms.length === 0) return "no_reseed_terms";
-  return {
-    kind: "source",
-    version: ACTIVITY_SUGGESTION_VERSION,
-    purpose: "advance",
-    generatedAt: generatedAt.toISOString(),
-    diagnosisGeneratedAt: evidence.diagnosis.generatedAt,
-    level,
-    reseedTerms,
-    docId,
-  };
+export function collectSamples(newestFirst: SuggestionEvidence[]): ErrorSample[] {
+  return newestFirst
+    .flatMap(({ aggregates }) => aggregates.errorSamples ?? [])
+    .slice(0, SUGGESTION_MAX_SAMPLES);
 }
 
-export type TopicSuggestionContext = {
-  domainKey: DomainId;
-  current: GeneratedDocMetadata;
-  practicedTopics: PracticedTopic[];
-  remainingSubtopics: string[];
-  topicStreak: number;
-  isTopicChangeRequired: boolean;
+export type SuggestionContext = {
+  // null em lista e material: quem escolhe e o modelo.
+  domainKey: DomainId | null;
+  source: SuggestionSource;
+  practicedTopics: string[];
   blockedFocusKeys: string[];
   candidates: ReseedCandidate[];
-  reseedCap: number;
+  samples: ErrorSample[];
+  errorItemCap: number;
 };
 
-export function buildTopicSuggestionContext(params: {
-  current: GeneratedDocMetadata;
+export function buildSuggestionContext(params: {
+  source: SuggestionSource;
   history: SuggestionHistoryEntry[];
   newestFirst: SuggestionEvidence[];
-  unreviewed: UnreviewedItem[];
   nextItemCount: number;
-}): TopicSuggestionContext | SuggestionRejection {
-  const { current, history, newestFirst, unreviewed, nextItemCount } = params;
-  if (!isDomainId(current.domainKey)) return "no_domain";
-  const practicedTopics = buildPracticedTopics(history, current.domainKey);
-  const remainingSubtopics = listRemainingSubtopics(current, practicedTopics);
-  const topicStreak = countTopicStreak(history, current);
+}): SuggestionContext {
+  const { source, history, newestFirst, nextItemCount } = params;
+  const domainKey = source.metadata?.domainKey ?? null;
   return {
-    domainKey: current.domainKey,
-    current,
-    practicedTopics,
-    remainingSubtopics,
-    topicStreak,
-    isTopicChangeRequired: isTopicChangeRequired(remainingSubtopics, topicStreak),
+    domainKey: isDomainId(domainKey) ? domainKey : null,
+    source,
+    practicedTopics: listPracticedTopics(history),
     blockedFocusKeys: findBlockedFocusKeys(history),
-    candidates: buildReseedCandidates(newestFirst, unreviewed),
-    reseedCap: resolveReseedCap(nextItemCount),
+    candidates: buildReseedCandidates(newestFirst, source.terms),
+    samples: collectSamples(newestFirst),
+    errorItemCap: resolveErrorItemCap(nextItemCount),
   };
 }
 
@@ -466,17 +353,26 @@ type SummaryReading = {
   formatReadings: ActivitySummary["formatReadings"];
 };
 
-export type TopicSuggestionInput = {
-  current: Pick<GeneratedDocMetadata, "domain" | "topic" | "subtopic" | "focusKeys">;
+type NumberedSample = ErrorSample & { index: number };
+
+export type SuggestionInput = {
+  current: {
+    domain: string | null;
+    topic: string | null;
+    title: string | null;
+    focusKeys: string[];
+    // So em lista e material, no lugar do assunto.
+    terms: string[];
+  };
+  // Vazio quando o objetivo ja esta definido.
+  domainOptions: { key: string; label: string }[];
   summaries: SummaryReading[];
   axes: SuggestionAxis[];
-  practicedTopics: PracticedTopic[];
-  remainingSubtopics: number;
-  topicStreak: number;
-  mustChangeTopic: boolean;
+  practicedTopics: string[];
   blockedFocusKeys: string[];
   focusOptions: { key: string; label: string }[];
-  reseedCandidates: { index: number; term: string | null; avoidFormats: QuestionFormat[] }[];
+  reseedCandidates: { index: number; term: string | null }[];
+  errorSamples: NumberedSample[];
 };
 
 function toSummaryReading(
@@ -498,33 +394,36 @@ function toSummaryReading(
   };
 }
 
+function toCurrentInput(context: SuggestionContext): SuggestionInput["current"] {
+  const { metadata, title, terms } = context.source;
+  return {
+    domain: metadata?.domain ?? null,
+    topic: metadata?.topic ?? null,
+    title,
+    focusKeys: metadata?.focusKeys ?? [],
+    terms: metadata ? [] : terms.slice(0, SUGGESTION_MAX_SOURCE_TERMS),
+  };
+}
+
 // Os resumos vao da mais antiga para a atual, a mesma ordem das colunas dos eixos.
-export function buildTopicSuggestionInput(
-  context: TopicSuggestionContext,
+export function buildSuggestionInput(
+  context: SuggestionContext,
   newestFirst: SuggestionEvidence[],
-): TopicSuggestionInput {
+): SuggestionInput {
   const oldestFirst = [...newestFirst].reverse();
   const currentId = newestFirst[0]?.activityId;
   return {
-    current: {
-      domain: context.current.domain,
-      topic: context.current.topic,
-      subtopic: context.current.subtopic,
-      focusKeys: context.current.focusKeys,
-    },
+    current: toCurrentInput(context),
+    domainOptions: context.domainKey
+      ? []
+      : DOMAINS.map(({ id, label }) => ({ key: id, label })),
     summaries: oldestFirst.map((e) => toSummaryReading(e, e.activityId === currentId)),
     axes: buildAxes(oldestFirst),
-    practicedTopics: context.practicedTopics,
-    remainingSubtopics: context.remainingSubtopics.length,
-    topicStreak: context.topicStreak,
-    mustChangeTopic: context.isTopicChangeRequired,
+    practicedTopics: context.practicedTopics.slice(0, SUGGESTION_MAX_TOPICS_IN_PROMPT),
     blockedFocusKeys: context.blockedFocusKeys,
     focusOptions: FOCUS_ENUM.map(({ key, labelPt }) => ({ key, label: labelPt })),
-    reseedCandidates: context.candidates.map(({ index, term, avoidFormats }) => ({
-      index,
-      term,
-      avoidFormats,
-    })),
+    reseedCandidates: context.candidates.map(({ index, term }) => ({ index, term })),
+    errorSamples: context.samples.map((sample, i) => ({ index: i + 1, ...sample })),
   };
 }
 
@@ -539,192 +438,100 @@ export function resolveFocusKeys(
   return blocked.includes(DEFAULT_FOCUS_KEY) ? [] : [DEFAULT_FOCUS_KEY];
 }
 
-function isTopicPracticed(topic: string, practiced: PracticedTopic[]): boolean {
+function isTopicPracticed(topic: string, practicedTopics: string[]): boolean {
   const key = normalizeTopic(topic);
-  return practiced.some((p) => normalizeTopic(p.topic) === key);
+  return practicedTopics.some((practiced) => normalizeTopic(practiced) === key);
 }
 
-// Sugestao de texto antes da moderacao: em new_topic os subtopicos saem dela.
-export type TopicSuggestionDraft = {
-  topicMode: TopicSuggestion["topicMode"];
-  topic: string;
-  subtopics: string[];
-  focusKeys: string[];
-  reseedTerms: ReseedTerm[];
-};
-
-function resolveTopic(
-  result: ActivitySuggestionResult,
-  context: TopicSuggestionContext,
-): Pick<TopicSuggestionDraft, "topic" | "subtopics"> | SuggestionRejection {
-  if (result.topicMode === "continue") {
-    if (context.isTopicChangeRequired) return "continue_blocked";
-    return { topic: context.current.topic, subtopics: context.current.subtopics };
-  }
-  const topic = result.topic?.trim();
+function findTopicRejection(
+  topic: string,
+  practicedTopics: string[],
+): SuggestionRejection | null {
   if (!topic) return "missing_topic";
-  if (isTopicPracticed(topic, context.practicedTopics)) return "topic_practiced";
-  return { topic, subtopics: [] };
+  if (topic.split(/\s+/).length > SUGGESTION_MAX_TITLE_WORDS) return "title_too_long";
+  return isTopicPracticed(topic, practicedTopics) ? "topic_practiced" : null;
 }
 
-export function resolveTopicSuggestion(
+// So vale com exemplos de termos diferentes: errar o mesmo termo duas vezes e
+// problema com o termo, nao um padrao.
+export function resolveErrorPattern(
+  result: ActivitySuggestionResult["errorPattern"],
+  samples: ErrorSample[],
+): SuggestionErrorPattern | null {
+  const description = result?.description.trim();
+  if (!result || !description) return null;
+  const byTerm = new Map<string, ErrorSample>();
+  for (const index of result.exampleIndexes) {
+    const sample = samples[index - 1];
+    if (!sample) continue;
+    const key = normalizeTopic(sample.term ?? sample.correction);
+    if (!byTerm.has(key)) byTerm.set(key, sample);
+  }
+  if (byTerm.size < SUGGESTION_MIN_PATTERN_EXAMPLES) return null;
+  const examples = Array.from(byTerm.values()).map(({ answer, correction }) => ({
+    answer,
+    correction,
+  }));
+  return { description, examples };
+}
+
+// Sugestao antes da moderacao, de onde saem os subtopicos.
+export type SuggestionDraft = Pick<
+  ActivitySuggestion,
+  "domainKey" | "topic" | "focusKeys" | "reseedTerms" | "errorPattern"
+>;
+
+export function resolveSuggestionDraft(
   result: ActivitySuggestionResult,
-  context: TopicSuggestionContext,
-): TopicSuggestionDraft | SuggestionRejection {
-  const topic = resolveTopic(result, context);
-  if (typeof topic === "string") return topic;
+  context: SuggestionContext,
+): SuggestionDraft | SuggestionRejection {
+  const domainKey = context.domainKey ?? result.domainKey;
+  if (!isDomainId(domainKey)) return "no_domain";
+  const topic = result.topic.trim().replace(/\.$/, "");
+  const rejection = findTopicRejection(topic, context.practicedTopics);
+  if (rejection) return rejection;
   const focusKeys = resolveFocusKeys(result.focusKeys, context.blockedFocusKeys);
   if (focusKeys.length === 0) return "no_focus";
-  return {
-    topicMode: result.topicMode,
-    ...topic,
-    focusKeys,
-    reseedTerms: pickReseedTerms(
-      context.candidates,
-      result.reseedIndexes,
-      context.reseedCap,
-    ),
-  };
+  const errorPattern = resolveErrorPattern(result.errorPattern, context.samples);
+  const termCap = context.errorItemCap - (errorPattern ? SUGGESTION_PATTERN_ITEMS : 0);
+  const reseedTerms = pickReseedTerms(
+    context.candidates,
+    result.reseedIndexes,
+    Math.max(0, termCap),
+  );
+  return { domainKey, topic, focusKeys, reseedTerms, errorPattern };
 }
 
-// continue: primeiro subtopico que resta; new_topic: o primeiro da moderacao,
-// que ninguem praticou ainda.
-export function completeTopicSuggestion(params: {
-  draft: TopicSuggestionDraft;
-  context: TopicSuggestionContext;
-  moderatedSubtopics: string[] | null;
+export function completeSuggestion(params: {
+  draft: SuggestionDraft;
+  subtopics: string[] | null;
   evidence: SuggestionEvidence;
   level: Level;
   model: string;
   generatedAt: Date;
-}): TopicSuggestion | SuggestionRejection {
-  const { draft, context, moderatedSubtopics, evidence, level, model, generatedAt } =
-    params;
-  const isNew = draft.topicMode === "new_topic";
-  const subtopics = isNew ? (moderatedSubtopics ?? []) : draft.subtopics;
-  const subtopic = isNew ? subtopics[0] : context.remainingSubtopics[0];
-  if (!subtopic) return isNew ? "moderation_rejected" : "continue_blocked";
+}): ActivitySuggestion | SuggestionRejection {
+  const { draft, subtopics, evidence, level, model, generatedAt } = params;
+  if (!subtopics?.length) return "moderation_rejected";
   return {
-    kind: "topic",
     version: ACTIVITY_SUGGESTION_VERSION,
-    purpose: "advance",
     generatedAt: generatedAt.toISOString(),
     diagnosisGeneratedAt: evidence.diagnosis.generatedAt,
     level,
-    reseedTerms: draft.reseedTerms,
     model,
-    domainKey: context.domainKey,
-    topicMode: draft.topicMode,
-    topic: draft.topic,
     subtopics,
-    subtopic,
-    focusKeys: draft.focusKeys,
+    ...draft,
   };
-}
-
-// Quantas atividades seguidas, da mais nova, nasceram de reforco no assunto atual.
-export function countReinforceStreak(
-  history: SuggestionHistoryEntry[],
-  current: GeneratedDocMetadata,
-): number {
-  const breakAt = history.findIndex(
-    ({ metadata }) =>
-      !isSameTopic(metadata, current) || metadata?.suggestionPurpose !== "reinforce",
-  );
-  return breakAt === -1 ? history.length : breakAt;
-}
-
-export function isReinforceAllowed(
-  history: SuggestionHistoryEntry[],
-  current: GeneratedDocMetadata,
-): boolean {
-  return countReinforceStreak(history, current) < SUGGESTION_MAX_REINFORCE_STREAK;
-}
-
-// Reforco ignora a trava de assunto repetido (reforcar nao e looping), mas nao a
-// de foco. Sem subtopico novo, repete o atual.
-export function buildReinforceSuggestion(params: {
-  context: TopicSuggestionContext;
-  evidence: SuggestionEvidence;
-  level: Level;
-  generatedAt: Date;
-}): TopicSuggestion | SuggestionRejection {
-  const { context, evidence, level, generatedAt } = params;
-  const reseedTerms = pickReseedTerms(context.candidates, [], context.reseedCap);
-  if (reseedTerms.length === 0) return "no_reseed_terms";
-  const focusKeys = resolveFocusKeys(context.current.focusKeys, context.blockedFocusKeys);
-  if (focusKeys.length === 0) return "no_focus";
-  return {
-    kind: "topic",
-    version: ACTIVITY_SUGGESTION_VERSION,
-    purpose: "reinforce",
-    generatedAt: generatedAt.toISOString(),
-    diagnosisGeneratedAt: evidence.diagnosis.generatedAt,
-    level,
-    reseedTerms,
-    model: null,
-    domainKey: context.domainKey,
-    topicMode: "continue",
-    topic: context.current.topic,
-    subtopics: context.current.subtopics,
-    subtopic: context.remainingSubtopics[0] ?? context.current.subtopic,
-    focusKeys,
-  };
-}
-
-function isSubtopicPracticed(
-  topic: string,
-  subtopic: string,
-  practiced: PracticedTopic[],
-): boolean {
-  const key = normalizeTopic(topic);
-  const entry = practiced.find((p) => normalizeTopic(p.topic) === key);
-  const target = normalizeTopic(subtopic);
-  return !!entry?.subtopics.some((s) => normalizeTopic(s) === target);
 }
 
 // No uso, com o historico de agora: a sugestao pode ter envelhecido (atividade
-// do mesmo assunto criada a mao depois dela). So o avanco: o reforco e montado na
-// hora do toque.
-export function revalidateTopicSuggestion(
-  suggestion: TopicSuggestion,
-  context: TopicSuggestionContext,
+// do mesmo assunto criada a mao depois dela).
+export function revalidateSuggestion(
+  suggestion: ActivitySuggestion,
+  history: SuggestionHistoryEntry[],
 ): SuggestionRejection | null {
-  if (suggestion.purpose === "reinforce") return null;
-  const { topic, subtopic, topicMode, focusKeys } = suggestion;
-  if (topicMode === "continue" && context.isTopicChangeRequired) {
-    return "continue_blocked";
-  }
-  if (topicMode === "new_topic" && isTopicPracticed(topic, context.practicedTopics)) {
+  if (isTopicPracticed(suggestion.topic, listPracticedTopics(history))) {
     return "topic_practiced";
   }
-  if (isSubtopicPracticed(topic, subtopic, context.practicedTopics)) {
-    return "subtopic_practiced";
-  }
-  if (focusKeys.some((key) => context.blockedFocusKeys.includes(key))) {
-    return "focus_blocked";
-  }
-  return null;
-}
-
-// Uma entrada por item, com os formatos que ele ja teve, na ordem das perguntas.
-export function toUnreviewedItems(
-  questions: { contentItemId: string | null; questionFormat: QuestionFormat | null }[],
-  items: ContentItem[],
-): UnreviewedItem[] {
-  const terms = new Map(items.map((item) => [item.id, item.term]));
-  const byItem = new Map<string, UnreviewedItem>();
-  for (const { contentItemId, questionFormat } of questions) {
-    if (!contentItemId) continue;
-    const entry = byItem.get(contentItemId) ?? {
-      contentItemId,
-      term: terms.get(contentItemId) ?? null,
-      formats: [],
-    };
-    if (questionFormat && !entry.formats.includes(questionFormat)) {
-      entry.formats.push(questionFormat);
-    }
-    byItem.set(contentItemId, entry);
-  }
-  return Array.from(byItem.values());
+  const blocked = findBlockedFocusKeys(history);
+  return suggestion.focusKeys.some((key) => blocked.includes(key)) ? "focus_blocked" : null;
 }

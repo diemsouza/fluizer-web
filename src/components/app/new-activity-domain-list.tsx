@@ -31,7 +31,7 @@ function DomainCard({
   );
 }
 
-// Rola quando nao cabe: a opcao Recomendado entra acima dos cinco cards.
+// Rola quando nao cabe: a sugestao entra acima dos cinco cards.
 export function NewActivityDomainList({
   domains,
   recommendation,

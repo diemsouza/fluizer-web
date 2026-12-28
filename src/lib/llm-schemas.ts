@@ -85,6 +85,8 @@ export const focusContentSchema = z.object({
   title: z.string(),
   level: z.enum(["basic", "intermediate", "advanced"]),
   items: z.array(contentItemOutputSchema),
+  // Vazia na criacao normal: so a sugestao leva um padrao de erro.
+  patternItems: z.array(contentItemOutputSchema),
 });
 
 export type FocusContentResult = z.infer<typeof focusContentSchema>;
@@ -260,12 +262,16 @@ export type SummaryFormatMeaning =
 export type SummaryFormatSignal =
   ActivitySummaryResult["formatReadings"][number]["signal"];
 
-// Sem .max: o teto de focos e de termos e aplicado em resolveTopicSuggestion.
+// Sem .max: os tetos sao aplicados em resolveSuggestionDraft.
 export const activitySuggestionSchema = z.object({
-  topicMode: z.enum(["continue", "new_topic"]),
-  topic: z.string().nullable(),
+  domainKey: z.string().nullable(),
+  topic: z.string(),
   focusKeys: z.array(z.string()),
   reseedIndexes: z.array(z.number()),
+  // description livre: o padrao pode ser qualquer confusao que se repita.
+  errorPattern: z
+    .object({ description: z.string(), exampleIndexes: z.array(z.number()) })
+    .nullable(),
 });
 
 export type ActivitySuggestionResult = z.infer<typeof activitySuggestionSchema>;

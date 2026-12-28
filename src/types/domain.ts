@@ -31,8 +31,6 @@ export type GeneratedDocMetadata = {
   subtopic: string;
   focusKeys: string[];
   focus: string[];
-  // Atividade criada de uma sugestao: conta o teto de reforcos seguidos.
-  suggestionPurpose?: "advance" | "reinforce";
 };
 
 export type UserActivityCreationMetadata = {

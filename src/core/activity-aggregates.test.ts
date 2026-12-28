@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTIVITY_AGGREGATES_VERSION,
+  ERROR_SAMPLE_MAX_CHARS,
+  ERROR_SAMPLES_MAX,
   aggregateActivity,
   type ActivityAggregates,
   type ActivityAggregatesInput,
@@ -23,6 +25,8 @@ function question(overrides: Partial<AggregateQuestion> = {}): AggregateQuestion
     status: "wrong",
     evalTipClass: null,
     answer: null,
+    answerKeys: [],
+    feedbackText: null,
     rating: null,
     ratingKind: null,
     metadata: null,
@@ -378,5 +382,63 @@ describe("aggregateActivity", () => {
       focus: [],
       level: "basic",
     });
+  });
+});
+
+describe("exemplos de erro", () => {
+  const miss = (id: string, overrides: Partial<AggregateQuestion> = {}): AggregateQuestion =>
+    question({
+      id,
+      contentItemId: id,
+      term: `term ${id}`,
+      answer: "in the bus",
+      feedbackText: "I'm *on the bus*.",
+      ...overrides,
+    });
+
+  it("leva resposta e correcao, sem marcacao, e cai na answerKey sem feedback", () => {
+    const samples = aggregate({
+      questions: [miss("a"), miss("b", { feedbackText: null, answerKeys: ["at work"] })],
+    }).errorSamples;
+    expect(samples?.map((s) => s.correction).sort()).toEqual(["I'm on the bus.", "at work"]);
+  });
+
+  it("le a tentativa antiga do snapshot, uma por termo", () => {
+    const samples = aggregate({
+      questions: [
+        miss("a", {
+          status: "right",
+          snapshots: [
+            snapshot({}, { answer: "in work", answerKeys: ["at work"], evalTipClass: "calque" }),
+            snapshot({ answeredAt: day(4) }, { answer: "on work", answerKeys: ["at work"] }),
+          ],
+        }),
+      ],
+    }).errorSamples;
+    expect(samples).toEqual([
+      { term: "term a", errorClass: "calque", answer: "in work", correction: "at work" },
+    ]);
+  });
+
+  it("fica de fora resposta em portugues, nao sei e pergunta com defeito", () => {
+    const samples = aggregate({
+      questions: [
+        miss("a", { questionFormat: "recall_inverted" }),
+        miss("b", { questionFormat: "audio_choice" }),
+        miss("c", { answer: "não sei" }),
+        miss("d", { metadata: { questionMismatch: true } }),
+      ],
+    }).errorSamples;
+    expect(samples).toEqual([]);
+  });
+
+  it("respeita os tetos de quantidade e tamanho, com classe primeiro", () => {
+    const many = Array.from({ length: 14 }, (_, i) => miss(`q${i}`, { answer: "x".repeat(200) }));
+    const samples = aggregate({
+      questions: [...many, miss("z", { evalTipClass: "structure", answeredAt: day(1) })],
+    }).errorSamples;
+    expect(samples).toHaveLength(ERROR_SAMPLES_MAX);
+    expect(samples?.[0].term).toBe("term z");
+    expect(samples?.[1].answer).toHaveLength(ERROR_SAMPLE_MAX_CHARS);
   });
 });

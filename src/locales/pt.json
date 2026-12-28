@@ -47,21 +47,12 @@
     }
   },
   "app": {
-    "suggestion_reason": {
-      "reinforce_same_topic": "Os termos que ainda não fixaram, em outros formatos.",
-      "new_topic_with_terms": "Um assunto novo, com os pontos que ainda podem melhorar.",
-      "new_topic": "Um assunto novo dentro do mesmo objetivo.",
-      "source_terms": "Os termos da sua lista que ainda não fixaram.",
-      "format_writing": "Mais prática de escrever, que é onde tem espaço para melhorar."
-    },
     "suggestion_card": {
-      "mastered_headline": "Você já domina boa parte disso 🎉",
-      "reinforce_headline": "Alguns termos ainda não fixaram 💪",
+      "headline": "Hora de avançar 🚀",
+      "with_errors_line": "Comece a praticar \"{title}\", um assunto novo com mais uma chance no que você errou.",
+      "without_errors_line": "Comece a praticar \"{title}\", um assunto novo a partir do que você já praticou.",
+      "untitled_line": "Comece um assunto novo a partir do que você praticou.",
       "plain_headline": "Que tal um assunto novo?",
-      "advance_line": "Comece uma nova atividade com base no que você praticou.",
-      "advance_line_titled": "Comece a praticar \"{title}\", uma nova atividade com base no que você praticou.",
-      "reinforce_line": "Comece uma nova atividade para reforçar o que você praticou.",
-      "reinforce_line_titled": "Comece a reforçar com \"{title}\", uma nova atividade com base no que você praticou.",
       "plain_line": "Escolha o que você quer praticar agora.",
       "text_hint": "Para escolher outra, use {command}.",
       "buttons": {
@@ -355,7 +346,9 @@
     "new_activity": {
       "title": "Nova atividade",
       "recommended": {
-        "pill": "Recomendado",
+        "pill": "Feito pra você",
+        "with_errors": "Um assunto novo, com mais uma chance no que você errou.",
+        "without_errors": "Um assunto novo, a partir do que você já praticou.",
         "loading": "Carregando a recomendação"
       },
       "placeholder": "Ex: reunião com meu chefe sobre um atraso no projeto",

@@ -13,9 +13,13 @@ import { pickSubtopic } from "../core/subtopic-picker";
 import { calculatePoolSize } from "../core/pool-size";
 import {
   buildContentData,
-  mixReseedItems,
+  mixErrorItems,
   type ReseedSource,
 } from "../core/content-data";
+import {
+  SUGGESTION_PATTERN_ITEMS,
+  type SuggestionErrorPattern,
+} from "../core/activity-suggestion";
 import type { ContentItem } from "../types/content-item";
 import { ulid } from "ulid";
 import { validateContent } from "../core/validate-content";
@@ -206,14 +210,14 @@ export async function createTextActivity(
   }
 }
 
-// Atividade vinda de sugestao: subtopicos ja moderados, termos re-semeados e a
-// atividade de origem.
+// Atividade vinda de sugestao: assunto ja moderado, os erros que voltam e a
+// atividade de origem. O assunto e tambem o recorte e o titulo: a pessoa cria
+// exatamente o que leu no card.
 export type SuggestedCreation = {
   subtopics: string[];
-  subtopic: string;
   reseed: ReseedSource[];
+  errorPattern: SuggestionErrorPattern | null;
   sourceActivityId: string;
-  purpose: NonNullable<GeneratedDocMetadata["suggestionPurpose"]>;
 };
 
 async function resolveTopicSubtopics(
@@ -247,7 +251,9 @@ export async function generateAndCreateActivity(
   const { domainKey, topic, level, focusKeys } = request;
   const domain = getDomainLabel(domainKey);
 
-  const resolved = suggested ?? (await resolveTopicSubtopics(userId, request, channel));
+  const resolved = suggested
+    ? { subtopics: suggested.subtopics, subtopic: topic }
+    : await resolveTopicSubtopics(userId, request, channel);
   if (!resolved) return false;
   const { subtopics, subtopic } = resolved;
 
@@ -259,17 +265,23 @@ export async function generateAndCreateActivity(
     subtopic,
     focusKeys,
     userId,
+    errorPattern: suggested?.errorPattern,
   });
   if (generated.status === "error") return false;
-  const data = generated.data;
+  const data = suggested ? { ...generated.data, title: topic } : generated.data;
   const generatedItems = buildContentData(data.items, ulid);
   if (generatedItems.length === 0) return false;
-  const contentData = mixReseedItems({
-    items: generatedItems,
-    reseed: suggested?.reseed ?? [],
-    maxItems: MAX_ACTIVITY_QUESTIONS,
-    createId: ulid,
-  });
+  const contentData = suggested
+    ? mixErrorItems({
+        items: generatedItems,
+        reseed: suggested.reseed,
+        patternItems: suggested.errorPattern
+          ? buildContentData(data.patternItems, ulid).slice(0, SUGGESTION_PATTERN_ITEMS)
+          : [],
+        maxItems: MAX_ACTIVITY_QUESTIONS,
+        createId: ulid,
+      })
+    : generatedItems;
 
   const doc = await createGeneratedDoc({
     userId,
@@ -278,7 +290,6 @@ export async function generateAndCreateActivity(
     subtopic,
     data,
     contentData,
-    suggestionPurpose: suggested?.purpose,
   });
   await startActivityForDoc({
     userId,
@@ -374,10 +385,8 @@ async function createGeneratedDoc(params: {
   subtopic: string;
   data: FocusContentResult;
   contentData: ContentItem[];
-  suggestionPurpose?: GeneratedDocMetadata["suggestionPurpose"];
 }): Promise<Doc> {
-  const { userId, request, subtopics, subtopic, data, contentData, suggestionPurpose } =
-    params;
+  const { userId, request, subtopics, subtopic, data, contentData } = params;
   const metadata: GeneratedDocMetadata = {
     domainKey: request.domainKey,
     domain: getDomainLabel(request.domainKey),
@@ -386,7 +395,6 @@ async function createGeneratedDoc(params: {
     subtopic,
     focusKeys: request.focusKeys,
     focus: request.focusKeys.map((key) => findFocusLabel(key) ?? key),
-    ...(suggestionPurpose ? { suggestionPurpose } : {}),
   };
   return createDoc({
     userId,

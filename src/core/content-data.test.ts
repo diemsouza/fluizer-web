@@ -4,9 +4,9 @@ import type { ContentItem } from "../types/content-item";
 import {
   appendContentData,
   buildContentData,
-  copyItemsWithReseedFirst,
   findNextUnusedContentItem,
-  mixReseedItems,
+  mixErrorItems,
+  resolveErrorItemCap,
   mergeContentVariants,
   parseContentData,
 } from "./content-data";
@@ -179,42 +179,76 @@ describe("re-semeadura", () => {
     item: buildItem({ id, term }),
   });
 
-  it("espalha os re-semeados, sem repetir termo, e corta o gerado no teto", () => {
-    const generated = ["g1", "g2", "g3", "g4"].map((id, order) => buildItem({ id, order, term: id }));
-    const merged = mixReseedItems({
-      items: generated,
-      reseed: [reseed("old1", "lobby"), reseed("old2", "G1")],
+  const build = (prefix: string, count: number): ContentItem[] =>
+    Array.from({ length: count }, (_, order) =>
+      buildItem({ id: `${prefix}${order}`, order, term: `${prefix}${order}` }),
+    );
+  const errors = (count: number) =>
+    Array.from({ length: count }, (_, i) => reseed(`e${i}`, `e${i}`));
+
+  it("teto de 3 em cada 10", () => {
+    expect([25, 20, 10, 5, 3].map(resolveErrorItemCap)).toEqual([7, 6, 3, 1, 0]);
+  });
+
+  it.each([
+    [25, 1],
+    [25, 3],
+    [25, 7],
+    [25, 20],
+    [20, 9],
+    [10, 5],
+    [6, 5],
+  ])("%i gerados e %i erros: nunca mais de 3 em 10 seguidos", (generated, count) => {
+    const merged = mixErrorItems({
+      items: build("g", generated),
+      reseed: errors(count),
+      patternItems: [],
+      maxItems: 25,
+      createId: ids(),
+    });
+    const isError = merged.map((item) => item.term.startsWith("e"));
+    const added = isError.filter(Boolean).length;
+    const total = Math.min(25, generated + count);
+    expect(added).toBe(Math.min(count, resolveErrorItemCap(total)));
+    for (let i = 0; i < merged.length; i++) {
+      expect(isError.slice(i, i + 10).filter(Boolean).length).toBeLessThanOrEqual(3);
+    }
+    expect(merged.map((item) => item.order)).toEqual(merged.map((_, i) => i));
+    expect(merged.length).toBeLessThanOrEqual(25);
+  });
+
+  it("itens do padrao e termos errados dividem o mesmo teto", () => {
+    const merged = mixErrorItems({
+      items: build("g", 25),
+      reseed: errors(7),
+      patternItems: build("p", 3),
+      maxItems: 25,
+      createId: ids(),
+    });
+    expect(merged.filter(({ term }) => term.startsWith("p"))).toHaveLength(3);
+    expect(merged.filter(({ term }) => term.startsWith("e"))).toHaveLength(4);
+  });
+
+  it("termo errado volta com id novo e origem; repetido no gerado, sai do gerado", () => {
+    const merged = mixErrorItems({
+      items: build("g", 4),
+      reseed: [reseed("old1", "G1")],
+      patternItems: [],
       maxItems: 4,
       createId: ids(),
     });
-    expect(merged.map((i) => i.term)).toEqual(["g1", "g2", "lobby", "g3"]);
-    expect(merged[2]).toEqual(
-      expect.objectContaining({
-        id: "n1",
-        avoidFormats: [QuestionFormat.choice],
-        reseedFrom: { activityId: "a1", contentItemId: "old1" },
-      }),
-    );
-    expect(merged.map((i) => i.order)).toEqual([0, 1, 2, 3]);
+    expect(merged.map((i) => i.term)).toEqual(["g0", "g2", "G1", "g3"]);
+    expect(merged[2]).toMatchObject({
+      avoidFormats: [QuestionFormat.choice],
+      reseedFrom: { activityId: "a1", contentItemId: "old1" },
+    });
+    expect(parseContentData(merged)?.[2].reseedFrom?.contentItemId).toBe("old1");
   });
 
-  it("sem re-semeado devolve o gerado como veio", () => {
-    const generated = [buildItem({ id: "g1" })];
-    expect(mixReseedItems({ items: generated, reseed: [], maxItems: 1, createId: ids() })).toBe(generated);
-  });
-
-  it("lista copia so os ativos, com os re-semeados primeiro e ids novos", () => {
-    const items = [
-      buildItem({ id: "a", order: 0, term: "a" }),
-      buildItem({ id: "b", order: 1, term: "b", isActive: false }),
-      buildItem({ id: "c", order: 2, term: "c" }),
-    ];
-    const copied = copyItemsWithReseedFirst(items, [reseed("c", "c")], ids());
-    expect(copied.map((i) => [i.id, i.term, i.order])).toEqual([
-      ["n1", "c", 0],
-      ["n2", "a", 1],
-    ]);
-    expect(copied[0].avoidFormats).toEqual([QuestionFormat.choice]);
-    expect(parseContentData(copied)?.[0].reseedFrom).toEqual({ activityId: "a1", contentItemId: "c" });
+  it("sem erro devolve o gerado como veio", () => {
+    const items = build("g", 25);
+    expect(
+      mixErrorItems({ items, reseed: [], patternItems: [], maxItems: 25, createId: ids() }),
+    ).toBe(items);
   });
 });

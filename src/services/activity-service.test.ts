@@ -22,7 +22,7 @@ vi.mock("./activity-summary-service", () => ({
   tryCloseActivityAggregates: vi.fn(),
 }));
 vi.mock("./activity-suggestion-service", () => ({
-  resolveFeedbackOffer: vi.fn(),
+  resolveCardSuggestion: vi.fn(),
 }));
 
 import { updateActivity, updateActivityScore } from "../repo/activities.repo";
@@ -32,7 +32,7 @@ import {
 } from "../repo/questions.repo";
 import { sendAndSaveMessage } from "./message-sender-service";
 import { tryCloseActivityAggregates } from "./activity-summary-service";
-import { resolveFeedbackOffer } from "./activity-suggestion-service";
+import { resolveCardSuggestion } from "./activity-suggestion-service";
 import {
   archiveOrCancelActivity,
   isActivitySuggestionEligible,
@@ -73,7 +73,7 @@ function buildActivity(overrides: Partial<Activity> = {}): Activity {
   } as Activity;
 }
 
-const fakeChannel = {} as MessageChannel;
+const fakeChannel = { notifyTyping: vi.fn() } as unknown as MessageChannel;
 
 function mockScores(...scores: number[]): void {
   vi.mocked(findQuestionScoresByActivity).mockResolvedValue(
@@ -93,7 +93,7 @@ function mockScoresWithPendingReview(...scores: number[]): void {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
-  vi.mocked(resolveFeedbackOffer).mockResolvedValue(null);
+  vi.mocked(resolveCardSuggestion).mockResolvedValue(null);
 });
 
 describe("archiveOrCancelActivity", () => {
@@ -254,27 +254,15 @@ describe("maybeSendActivitySuggestion", () => {
     return (message.interactive?.buttons ?? []).map((button) => button.id);
   }
 
-  it("oferta de avanco poe o botao da sugestao antes do Escolher outra", async () => {
-    vi.mocked(resolveFeedbackOffer).mockResolvedValue({
-      purpose: "advance",
-      title: null,
+  it.each([[8], [3]])("com sugestao o card e o mesmo em qualquer media (%i)", async (mean) => {
+    vi.mocked(resolveCardSuggestion).mockResolvedValue({
+      title: "Cozinhar em casa",
+      hasErrors: true,
     });
-    await sendEligible(7, 8);
-    expect(resolveFeedbackOffer).toHaveBeenCalledWith("activity_1", "user_1", 7.5);
+    await sendEligible(mean);
+    expect(resolveCardSuggestion).toHaveBeenCalledWith("activity_1", "user_1");
     expect(sentButtonIds()).toEqual([
       "suggestion_advance:activity_1",
-      "new_activity_suggestion",
-    ]);
-  });
-
-  it("abaixo do corte com reforco oferecido manda o card de reforco", async () => {
-    vi.mocked(resolveFeedbackOffer).mockResolvedValue({
-      purpose: "reinforce",
-      title: null,
-    });
-    await sendEligible(6);
-    expect(sentButtonIds()).toEqual([
-      "suggestion_reinforce:activity_1",
       "new_activity_suggestion",
     ]);
   });

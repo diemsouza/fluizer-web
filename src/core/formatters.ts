@@ -552,10 +552,10 @@ function formatAnswerBreakdown(
   return parts.length ? `${parts.join(", ")} e ${last}` : (last ?? "");
 }
 
+// plain: sem sugestao disponivel. title null: a geracao falhou ou demorou.
 export type ActivitySuggestionCard =
   | { variant: "plain" }
-  | { variant: "advance"; activityId: string; isMastered: boolean; title: string | null }
-  | { variant: "reinforce"; activityId: string; title: string | null };
+  | { variant: "suggestion"; activityId: string; title: string | null; hasErrors: boolean };
 
 const SUGGESTION_CARD_COPY = ptMessages.app.suggestion_card;
 const NEW_ACTIVITY_SUGGESTION_BUTTON_ID = "new_activity_suggestion";
@@ -566,23 +566,11 @@ const tSuggestionCard = createTranslator({
   namespace: "app.suggestion_card",
 });
 
-function buildSuggestionHeadline(card: ActivitySuggestionCard): string {
-  if (card.variant === "reinforce") return SUGGESTION_CARD_COPY.reinforce_headline;
-  if (card.variant === "advance" && card.isMastered) return SUGGESTION_CARD_COPY.mastered_headline;
-  return SUGGESTION_CARD_COPY.plain_headline;
-}
-
 function buildSuggestionLine(card: ActivitySuggestionCard): string {
   if (card.variant === "plain") return SUGGESTION_CARD_COPY.plain_line;
-  const { title } = card;
-  if (card.variant === "reinforce") {
-    return title
-      ? tSuggestionCard("reinforce_line_titled", { title })
-      : SUGGESTION_CARD_COPY.reinforce_line;
-  }
-  return title
-    ? tSuggestionCard("advance_line_titled", { title })
-    : SUGGESTION_CARD_COPY.advance_line;
+  const { title, hasErrors } = card;
+  if (!title) return SUGGESTION_CARD_COPY.untitled_line;
+  return tSuggestionCard(hasErrors ? "with_errors_line" : "without_errors_line", { title });
 }
 
 // Sem sugestao o unico caminho e a modal: o "Comecar" abre ela, sem link ao lado.
@@ -592,7 +580,7 @@ function buildSuggestionButtons(card: ActivitySuggestionCard): FormattedMessageB
     return [{ id: NEW_ACTIVITY_SUGGESTION_BUTTON_ID, label: start }];
   }
   return [
-    { id: buildSuggestionButtonId(card.variant, card.activityId), label: start, type: "reply" },
+    { id: buildSuggestionButtonId(card.activityId), label: start, type: "reply" },
     { id: NEW_ACTIVITY_SUGGESTION_BUTTON_ID, label: SUGGESTION_CARD_COPY.buttons.choose_other },
   ];
 }
@@ -600,7 +588,11 @@ function buildSuggestionButtons(card: ActivitySuggestionCard): FormattedMessageB
 export function formatActivitySuggestion(
   card: ActivitySuggestionCard = { variant: "plain" },
 ): FormattedMessage {
-  const body = `*${buildSuggestionHeadline(card)}*\n\n${buildSuggestionLine(card)}`;
+  const headline =
+    card.variant === "plain"
+      ? SUGGESTION_CARD_COPY.plain_headline
+      : SUGGESTION_CARD_COPY.headline;
+  const body = `*${headline}*\n\n${buildSuggestionLine(card)}`;
   const hint = tSuggestionCard("text_hint", { command: formatCommand("new_activity") });
   return {
     text: `${body}\n\n${hint}`,

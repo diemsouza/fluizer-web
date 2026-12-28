@@ -68,15 +68,16 @@ describe("formatActivitySuggestion", () => {
     ]);
   });
 
-  it("dominio com titulo cita a atividade e nunca traz Continuar", () => {
+  const suggestion = { variant: "suggestion", activityId: "a1" } as const;
+
+  it("com erros cita o titulo e a nova chance", () => {
     const message = formatActivitySuggestion({
-      variant: "advance",
-      activityId: "a1",
-      isMastered: true,
-      title: "Pedindo comida",
+      ...suggestion,
+      title: "Cozinhar em casa",
+      hasErrors: true,
     });
     expect(message.interactive?.body).toBe(
-      '*Você já domina boa parte disso 🎉*\n\nComece a praticar "Pedindo comida", uma nova atividade com base no que você praticou.',
+      '*Hora de avançar 🚀*\n\nComece a praticar "Cozinhar em casa", um assunto novo com mais uma chance no que você errou.',
     );
     expect(message.interactive?.buttons).toEqual([
       { id: "suggestion_advance:a1", label: "Começar", type: "reply" },
@@ -84,43 +85,23 @@ describe("formatActivitySuggestion", () => {
     ]);
   });
 
-  it("dominio sem titulo usa a frase generica", () => {
+  it("sem erros parte do que ja praticou", () => {
     const message = formatActivitySuggestion({
-      variant: "advance",
-      activityId: "a1",
-      isMastered: true,
-      title: null,
+      ...suggestion,
+      title: "Cozinhar em casa",
+      hasErrors: false,
     });
-    expect(message.interactive?.body).toContain(
-      "Comece uma nova atividade com base no que você praticou.",
+    expect(message.interactive?.body).toBe(
+      '*Hora de avançar 🚀*\n\nComece a praticar "Cozinhar em casa", um assunto novo a partir do que você já praticou.',
     );
   });
 
-  it("reforco nao diz que domina e o Comecar e o de reforcar", () => {
-    const titled = formatActivitySuggestion({ variant: "reinforce", activityId: "a1", title: "Viagem" });
-    expect(titled.interactive?.body).toBe(
-      '*Alguns termos ainda não fixaram 💪*\n\nComece a reforçar com "Viagem", uma nova atividade com base no que você praticou.',
+  it("sem titulo usa a frase generica e mantem os dois botoes", () => {
+    const message = formatActivitySuggestion({ ...suggestion, title: null, hasErrors: false });
+    expect(message.interactive?.body).toBe(
+      "*Hora de avançar 🚀*\n\nComece um assunto novo a partir do que você praticou.",
     );
-    expect(titled.interactive?.buttons[0]).toEqual({
-      id: "suggestion_reinforce:a1",
-      label: "Começar",
-      type: "reply",
-    });
-    const untitled = formatActivitySuggestion({ variant: "reinforce", activityId: "a1", title: null });
-    expect(untitled.interactive?.body).toContain(
-      "Comece uma nova atividade para reforçar o que você praticou.",
-    );
-  });
-
-  it("avanco abaixo do corte nao diz que domina", () => {
-    const message = formatActivitySuggestion({
-      variant: "advance",
-      activityId: "a1",
-      isMastered: false,
-      title: null,
-    });
-    expect(message.text).not.toContain("domina");
-    expect(message.text).toContain("Que tal um assunto novo?");
+    expect(message.interactive?.buttons).toHaveLength(2);
   });
 });
 

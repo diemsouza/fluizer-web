@@ -107,11 +107,11 @@ Cada atividade termina com a próxima já pronta, montada por IA a partir do que
 
 Resumo de aprendizado por usuário, atualizado uma vez no fechamento de cada atividade, quando já existe trabalho de fechamento rodando. Ele guarda, em forma compacta, o que precisa melhorar e o que dá para avançar. A IA nunca lê o histórico cru na hora do clique: é uma chamada por atividade, de tamanho estável, em vez de uma chamada que cresce conforme a pessoa usa mais.
 
-A sugestão de troca de atividade continua aparecendo por cálculo, como hoje (`isActivitySuggestionEligible`, score médio 7, `maybeSendActivitySuggestion`), porque aparecer não custa nada.
+O momento em que o card de sugestão aparece continua sendo decidido por cálculo (segunda rodada completa, `maybeSendActivitySuggestion`).
 
-O que muda é o que o card de sugestão oferece: continuar pelo aprendizado, que chama a IA, ou criar uma atividade nova pelo fluxo do item 13. O custo de LLM só acontece depois que a pessoa demonstrou intenção clicando.
+O que o card oferece: começar a próxima atividade sugerida ou escolher outra pelo fluxo do item 13. A IA roda uma vez, quando o card aparece, e não mais no clique (decisão de 28/dez/2026): sem isso o card não tinha título próprio e podia mostrar uma coisa e criar outra. A sugestão fica gravada e a modal reaproveita a mesma. O custo passa a existir para quem completa a segunda rodada, mesmo sem clicar, e segue sendo de tamanho estável.
 
-A IA decide entre aprofundar no mesmo contexto, trazer coisa nova do mesmo contexto ou puxar um contexto próximo, calibrando pelo nível atual. Não existe teto e não existe ordem fixa, então não há nada para curar.
+Existe um tipo só de sugestão: um assunto novo e próximo, no nível atual, com mais uma chance no que a pessoa errou. No máximo 3 de cada 10 itens vêm dos erros, como o termo errado ou como itens que treinam um padrão que se repete. Não existe ordem fixa, então não há nada para curar. Regras em Product-Rules Seção 6.3.
 
 O mesmo resumo alimenta duas coisas de graça: a correção do nível ao longo do tempo, sem refazer teste, e uma tela de "o que você já consegue fazer", que é artefato de venda e de retenção.
 
